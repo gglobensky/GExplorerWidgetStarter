@@ -11,6 +11,7 @@ import { timepieceSkinStyle } from './skins'
 import { clockRuntime, type ClockTimer } from './runtime'
 import { durationText } from './time'
 import SkinStudio from './SkinStudio.vue'
+import ComplicationPicker from './ComplicationPicker.vue'
 import { useTimepieceSkins } from './useTimepieceSkins'
 import { clockEventReminders, useClockCalendar, type ClockEvent } from './useClockCalendar'
 import { calendarOccurrences, type CalendarOccurrence } from './calendar'
@@ -72,6 +73,28 @@ const shownComplications = computed(() => selectedComplicationIds.value
   .map(id => complicationProviders.value.find(provider => complicationId(provider) === id))
   .filter((provider): provider is PartProvider => Boolean(provider)).slice(0, 3))
 const hiddenComplications = computed(() => complicationProviders.value.filter(p => !selectedComplicationIds.value.includes(complicationId(p))))
+// 0.11.5: arranging in a GEM Shell popover below "Arrange" (never cut off by a short place, as the box hanging under the
+// complications was); its lists follow each change (update)
+type ClockPopover = ReturnType<ReturnType<NonNullable<WidgetSdk['ui']>>['openPopover']>
+let complicationPopover: ClockPopover = null
+let complicationPopoverClosedAt = 0
+const pickerItem = (provider: PartProvider) => ({ id: complicationId(provider), label: provider.label || provider.name, from: provider.name })
+const pickerProps = () => ({
+  shown: shownComplications.value.map(pickerItem), hidden: hiddenComplications.value.map(pickerItem), max: 3, skinName: skin.value.name,
+  onMove: moveComplication, onHide: removeComplication, onAdd: addComplication,
+})
+function toggleComplicationPicker(ev: MouseEvent) {
+  if (complicationPopover) { complicationPopover.close(); return }
+  // GEM Shell closes it on a press on its anchor: that same click mustn't open it again
+  if (Date.now() - complicationPopoverClosedAt < 400) return
+  complicationPopover = sdk?.ui?.().openPopover({
+    anchor: ev.currentTarget as HTMLElement, component: ComplicationPicker, placement: 'below', props: pickerProps(),
+    onClose: () => { complicationPopover = null; complicationPopoverClosedAt = Date.now(); arrangingComplications.value = false },
+  }) ?? null
+  arrangingComplications.value = !!complicationPopover
+}
+watch([shownComplications, hiddenComplications, () => skin.value.name], () => complicationPopover?.update(pickerProps()))
+onBeforeUnmount(() => complicationPopover?.close())
 const timerMinutes = ref(10)
 const timerLabel = ref('Kitchen timer')
 const timerAudible = ref(true)
@@ -335,17 +358,7 @@ function moveComplication(id: string, delta: number) {
       </ul>
       <aside v-if="size === 'l' && complicationProviders.length" class="complications" aria-label="Clock complications">
         <PartSlot v-for="provider in shownComplications" :key="complicationId(provider)" :point="COMPLICATION_POINT" :provider="provider" />
-        <button type="button" class="arrange-button" @click="arrangingComplications = !arrangingComplications">{{ arrangingComplications ? 'Done' : 'Arrange' }}</button>
-        <div v-if="arrangingComplications" class="complication-picker">
-          <div v-for="(provider, index) in shownComplications" :key="complicationId(provider)">
-            <span>{{ provider.label || provider.name }}</span>
-            <button type="button" :disabled="index === 0" title="Move up" @click="moveComplication(complicationId(provider), -1)">↑</button>
-            <button type="button" :disabled="index === shownComplications.length - 1" title="Move down" @click="moveComplication(complicationId(provider), 1)">↓</button>
-            <button type="button" title="Hide" @click="removeComplication(complicationId(provider))">×</button>
-          </div>
-          <button v-for="provider in hiddenComplications" :key="complicationId(provider)" type="button" :disabled="shownComplications.length >= 3" @click="addComplication(complicationId(provider))">+ {{ provider.label || provider.name }}</button>
-          <small>Saved for {{ skin.name }} only</small>
-        </div>
+        <button type="button" class="arrange-button" :aria-expanded="arrangingComplications" @click="toggleComplicationPicker">{{ arrangingComplications ? 'Done' : 'Arrange' }}</button>
       </aside>
     </section>
     <section v-else-if="size !== 'l'" class="compact-page" :class="[`compact-${selectedTab}`, { 'week-calendar': compactCalendar && selectedTab === 'calendar' }]">
@@ -467,11 +480,6 @@ function moveComplication(id: string, delta: number) {
 /* 0.11.4: a complication is drawn by GEM Shell over its slot: the slot gives it its height */
 .complications > .part-slot { min-height:3.2em; }
 .arrange-button { justify-self:end; padding:2px 6px; border:1px solid var(--clock-edge,#ffffff28); border-radius:4px; color:var(--clock-muted,#aaa); background:var(--clock-panel,#111a); font:600 8px/1 inherit; cursor:pointer; }
-.complication-picker { position:absolute; z-index:6; top:100%; right:0; display:grid; width:210px; gap:4px; padding:8px; border:1px solid var(--clock-edge,#ffffff28); border-radius:7px; background:var(--clock-bg,#111); box-shadow:0 12px 30px #0009; }
-.complication-picker>div { display:grid; grid-template-columns:1fr 22px 22px 22px; gap:3px; align-items:center; color:var(--clock-fg,#fff); font-size:9px; }
-.complication-picker button { min-width:0; padding:4px; border:1px solid var(--clock-edge,#ffffff28); border-radius:4px; color:var(--clock-fg,#fff); background:var(--clock-panel,#111a); font:600 9px/1 inherit; cursor:pointer; }
-.complication-picker button:disabled { opacity:.3; }
-.complication-picker small { color:var(--clock-muted,#aaa); font-size:8px; text-align:right; }
 .compact-page { position:relative; display:grid; flex:1; min-width:0; min-height:0; grid-template-columns:auto minmax(0,1fr); gap:clamp(6px,4cqw,16px); align-items:center; padding:clamp(5px,5cqw,16px); overflow:hidden; background:radial-gradient(circle at 20% 30%,color-mix(in srgb,var(--clock-accent,#6cf) 9%,transparent),transparent 52%); }
 .compact-date { display:grid; min-width:clamp(44px,24cqw,82px); justify-items:center; color:var(--clock-accent,#6cf); }
 .compact-date strong { font:300 clamp(30px,24cqh,68px)/.85 ui-serif,Georgia,serif; font-variant-numeric:tabular-nums; }

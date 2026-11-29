@@ -1,5 +1,12 @@
 # GEM Clock
 
+## 0.11.5 — Arrange in a popover (2026-11-28)
+
+The complications' Arrange opens in a GEM Shell popover below its button (`ComplicationPicker.vue`,
+`sdk.ui().openPopover`): drawn above everything and kept on screen. It used to hang under the complications inside
+Clock's own box, which cut it off in a short place (a stack's header taking room, a low row). Its lists follow each
+change; a click elsewhere, Esc or Arrange again closes it.
+
 ## 0.11.4 — complications from other widgets (2026-11-28)
 
 At size L, complications another widget provides (`gem.clock.complication`) now draw beside the dial: GEM Shell draws

@@ -44,6 +44,8 @@ const percent = computed(() => Math.round(moon.value.illumination * 100))
   margin: 0;
   padding: .3em .5em;
   color: var(--part-fg, inherit);
+  /* 1.6.1: a tile to look at: a click or double-click doesn't select its text */
+  user-select: none;
 }
 .moon-disc { flex: none; height: min(100%, 2.6em); aspect-ratio: 1; }
 .moon-dark { fill: color-mix(in oklab, var(--part-fg, currentColor) 16%, transparent); }

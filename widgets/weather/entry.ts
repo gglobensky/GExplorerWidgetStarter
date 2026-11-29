@@ -4,7 +4,7 @@ import MoonPart from './MoonPart.vue'
 export default {
   api: '1.0',
   id: 'weather',
-  version: '1.6.0',   // 1.6.0 (2026-11-28): the moon phase as a complication for GEM Clock (provides 'gem.clock.complication', id 'moon': drawn by GEM Shell beside the clock's dial at size L, running as Weather; the date alone, no network). 1.5.2 (2026-11-14): layouts chosen as at 100 % text (no overflow at large text); GEM Shell's colours and font. 1.5.1: sizes follow Appearance (built with the Text size / Roundness step). 1.4.0 (2026-10-30): Detect my location (Geolocation); 1.5.0: settings in the control panel
+  version: '1.6.1',   // 1.6.1 (2026-11-28): the moon tile's text isn't selectable. 1.6.0 (2026-11-28): the moon phase as a complication for GEM Clock (provides 'gem.clock.complication', id 'moon': drawn by GEM Shell beside the clock's dial at size L, running as Weather; the date alone, no network). 1.5.2 (2026-11-14): layouts chosen as at 100 % text (no overflow at large text); GEM Shell's colours and font. 1.5.1: sizes follow Appearance (built with the Text size / Roundness step). 1.4.0 (2026-10-30): Detect my location (Geolocation); 1.5.0: settings in the control panel
   license: 'PolyForm-Noncommercial-1.0.0',
   Component: Widget,
   
