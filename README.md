@@ -944,8 +944,8 @@ customize: [
   designed it. The user can switch it off per group, in Appearance, for the theme.
 - **Only what's under your widget shows through.** If the widget's Backgrounds opacity (`--gex-widget-bg-opacity`) is
   100 %, your own background shows there.
-- **Skins come later.** A skin is a picture placed over a surface, semi-translucent on a glass one. Marking surfaces
-  now means your widget can be skinned then, with nothing more to do.
+- **Skins are tagged apart** (GEM Shell 2026-11-26): see [Skins](#skins-pictures-a-theme-can-put-in-your-widget). A
+  surface marked here takes the glass only.
 
 The theme's glass, if you draw glass of your own:
 
@@ -955,6 +955,43 @@ The theme's glass, if you draw glass of your own:
 | `--gex-glass-frost` | the blur of what's behind (`backdrop-filter: blur(var(--gex-glass-frost))`) |
 | `--gex-glass-glare` | the soft highlight across the top (an image: `background-image`) |
 | `--gex-glass-edge` | the thin bright line inside the top edge (a colour) |
+
+## Skins: pictures a theme can put in your widget
+
+GEM Shell 2026-11-26 (building: W2; GEM Shell shows them from W3). Tag the elements a skin may change; you write
+nothing else. The build reads the tags and writes them as the first line of `index.js` (the identity hash covers it).
+GEM Shell's Skins page then lists your widget, and a theme can give those places pictures.
+
+```html
+<div class="dial" data-gem-skin="dial" data-gem-skin-size="64-330" data-gem-skin-label="Dial">…</div>
+<button class="btn" data-gem-skin-frame="button" data-gem-skin-slice="8">Start</button>
+
+<!-- a variant: render every version; GEM Shell shows the one the skin picks -->
+<div data-gem-skin-variant="face" data-gem-skin-option="analog" data-gem-skin-variant-label="Face">…</div>
+<div data-gem-skin-variant="face" data-gem-skin-option="digital">…</div>
+```
+
+| Tag | What |
+|---|---|
+| `data-gem-skin="<name>"` | an **image slot**: a skin can give this element a picture |
+| `data-gem-skin-frame="<name>"` | a **frame**: a 9-slice picture (corners kept, edges stretched), for buttons and panels |
+| `data-gem-skin-size="<min>-<max>"` | the size it shows at, in CSS px (or `"<max>"`; none: 16-512). A skin's picture is kept at twice max, and refused under min |
+| `data-gem-skin-slice="<n>"` or `"<t> <r> <b> <l>"` | a frame's default slice, in your own picture's pixels |
+| `data-gem-skin-label="<text>"` | its name in the Skins page (none: its name, in words) |
+| `data-gem-skin-variant="<name>"` + `data-gem-skin-option="<option>"` | one version of a variant (2-8 per variant) |
+| `data-gem-skin-variant-label="<text>"` | the variant's name in the Skins page |
+
+- **Names**: `[a-z][a-z0-9-]`, 40 characters at most. 64 slots and 16 variants a widget.
+- **The same name in several places** is one slot (every element tagged with it gets the picture). Written differently
+  (another kind, size, slice or label), the build stops and says where.
+- **Write the values as they are.** A bound one (`:data-gem-skin="name"`) stops the build: GEM Shell can only follow
+  what the build read. Elements made by `v-for` all take the slot's picture.
+- **Variants:** render every version (not `v-if`); GEM Shell hides the others. The first written is your own, shown
+  when no skin picks one.
+- **States** (hover, pressed, disabled) need nothing: a skin can give a slot a picture per state, and GEM Shell follows
+  `:hover`, `:active` and `:disabled`.
+- **No tag, no line**: a widget without tags has nothing to skin.
+- **GEM Forge** (building in GEM Shell) writes the same line: to come.
 
 ## Code colours (`--gex-code-*`)
 

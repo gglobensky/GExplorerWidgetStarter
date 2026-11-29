@@ -1,5 +1,13 @@
 # GEM Clock
 
+## 0.11.4 — complications from other widgets (2026-11-28)
+
+At size L, complications another widget provides (`gem.clock.complication`) now draw beside the dial: GEM Shell draws
+each over its `PartSlot`, from the provider's own code, running as the provider (its own permissions and data). The
+first one is Weather's moon phase. A provider may give several for this point, one per `provides` entry `id`:
+`PartSlot` mounts with `sdk.parts().mount(el, point, type, id)`, and the arrangement is saved under
+`type::point::id` (`useClockParts.ts` `partKey`). Each slot is at least 3.2 em high (the part fills it).
+
 ## 0.11.3 — GEM Shell's tab strip (2026-11-16)
 
 At size L the sections (Clock, Calendar, Timers, Stopwatch) are GEM Shell's tab strip, in the skin's colours: ← / →

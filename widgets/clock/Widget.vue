@@ -464,6 +464,8 @@ function moveComplication(id: string, delta: number) {
 .zones select { width:100%; min-width:0; padding:2px 4px; border:1px solid var(--clock-edge,#ffffff28); border-radius:4px; color:var(--clock-fg,#fff); background:var(--clock-panel,#111); font:10px/1.2 inherit; }
 .zones b { color:var(--clock-fg,#fff); font-weight:600; }
 .complications { position:relative; display:grid; grid-column:2; gap:5px; align-self:start; }
+/* 0.11.4: a complication is drawn by GEM Shell over its slot: the slot gives it its height */
+.complications > .part-slot { min-height:3.2em; }
 .arrange-button { justify-self:end; padding:2px 6px; border:1px solid var(--clock-edge,#ffffff28); border-radius:4px; color:var(--clock-muted,#aaa); background:var(--clock-panel,#111a); font:600 8px/1 inherit; cursor:pointer; }
 .complication-picker { position:absolute; z-index:6; top:100%; right:0; display:grid; width:210px; gap:4px; padding:8px; border:1px solid var(--clock-edge,#ffffff28); border-radius:7px; background:var(--clock-bg,#111); box-shadow:0 12px 30px #0009; }
 .complication-picker>div { display:grid; grid-template-columns:1fr 22px 22px 22px; gap:3px; align-items:center; color:var(--clock-fg,#fff); font-size:9px; }

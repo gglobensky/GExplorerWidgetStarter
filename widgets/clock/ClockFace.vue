@@ -23,12 +23,14 @@ function numberStyle(n: number) {
 </script>
 
 <template>
-  <div v-if="skin.renderer === 'analog'" class="analog" :class="{ readout: display !== undefined }" :aria-label="display === undefined ? 'Analog clock' : display">
+  <!-- NEW (2026-11-26, GEM Shell W2): skin slots (README, "Skins"): a GEM Shell theme can give the dial, the hands, the
+       pin and the digital panel pictures -->
+  <div v-if="skin.renderer === 'analog'" class="analog" data-gem-skin="dial" data-gem-skin-size="64-330" data-gem-skin-label="Analog dial" :class="{ readout: display !== undefined }" :aria-label="display === undefined ? 'Analog clock' : display">
     <i v-for="n in 60" :key="n" class="tick" :class="{ major: n % 5 === 0 }" :style="{ transform: `rotate(${n * 6}deg)` }" />
-    <template v-if="display === undefined"><span v-for="n in 12" :key="`n${n}`" class="hour-number" :style="numberStyle(n)">{{ n }}</span><i class="hand hour" :style="{ transform: `translateX(-50%) rotate(${hourAngle}deg)` }" /><i class="hand minute" :style="{ transform: `translateX(-50%) rotate(${minuteAngle}deg)` }" /><i v-if="showSeconds !== false" class="hand second" :style="{ transform: `translateX(-50%) rotate(${secondAngle}deg)` }" /><i class="pin" /></template>
+    <template v-if="display === undefined"><span v-for="n in 12" :key="`n${n}`" class="hour-number" :style="numberStyle(n)">{{ n }}</span><i class="hand hour" data-gem-skin="hand-hour" data-gem-skin-size="8-160" data-gem-skin-label="Hour hand" :style="{ transform: `translateX(-50%) rotate(${hourAngle}deg)` }" /><i class="hand minute" data-gem-skin="hand-minute" data-gem-skin-size="8-160" data-gem-skin-label="Minute hand" :style="{ transform: `translateX(-50%) rotate(${minuteAngle}deg)` }" /><i v-if="showSeconds !== false" class="hand second" data-gem-skin="hand-second" data-gem-skin-size="8-160" data-gem-skin-label="Second hand" :style="{ transform: `translateX(-50%) rotate(${secondAngle}deg)` }" /><i class="pin" data-gem-skin="pin" data-gem-skin-size="4-40" data-gem-skin-label="Centre pin" /></template>
     <strong v-else class="digits">{{ digits }}</strong>
   </div>
-  <div v-else class="digital" :class="skin.renderer" :aria-label="digits">
+  <div v-else class="digital" data-gem-skin-frame="panel" data-gem-skin-slice="12" data-gem-skin-size="32-600" data-gem-skin-label="Digital panel" :class="skin.renderer" :aria-label="digits">
     <div v-if="skin.renderer === 'matrix'" class="matrix-rain" aria-hidden="true">
       <span v-for="(column, i) in matrixColumns" :key="i" :style="{ '--delay': `${-i * .37}s` }">{{ column.repeat(16) }}</span>
     </div>

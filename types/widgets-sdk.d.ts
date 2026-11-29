@@ -159,8 +159,10 @@ declare module 'gexplorer/widgets' {
          * GEM Shell's points ('shell.terminal', GEM Console's): the part runs AS YOU, your grants (Terminal declared;
          * its consoles are yours), the point's calls only. A provider the user installed (not shipped with GEM Shell)
          * is asked about once, right after your user's click (E_ASK until then), and again for another build of it.
-         * A widget's own points ('gem.clock.complication'): the part will run as its provider; E_LATER today, while
-         * list() already gives you their props. To provide one: entry.ts `provides` (WidgetProvide).
+         * A widget's own points ('gem.clock.complication'): the part runs AS ITS PROVIDER (GEM Shell 2026-11-28): its
+         * own code, grants and saved data; nothing of yours is lent, so no question is asked. Each provides entry has an
+         * id: list() gives one entry per id, mount(el, point, provider, id) draws it (WidgetPartHandle: display-only).
+         * To provide one: entry.ts `provides` (WidgetProvide).
          */
         parts?: () => WidgetParts
         /**
@@ -956,22 +958,28 @@ declare module 'gexplorer/widgets' {
      * own copy of your code: never as you, never talking to your own copies. Its contract: it exposes
      * (defineExpose) print(text), run(line), cd(folder), newSession(shell?) (each may return { ok: false, error })
      * and emits 'exit' (code). It gets the props hostName and textScale (GEM Shell's Text size, 1 at 100 %).
-     * For a widget's point (named after the consuming widget: 'gem.clock.complication') it will run as you.
+     * For a widget's point (named after the consuming widget: 'gem.clock.complication') it runs AS YOU (GEM Shell
+     * 2026-11-28): your own copy of your code with your own SDK (your capabilities, grants and settings, for the part's
+     * own owner: its sdk.instanceData() is its own and comes back), drawn over the consumer's box; clicks there are
+     * yours. It gets the props hostName and textScale. Each entry for a widget's point needs an `id` (a-z, 0-9, -, 32
+     * at most: 'moon'); one without is ignored. GEM Shell's points take no id.
      */
-    export type WidgetProvide = { point: string; component?: unknown; label?: string; props?: Record<string, unknown> }
+    export type WidgetProvide = { point: string; id?: string; component?: unknown; label?: string; props?: Record<string, unknown> }
     /** entry.ts `consumes: WidgetConsume[]`: the points you show parts of (multiple: more than one at a time). */
     export type WidgetConsume = { point: string; multiple?: boolean }
     export type PartProvider = {
         type: string
         name: string
         point: string
+        /** GEM Shell 2026-11-28: its provides entry's id ('' for GEM Shell's points): mount(el, point, type, id). */
+        id: string
         label: string
         version: string
         builtin: boolean
         /** entry.ts provides[].props of that provider (static data). */
         props?: Readonly<Record<string, unknown>>
     }
-    export type PartErrorCode = 'E_ASK' | 'E_ARG' | 'E_DECL' | 'E_CAP' | 'E_PROVIDER' | 'E_LOAD' | 'E_LATER'
+    export type PartErrorCode = 'E_ASK' | 'E_ARG' | 'E_DECL' | 'E_CAP' | 'E_PROVIDER' | 'E_LOAD'
     export type PartResult = { ok: true } | { ok: false; error: string }
     export type TerminalPartHandle = {
         readonly provider: string
@@ -986,15 +994,25 @@ declare module 'gexplorer/widgets' {
         onExit(fn: (code: number) => void): () => void
         close(): void
     }
+    /** GEM Shell 2026-11-28: a part of a widget's point (display-only: no calls, no events). */
+    export type WidgetPartHandle = {
+        readonly provider: string
+        /** Its provides entry's id. */
+        readonly id: string
+        close(): void
+    }
+    export type PartFailure = { ok: false; error: string; code: PartErrorCode }
     export type WidgetParts = {
-        /** The providers of a point in your consumes ([] and a console warning for any other point). */
+        /** The provides entries of a point in your consumes ([] and a console warning for any other point). */
         list(point: string): Promise<PartProvider[]>
         /**
          * One part per copy of you, provider and point: mounting it again gives another handle to the SAME part, shown
          * at the new element (the newest one still on screen; a hidden one's place goes back to the one before). Each
          * handle's close() ends its own mount; the part closes with the last.
          */
-        mount(el: HTMLElement, point: string, provider: string): Promise<{ ok: true; part: TerminalPartHandle } | { ok: false; error: string; code: PartErrorCode }>
+        mount(el: HTMLElement, point: 'shell.terminal', provider: string): Promise<{ ok: true; part: TerminalPartHandle } | PartFailure>
+        /** A widget's point: <id> is the provides entry's (PartProvider.id). */
+        mount(el: HTMLElement, point: string, provider: string, id: string): Promise<{ ok: true; part: WidgetPartHandle } | PartFailure>
     }
 
     export type WidgetDev = {

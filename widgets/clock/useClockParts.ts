@@ -1,8 +1,12 @@
 import { onMounted, ref, type Ref } from 'vue'
 import type { PartProvider, WidgetSdk } from 'gexplorer/widgets'
 
-/** The key Clock saves for a provider (the same `type::point` as the older slot keys, so saved layouts carry over). */
-export const partKey = (provider: Pick<PartProvider, 'type' | 'point'>) => `${provider.type}::${provider.point}`
+/**
+ * The key Clock saves for a provider's part: `type::point::id` (0.11.4: one provider can give several parts for one
+ * point, each with its own id, GEM Shell 2026-11-28). Nothing was saved under the older `type::point` (no complication
+ * could show before), so nothing to carry over.
+ */
+export const partKey = (provider: Pick<PartProvider, 'type' | 'point' | 'id'>) => `${provider.type}::${provider.point}::${provider.id}`
 
 /**
  * The providers of one of Clock's points (entry.ts consumes), read once when Clock mounts (GEM Shell 2026-11-15:

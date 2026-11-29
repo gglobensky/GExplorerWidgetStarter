@@ -62,6 +62,15 @@ One grid row high (the grid's `minSize` is now 2 × 1), or in the toolbar, the w
 
 Sizes follow the strip's height (container queries): the icon and temperature grow up to a grid row, and under about 44 px (the toolbar at its lowest) the city line and day names drop. As it narrows, the days go first, then the text, leaving the icon and temperature. The strip takes over below about 130 px of height (with a little hysteresis), and always in the toolbar, which starts the widget at a fixed 300 px (`contexts.toolbar.width`).
 
+## The moon phase complication (v1.6)
+
+Weather provides `gem.clock.complication` with the id `moon` (entry.ts `provides`, `MoonPart.vue`): GEM Clock shows it
+beside its dial at size L. GEM Shell draws it over the clock's box from Weather's own code, running as Weather. It needs
+nothing: no network, no location, no settings. `moon.ts` computes the phase from the date (the mean synodic month from
+the new moon of 2000-01-06 18:14 UTC: within about half a day of the real one), names it (eight phases) and draws the
+lit part as an SVG path, northern view; tests in `tests/moon.test.ts`. It redraws every hour. Its colours are the
+consumer's `--part-*` values once GEM Shell sets them (`--part-fg`, `--part-muted`), the page's text colour until then.
+
 ## Host integration notes
 
 - Networking argument inconsistency: `widget-sdk.ts` calls the net wrapper with `(widgetType, url, options)`, while `widgets/net/index.ts` declares `(widgetType, widgetId, url, init)` and passes four arguments to a three-argument bridge. A URL-only GET still reaches the bridge correctly (in the wrapper's widgetId position). Options can be lost. This widget uses the documented SDK call; no workaround or shell modification is included.

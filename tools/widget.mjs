@@ -23,6 +23,10 @@
 // goes through a PostCSS step: px text sizes and corners become sizes that follow the user's Appearance settings (Text
 // size, Roundness), the same at 100 %. Authors write plain px. Also in preview.
 //
+// SKINS (2026-11-26, GEM Shell Session K, W2; tools/skin-manifest.mjs, README "Skins"): the skin tags in the widget's
+// templates (data-gem-skin, data-gem-skin-frame, data-gem-skin-variant...) are read on every build and written as the
+// first line of index.js, the manifest GEM Shell reads. A tag written wrong stops the build.
+//
 // SKIPPED (2026-11-14, widgets.skip.json): the widgets it lists (deprecated ones, test copies) are left out of --all
 // (build, typecheck) and of npm run check:px. Each can still be built by name.
 //
@@ -56,6 +60,7 @@ import { widgetNotices, wrapperEntry } from './notices.mjs'
 import { sharedLibraries, widgetsUsing, readLibrary, LibraryError, sharedDir } from './libs.mjs'
 import { reviewWidget, describeReview, writeReview, ReviewError, RULES } from './review.mjs'
 import { appearanceCss } from './appearance-css.mjs'
+import { skinManifest, writeManifestLine } from './skin-manifest.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WIDGETS = path.join(ROOT, 'widgets')
@@ -341,6 +346,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
     const { build: viteBuild } = await dep('vite')
     const vue = (await dep('@vitejs/plugin-vue')).default
     const cssInjectedByJs = (await dep('vite-plugin-css-injected-by-js')).default
+    const skins = skinManifest({ root: ROOT })   // NEW (2026-11-26, W2): the skin tags (README, "Skins")
 
     const output = {
         name: 'gex-widget-output',
@@ -349,6 +355,10 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
         writeBundle() {
             try {
                 const bundle = checkOutput(type)
+                // NEW (2026-11-26, W2): the skin manifest, first (before the review and the install: their hash is the file's)
+                const manifest = skins.manifest()
+                writeManifestLine(bundle, manifest)
+                if (manifest) log(`${type}: skins: ${Object.keys(manifest.slots).length} slot(s), ${Object.keys(manifest.variants).length} variant(s)`)
                 const { file, extra } = writeReview({ root: ROOT, review: checked, bundle, version: declaredVersion(dir) })
                 for (const f of extra) log(`${type}: warning ${f.rule}: ${f.text.slice(0, 160)}`)
                 log(`${type}: packaging check: ${rel(file)} (${checked.findings.length + extra.length} finding${checked.findings.length + extra.length === 1 ? '' : 's'})`)
@@ -370,7 +380,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
                 root: ROOT, who: type, warn: (m) => log(`${type}: ${m}`),
                 onUsed: (libs) => { if (libs.length) log(`${type} carries ${libs.map(l => `${l.name} ${l.version}`).join(', ')}`) },
             }),
-            widgetNotices({ widgetDir: dir, warn: (m) => log(`${type}: ${m}`) }), vue(), cssInjectedByJs(), output,
+            widgetNotices({ widgetDir: dir, warn: (m) => log(`${type}: ${m}`) }), skins, vue(), cssInjectedByJs(), output,
         ],
         define: { 'process.env.NODE_ENV': JSON.stringify('production') },
         css: { postcss: { plugins: [appearanceCss()] } },     // NEW (2026-11-14): sizes that follow Appearance
