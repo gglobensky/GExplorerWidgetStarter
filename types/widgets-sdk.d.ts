@@ -1649,7 +1649,11 @@ declare module 'gexplorer/widgets' {
      *   designed     what it is as you designed it: a palette colour ('accent') or one of GEM Shell's variables
      *                ('--btn-bg'; not a --my- one)
      *   textOn       for the readability check: what this colour is read on, another value's name or a palette key
-     *   kind         for the readability check: 'text' (the strictest), 'fill', 'control', 'decor'
+     *   kind         for the readability check: 'text' (the strictest), 'fill', 'control', 'decor'.
+     *                GEM Shell 2026-11-29: a 'fill' value may also be a gradient (a theme's, a skin's: for a background);
+     *                a 'ratio' value isn't a colour: a ratio of GEM Shell's radius (Roundness), with of: 'radius' and
+     *                designed: a number (0-4; 1 is GEM Shell's own radius): var(--my-<name>) is a length, for
+     *                border-radius (a skin can make your corners squarer while they still follow Roundness)
      *   enabledWhen  used only while one of the group's settings says so (the shape of a setting's showWhen; its key
      *                must be one of the group's `settings`): otherwise Appearance greys it, with the reason, and the
      *                readability check, inspect mode and Surprise me leave it out
@@ -1660,6 +1664,15 @@ declare module 'gexplorer/widgets' {
         designed: WidgetPaletteKey | `--${string}`
         textOn?: string
         kind?: 'text' | 'fill' | 'control' | 'decor'
+        enabledWhen?: WidgetSettingShowWhen
+    } | {
+        /** GEM Shell 2026-11-29: a ratio of GEM Shell's radius (Roundness): var(--my-<name>) is a length. */
+        name: string
+        label?: string
+        kind: 'ratio'
+        of: 'radius'
+        /** 0-4: 1 is GEM Shell's own radius, 0.5 half of it, 0 square. */
+        designed: number
         enabledWhen?: WidgetSettingShowWhen
     }
     /**

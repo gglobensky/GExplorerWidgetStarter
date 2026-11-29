@@ -890,6 +890,15 @@ customize: [
 - **`var(--my-<name>)` needs no fallback**: GEM Shell always sets it on your host. `--my-` is reserved for this.
 - **`textOn` and `kind`** join the readability check (Appearance's Fix, Surprise me): what the colour is read on
   (another value's name or a palette key), and how strict to be (`text` is the strictest; `fill`, `control`, `decor`).
+- **A `fill` may be a gradient** (GEM Shell 2026-11-29): a theme or a skin may give a value of kind `fill` a linear or
+  radial gradient, so use it as a `background` (not a `background-color`). The other kinds are colours only.
+- **Corners: `kind: 'ratio'`** (GEM Shell 2026-11-29). Not a colour: a ratio of GEM Shell's radius (Appearance's
+  Roundness), so a skin can make your corners squarer or rounder while they still follow the user's setting:
+  `{ name: 'corners', label: 'Corners', kind: 'ratio', of: 'radius', designed: 1 }` (1: GEM Shell's own radius; 0:
+  square; up to 4), then `border-radius: var(--my-corners)`.
+- **Skins carry colours too** (GEM Shell 2026-11-29): a widget skin may set any of your values. The order, the most
+  specific last: as you designed it < the skin the widget wears < the theme's own change < a copy's own skin < the
+  copy's own colours.
 - **Mark the group's elements** with `data-gem-part="<group id>"` (or list CSS selectors in `marks`), so Customize a
   part… finds them. A *part* is an area whose colours Appearance changes. It's never skinned or made glass (that's a
   surface, below).
