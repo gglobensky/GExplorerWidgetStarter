@@ -41,15 +41,17 @@
 // every npm package bundled into index.js (with its LICENSE / NOTICE text), for GEM Shell's About
 // page; the entry's own `notices` (code copied in by hand) are kept first.
 //
-// INSTALL (unless --no-install): the bundle is copied to GEM Shell's
-// UserInterface/public/runtime-widgets/<type>/ (that folder then holds exactly index.js) and the
-// copy's SHA-256 is checked. The next Release build of GEM Shell carries it to the app. Never into
-// bin\...: a Release build replaces the output's runtime-widgets with public's.
-// Where GEM Shell is (first found):
-//   1. the environment variable GEX_SHELL_PUBLIC_DIR;
-//   2. widget.build.json (this machine's, not committed): { "shellPublicDir": "<path>" }
-//      (copy widget.build.example.json).
-// A path that is not GEM Shell's public folder (no runtime-widgets folder in it) is an error.
+// INSTALL (unless --no-install): the bundle is copied to each of GEM Shell's runtime-widgets folders this machine lists
+// (<folder>/<type>/ then holds exactly index.js), and each copy's SHA-256 is checked.
+// CHANGED (2026-11-29, Guillaume: every copy GEM Shell may read from, set in a file; a Debug run paired a new widget
+// with its old skin manifest): a LIST, nothing guessed. Where (first found):
+//   1. the environment variable GEX_INSTALL_TO: the folders separated by the system's path separator (';' on Windows);
+//   2. widget.build.json (this machine's, not committed): { "installTo": ["<runtime-widgets folder>", ...] }
+//      (copy widget.build.example.json). Paths absolute, or relative to the starter.
+// Each must be a folder named runtime-widgets (else an error: nothing is written elsewhere). One that doesn't exist
+// yet (a bin\... output before its first build) is skipped, said in the log; none existing is an error. In GEM Shell's
+// checkout: UserInterface/public (what its Release build carries to the app), and for Debug runs the copies its
+// backend may read instead (UserInterface/dist, wwwroot, bin/<config>/.../wwwroot: Backend/Core/AppPaths.cs).
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
@@ -66,7 +68,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WIDGETS = path.join(ROOT, 'widgets')
 const DIST = path.join(ROOT, 'dist', 'runtime-widgets')
 const CONFIG = path.join(ROOT, 'widget.build.json')
-const CONFIG_KEYS = ['shellPublicDir']
+const CONFIG_KEYS = ['installTo']
 const TYPE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const require = createRequire(import.meta.url)
 
@@ -212,28 +214,36 @@ function checkId(type, dir) {
 
 // ── Where GEM Shell is ─────────────────────────────────────────────────────
 
-function shellPublicDir() {
-    let dir = (process.env.GEX_SHELL_PUBLIC_DIR ?? '').trim()
-    let from = 'GEX_SHELL_PUBLIC_DIR'
-    if (!dir) {
+/** CHANGED (2026-11-29): the runtime-widgets folders to install into (the list, checked; those not there yet left out). */
+function installDirs() {
+    let list, from
+    const env = (process.env.GEX_INSTALL_TO ?? '').trim()
+    if (env) { list = env.split(path.delimiter).map(s => s.trim()).filter(Boolean); from = 'GEX_INSTALL_TO' }
+    else {
         from = 'widget.build.json'
         if (!fs.existsSync(CONFIG))
-            fail('nowhere to install the widget. Copy widget.build.example.json to widget.build.json and set shellPublicDir '
-                + "to GEM Shell's GExplorer/UserInterface/public folder, or set GEX_SHELL_PUBLIC_DIR, or build with --no-install.")
+            fail('nowhere to install the widget. Copy widget.build.example.json to widget.build.json and list GEM Shell\'s '
+                + 'runtime-widgets folders in installTo, or set GEX_INSTALL_TO, or build with --no-install.')
         let cfg
-        try { cfg = JSON.parse(fs.readFileSync(CONFIG, 'utf8').replace(/^﻿/, '')) }
+        try { cfg = JSON.parse(fs.readFileSync(CONFIG, 'utf8').replace(/^\uFEFF/, '')) }
         catch (e) { fail(`widget.build.json: ${e.message}`) }
-        if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) fail('widget.build.json: an object, { "shellPublicDir": "<path>" }.')
+        if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) fail('widget.build.json: an object, { "installTo": ["<folder>", ...] }.')
         const unknown = Object.keys(cfg).filter(k => !CONFIG_KEYS.includes(k))
         if (unknown.length)
-            fail(`widget.build.json: unknown setting ${unknown.join(', ')}. Its only setting is shellPublicDir (see widget.build.example.json).`)
-        if (typeof cfg.shellPublicDir !== 'string' || !cfg.shellPublicDir.trim()) fail('widget.build.json: shellPublicDir is missing.')
-        dir = cfg.shellPublicDir.trim()
+            fail(`widget.build.json: unknown setting ${unknown.join(', ')}. Its only setting is installTo (see widget.build.example.json).`)
+        if (!Array.isArray(cfg.installTo) || !cfg.installTo.length || cfg.installTo.some(d => typeof d !== 'string' || !d.trim()))
+            fail('widget.build.json: installTo is a list of folders, at least one.')
+        list = cfg.installTo.map(d => d.trim())
     }
-    dir = path.resolve(ROOT, dir)
-    if (!fs.existsSync(path.join(dir, 'runtime-widgets')))
-        fail(`${from}: ${dir} is not GEM Shell's UserInterface/public folder (it has no runtime-widgets folder).`)
-    return dir
+    const dirs = [], missing = []
+    for (const d of [...new Set(list.map(x => path.resolve(ROOT, x)))]) {
+        if (path.basename(d) !== 'runtime-widgets') fail(`${from}: ${d} isn't a runtime-widgets folder.`)
+        if (fs.existsSync(d) && fs.statSync(d).isDirectory()) dirs.push(d)
+        else missing.push(d)
+    }
+    for (const d of missing) log(`not there (skipped): ${d}`)
+    if (!dirs.length) fail(`${from}: none of its folders exists.`)
+    return dirs
 }
 
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
@@ -247,16 +257,19 @@ function checkOutput(type) {
     return path.join(out, 'index.js')
 }
 
-function install(type, publicDir) {
+/** CHANGED (2026-11-29): into each folder of <dirs> (installDirs), each copy checked. */
+function install(type, dirs) {
     const source = checkOutput(type)
-    const target = path.join(publicDir, 'runtime-widgets', type)
-    fs.rmSync(target, { recursive: true, force: true })
-    fs.mkdirSync(target, { recursive: true })
-    const copy = path.join(target, 'index.js')
-    fs.copyFileSync(source, copy)
     const hash = sha256(source)
-    if (sha256(copy) !== hash) fail(`the copy in ${target} does not match the build.`)
-    log(`${type} installed: ${copy} (sha256 ${hash.slice(0, 12)}…). Build GEM Shell (Release) to ship it.`)
+    for (const dir of dirs) {
+        const target = path.join(dir, type)
+        fs.rmSync(target, { recursive: true, force: true })
+        fs.mkdirSync(target, { recursive: true })
+        const copy = path.join(target, 'index.js')
+        fs.copyFileSync(source, copy)
+        if (sha256(copy) !== hash) fail(`the copy in ${target} does not match the build.`)
+    }
+    log(`${type} installed (sha256 ${hash.slice(0, 12)}…) in ${dirs.length} folder${dirs.length === 1 ? '' : 's'}: ${dirs.join(', ')}`)
 }
 
 // ── Commands ───────────────────────────────────────────────────────────────
@@ -329,7 +342,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
     checkId(type, dir)
     checkKeys(type, dir)
     const checked = review(type, dir, allow)
-    const publicDir = doInstall ? shellPublicDir() : null      // before building: a wrong setting fails first
+    const targets = doInstall ? installDirs() : null      // before building: a wrong setting fails first
     const { build: viteBuild } = await dep('vite')
     const vue = (await dep('@vitejs/plugin-vue')).default
     const cssInjectedByJs = (await dep('vite-plugin-css-injected-by-js')).default
@@ -351,7 +364,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
                 const { file, extra } = writeReview({ root: ROOT, review: checked, bundle, version: declaredVersion(dir) })
                 for (const f of extra) log(`${type}: warning ${f.rule}: ${f.text.slice(0, 160)}`)
                 log(`${type}: packaging check: ${rel(file)} (${checked.findings.length + extra.length} finding${checked.findings.length + extra.length === 1 ? '' : 's'})`)
-                if (publicDir) install(type, publicDir)
+                if (targets) install(type, targets)
                 else log(`${type} built: dist/runtime-widgets/${type}/index.js (not installed: --no-install).`)
             } catch (e) {
                 throw new Error(e instanceof Failure ? e.message : String(e?.message ?? e))
@@ -521,7 +534,7 @@ async function main() {
             if (opts.all) {
                 const types = allWidgets()                                  // CHANGED (2026-11-14): widgets.skip.json's left out
                 if (!types.length) fail('no widgets in widgets/.')
-                if (opts.install) shellPublicDir()                          // a wrong setting fails before any build
+                if (opts.install) installDirs()                          // a wrong setting fails before any build
                 for (const t of types) checkId(t, widgetDir(t))              // every id before any build
                 for (const t of types) await build(t, { install: opts.install, sourcemap: opts.sourcemap, allow: opts.allow })
                 log(`built ${types.length} widgets: ${types.join(', ')}`)
@@ -532,7 +545,7 @@ async function main() {
                 try { types = widgetsUsing(ROOT, opts.lib, listWidgets, filesOf) }
                 catch (e) { fail(e instanceof LibraryError ? e.message : String(e?.message ?? e)) }
                 if (!types.length) fail(`no widget imports shared/${opts.lib} ('@shared/${opts.lib}').`)
-                if (opts.install) shellPublicDir()
+                if (opts.install) installDirs()
                 for (const t of types) checkId(t, widgetDir(t))
                 for (const t of types) await build(t, { install: opts.install, sourcemap: opts.sourcemap, allow: opts.allow })
                 log(`${lib.name} ${lib.version}: rebuilt ${types.length} widget${types.length === 1 ? '' : 's'}: ${types.join(', ')}`)

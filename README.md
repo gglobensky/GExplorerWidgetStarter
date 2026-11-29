@@ -32,9 +32,12 @@ otherwise, and GEM Shell refuses a bundle whose id differs from its folder.
 ## Setup (once per machine)
 
 1. Node 20 or later (the tests need 22.6 or later), then `npm install`.
-2. Tell the build where GEM Shell is: copy `widget.build.example.json` to `widget.build.json`
-   (not committed) and set `shellPublicDir` to GEM Shell's `GExplorer/UserInterface/public`
-   folder. The environment variable `GEX_SHELL_PUBLIC_DIR` overrides it.
+2. Tell the build where to install: copy `widget.build.example.json` to `widget.build.json`
+   (not committed) and list in `installTo` every `runtime-widgets` folder of GEM Shell's checkout
+   it may read widgets from: `UserInterface/public` (what its Release build carries to the app),
+   and for Debug runs `UserInterface/dist`, `wwwroot` and `bin/<config>/.../wwwroot`. A folder not
+   there yet is skipped. The environment variable `GEX_INSTALL_TO` (folders separated by `;` on
+   Windows) overrides it.
 
 ## Commands
 
@@ -57,7 +60,7 @@ With pnpm: `pnpm build media-library`, and so on.
 
 `build` makes one file, `index.js`: CSS, images and lazy imports are inlined (GEM Shell's identity
 hash covers that file). `vue` and `gexplorer/widgets` are not bundled; the shell provides them.
-Installing copies it to `<shellPublicDir>/runtime-widgets/<type>/` and checks the copy's SHA-256.
+Installing copies it to `<folder>/<type>/` for each folder of `installTo` and checks each copy's SHA-256.
 Then build GEM Shell in Release: it ships everything in `public/runtime-widgets`.
 
 ## Adding a widget

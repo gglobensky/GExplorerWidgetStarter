@@ -42,8 +42,10 @@ function numberStyle(n: number) {
 
 <style scoped>
 .analog { position:relative; width:min(82cqw,82cqh,330px); aspect-ratio:1; border:clamp(5px,2cqw,11px) solid var(--my-edge); border-radius:50%; color:var(--my-ticks); background:var(--my-dial); box-shadow:0 14px 30px #0008,inset 0 0 28px #0004; }
-.tick { position:absolute; top:3.5%; left:50%; width:1px; height:4%; transform-origin:50% 1150%; background:var(--my-ticks); opacity:.62; }
-.tick.major { width:2px; height:7%; opacity:.95; }
+/* FIX (0.12.1): a tick is a line from the edge to the centre, turning at the centre; its mark is drawn at the edge
+   (the long hour ticks turned around a point past the centre: their pivot was a percentage of their own length) */
+.tick { position:absolute; top:3.5%; left:50%; width:1px; height:46.5%; transform-origin:50% 100%; background:linear-gradient(var(--my-ticks) 0 8.6%, transparent 0); opacity:.62; }
+.tick.major { width:2px; background:linear-gradient(var(--my-ticks) 0 15%, transparent 0); opacity:.95; }
 .hour-number { position:absolute; width:1.6em; height:1.6em; display:grid; place-items:center; font:600 clamp(10px,4cqw,18px)/1 ui-serif,Georgia,serif; transform:translate(-50%,-50%); }
 .hand { position:absolute; z-index:2; bottom:50%; left:50%; width:clamp(3px,1cqw,6px); border-radius:99px; transform-origin:50% 100%; box-shadow:0 2px 4px #0006; }
 .hour { height:25%; background:var(--my-hour-hand); }
