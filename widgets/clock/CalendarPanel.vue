@@ -239,7 +239,9 @@ const recurrenceOf = (mark: CalendarMark) => {
 
 <template>
   <section class="paper-calendar" :class="{ compact }" aria-label="Calendar">
-    <div class="binding" aria-hidden="true"><i v-for="n in 9" :key="n" /></div>
+    <!-- 0.12.0: the binding rings, a skin variant (rings: shown | none) -->
+    <div class="binding" aria-hidden="true" data-gem-skin-variant="rings" data-gem-skin-option="shown" data-gem-skin-variant-label="Binding rings"><i v-for="n in 9" :key="n" /></div>
+    <span class="no-binding" aria-hidden="true" data-gem-skin-variant="rings" data-gem-skin-option="none" />
     <header class="calendar-heading">
       <button v-if="!compact" type="button" title="Previous month" @click="move(-1)">‹</button>
       <button type="button" class="month" title="Choose a month and year" @click="openPeriodPicker">{{ title }}</button>
@@ -256,7 +258,7 @@ const recurrenceOf = (mark: CalendarMark) => {
         <span class="number">{{ cell.day }}</span>
         <div class="marks">
           <span v-for="mark in marksForDay(visibleMarks, cell.date).slice(0, 2)" :key="mark.occurrenceId" class="calendar-mark" :class="{ draggable: mayUpdate }" :title="mark.title + recurrenceOf(mark) + (mayUpdate ? ' · Drag to reschedule' : '')" @click.stop="clickMark(mark)" @pointerdown.stop="startPointerDrag($event, mark)" @pointermove.stop="movePointerDrag" @pointerup.stop="finishPointerDrag" @pointercancel.stop="cancelPointerDrag">
-            <span class="mark-label"><i :style="{ background: mark.colour || 'var(--clock-calendar-mark)' }" />{{ timeOf(mark) }} {{ mark.title }}</span>
+            <span class="mark-label"><i :style="{ background: mark.colour || 'var(--my-mark)' }" />{{ timeOf(mark) }} {{ mark.title }}</span>
             <button v-if="canDismiss(mark)" type="button" class="mark-remove" :title="mark.recurrence && mark.recurrence !== 'none' ? 'Remove this occurrence' : 'Remove appointment'" aria-label="Remove appointment" @pointerdown.stop @click.stop="emit('requestRemove', mark)">×</button>
           </span>
         </div>
@@ -267,7 +269,7 @@ const recurrenceOf = (mark: CalendarMark) => {
     <aside v-if="agendaOpen && !compact" class="day-agenda" aria-label="Selected day agenda">
       <header><b>{{ selected.toLocaleDateString([], { weekday:'long', month:'long', day:'numeric' }) }}</b><button type="button" title="Close agenda" @click="agendaOpen=false">×</button></header>
       <p v-if="!selectedMarks.length">No appointments on this day.</p>
-      <div v-for="mark in selectedMarks.slice(0, 7)" :key="mark.occurrenceId"><button type="button" class="agenda-event" :disabled="!mayUpdate" @click="openEditor(mark);agendaOpen=false"><i :style="{ background: mark.colour || 'var(--clock-calendar-mark)' }" /><span><b>{{ mark.title }}</b><small>{{ timeOf(mark) || 'All day' }}{{ recurrenceOf(mark) }}</small></span></button><button v-if="canDismiss(mark)" type="button" class="agenda-remove" title="Remove appointment" @click="emit('requestRemove', mark)">×</button></div>
+      <div v-for="mark in selectedMarks.slice(0, 7)" :key="mark.occurrenceId"><button type="button" class="agenda-event" :disabled="!mayUpdate" @click="openEditor(mark);agendaOpen=false"><i :style="{ background: mark.colour || 'var(--my-mark)' }" /><span><b>{{ mark.title }}</b><small>{{ timeOf(mark) || 'All day' }}{{ recurrenceOf(mark) }}</small></span></button><button v-if="canDismiss(mark)" type="button" class="agenda-remove" title="Remove appointment" @click="emit('requestRemove', mark)">×</button></div>
       <small v-if="selectedMarks.length > 7">+ {{ selectedMarks.length - 7 }} more</small>
       <button v-if="mayCreate" type="button" class="agenda-add" @click="openEditor();agendaOpen=false">+ New appointment</button>
     </aside>
@@ -302,39 +304,40 @@ const recurrenceOf = (mark: CalendarMark) => {
 </template>
 
 <style scoped>
-.paper-calendar { container-type:size; position:relative; display:flex; flex-direction:column; width:min(100%,760px); height:100%; min-height:0; margin:auto; padding:clamp(16px,4cqw,28px) clamp(10px,3cqw,24px) 10px; color:var(--clock-calendar-ink,#25313a); border-radius:5px 5px var(--clock-radius,12px) var(--clock-radius,12px); background:repeating-linear-gradient(0deg,transparent 0 23px,#786c5720 24px),var(--clock-calendar-paper,#eee9dc); box-shadow:0 16px 35px #0008,inset 0 1px #fff8; transform:rotate(-.18deg); }
-.binding { position:absolute; top:-5px; right:3%; left:3%; display:var(--clock-calendar-rings,flex); justify-content:space-around; }
+.paper-calendar { container-type:size; position:relative; display:flex; flex-direction:column; width:min(100%,760px); height:100%; min-height:0; margin:auto; padding:clamp(16px,4cqw,28px) clamp(10px,3cqw,24px) 10px; color:var(--my-ink); border-radius:5px 5px var(--my-corners) var(--my-corners); background:repeating-linear-gradient(0deg,transparent 0 23px,#786c5720 24px),var(--my-paper); box-shadow:0 16px 35px #0008,inset 0 1px #fff8; transform:rotate(-.18deg); }
+.no-binding { display:none; }
+.binding { position:absolute; top:-5px; right:3%; left:3%; display:flex; justify-content:space-around; }
 .binding i { display:block; width:8px; height:24px; border:2px solid #81776a; border-radius:8px; background:linear-gradient(90deg,#bbb,#706a63,#ddd); box-shadow:1px 3px 3px #0005; }
 header { display:grid; grid-template-columns:32px 1fr 32px; align-items:center; margin-bottom:7px; }
 .calendar-heading { position:relative; }
 button { border:0; color:inherit; background:transparent; font:inherit; cursor:pointer; }
-button:hover:not(:disabled),button:focus-visible { color:var(--clock-calendar-mark,#a44); }
+button:hover:not(:disabled),button:focus-visible { color:var(--my-mark); }
 .month { font:700 clamp(17px,4cqw,28px)/1.1 ui-serif,Georgia,serif; letter-spacing:.025em; text-transform:uppercase; }
-.today-button { position:absolute; left:38px; padding:3px 6px; border:1px dashed var(--clock-calendar-rule,#7777); border-radius:4px; font:700 8px/1 ui-sans-serif,sans-serif; text-transform:uppercase; }
-.period-picker { position:absolute; z-index:8; top:calc(100% + 3px); left:50%; display:flex; gap:4px; padding:6px; border:1px solid var(--clock-calendar-rule,#7777); border-radius:5px; background:var(--clock-calendar-paper,#eee9dc); box-shadow:0 9px 20px #0006; transform:translateX(-50%); }
-.period-picker input { min-width:120px; padding:4px; border:1px solid var(--clock-calendar-rule,#7777); border-radius:3px; color:var(--clock-calendar-ink,#25313a); background:#fff8; font:10px/1 ui-sans-serif,sans-serif; }
-.period-picker button { padding:3px 5px; border:1px solid var(--clock-calendar-rule,#7777); border-radius:3px; font-size:8px; }
-.selected-date-note { position:absolute; z-index:2; top:50%; right:44px; max-width:28%; padding:0; overflow:hidden; color:var(--clock-calendar-mark,#a44); font:600 8px/1 "Segoe Print",cursive; text-overflow:ellipsis; white-space:nowrap; transform:translateY(-50%) rotate(-1deg); }
+.today-button { position:absolute; left:38px; padding:3px 6px; border:1px dashed var(--my-rule); border-radius:4px; font:700 8px/1 ui-sans-serif,sans-serif; text-transform:uppercase; }
+.period-picker { position:absolute; z-index:8; top:calc(100% + 3px); left:50%; display:flex; gap:4px; padding:6px; border:1px solid var(--my-rule); border-radius:5px; background:var(--my-paper); box-shadow:0 9px 20px #0006; transform:translateX(-50%); }
+.period-picker input { min-width:120px; padding:4px; border:1px solid var(--my-rule); border-radius:3px; color:var(--my-ink); background:#fff8; font:10px/1 ui-sans-serif,sans-serif; }
+.period-picker button { padding:3px 5px; border:1px solid var(--my-rule); border-radius:3px; font-size:8px; }
+.selected-date-note { position:absolute; z-index:2; top:50%; right:44px; max-width:28%; padding:0; overflow:hidden; color:var(--my-mark); font:600 8px/1 "Segoe Print",cursive; text-overflow:ellipsis; white-space:nowrap; transform:translateY(-50%) rotate(-1deg); }
 .weekdays,.month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
-.weekdays { border-bottom:2px solid var(--clock-calendar-rule,#7775); font:700 clamp(8px,1.8cqw,12px)/1.6 ui-sans-serif,sans-serif; text-align:center; text-transform:uppercase; }
-.day { position:relative; min-width:0; min-height:0; padding:3px 4px; overflow:hidden; border-right:1px solid var(--clock-calendar-rule,#7774); border-bottom:1px solid var(--clock-calendar-rule,#7774); }
-.day:focus-visible,.day.selected { outline:2px solid color-mix(in srgb,var(--clock-calendar-mark,#a44) 45%,transparent); outline-offset:-2px; background:color-mix(in srgb,var(--clock-calendar-today,#dfeaf0) 60%,transparent); }
-.day.drag-over { outline:2px dashed var(--clock-calendar-mark,#a44); outline-offset:-3px; background:color-mix(in srgb,var(--clock-calendar-mark,#a44) 14%,var(--clock-calendar-today,#dfeaf0)); }
+.weekdays { border-bottom:2px solid var(--my-rule); font:700 clamp(8px,1.8cqw,12px)/1.6 ui-sans-serif,sans-serif; text-align:center; text-transform:uppercase; }
+.day { position:relative; min-width:0; min-height:0; padding:3px 4px; overflow:hidden; border-right:1px solid var(--my-rule); border-bottom:1px solid var(--my-rule); }
+.day:focus-visible,.day.selected { outline:2px solid color-mix(in srgb,var(--my-mark) 45%,transparent); outline-offset:-2px; background:color-mix(in srgb,var(--my-today) 60%,transparent); }
+.day.drag-over { outline:2px dashed var(--my-mark); outline-offset:-3px; background:color-mix(in srgb,var(--my-mark) 14%,var(--my-today)); }
 .day:nth-child(7n) { border-right:0; }
 .month-grid { flex:1; min-height:0; grid-template-rows:repeat(6,minmax(25px,1fr)); }
 .number { position:relative; z-index:1; display:inline-grid; width:1.7em; aspect-ratio:1; place-items:center; font:600 clamp(10px,2cqw,15px)/1 ui-serif,Georgia,serif; }
 .outside { opacity:.32; }
-.today .number::before { content:""; position:absolute; inset:-2px; z-index:-1; border:2px solid var(--clock-calendar-mark,#a44); border-radius:48% 52% 46% 55%; transform:rotate(-9deg); box-shadow:0 0 0 1px color-mix(in srgb,var(--clock-calendar-mark,#a44) 35%,transparent); }
+.today .number::before { content:""; position:absolute; inset:-2px; z-index:-1; border:2px solid var(--my-mark); border-radius:48% 52% 46% 55%; transform:rotate(-9deg); box-shadow:0 0 0 1px color-mix(in srgb,var(--my-mark) 35%,transparent); }
 .marks { display:flex; flex-direction:column; gap:1px; min-width:0; }
 .marks .calendar-mark { position:relative; display:flex; min-width:0; min-height:15px; align-items:center; gap:2px; padding-right:17px; overflow:hidden; font:600 clamp(7px,1.35cqw,10px)/1.2 "Segoe Print","Bradley Hand",cursive; white-space:nowrap; }
 .marks .mark-label { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; }
 .marks .calendar-mark.draggable { cursor:grab; touch-action:none; }
 .marks .calendar-mark.draggable:active { cursor:grabbing; }
 .marks i { display:inline-block; width:5px; height:5px; margin-right:2px; border-radius:50%; }
-.marks .mark-remove { position:absolute; z-index:2; top:0; right:0; display:grid; width:15px; height:15px; padding:0; place-items:center; border:1px solid color-mix(in srgb,var(--clock-calendar-mark,#a44) 45%,transparent); border-radius:50%; color:var(--clock-calendar-mark,#a44); background:color-mix(in srgb,var(--clock-calendar-paper,#eee9dc) 92%,#fff); box-shadow:0 1px 2px #0003; font:800 12px/1 ui-sans-serif,sans-serif; cursor:pointer; }
-.marks .mark-remove:hover,.marks .mark-remove:focus-visible { color:var(--clock-calendar-paper,#fff); background:var(--clock-calendar-mark,#a44); }
-.day-agenda { position:absolute; z-index:4; top:clamp(38px,8cqw,58px); right:10px; display:grid; width:min(280px,calc(100% - 20px)); max-height:calc(100% - 68px); gap:4px; padding:9px; overflow:auto; border:1px solid var(--clock-calendar-rule,#7777); border-radius:6px; background:var(--clock-calendar-paper,#eee9dc); box-shadow:0 12px 28px #0007; transform:rotate(.2deg); }
-.day-agenda>header { display:flex; min-height:20px; align-items:center; justify-content:space-between; margin:0 0 3px; border-bottom:1px solid var(--clock-calendar-rule,#7775); font:700 10px/1.2 ui-serif,Georgia,serif; }
+.marks .mark-remove { position:absolute; z-index:2; top:0; right:0; display:grid; width:15px; height:15px; padding:0; place-items:center; border:1px solid color-mix(in srgb,var(--my-mark) 45%,transparent); border-radius:50%; color:var(--my-mark); background:color-mix(in srgb,var(--my-paper) 92%,#fff); box-shadow:0 1px 2px #0003; font:800 12px/1 ui-sans-serif,sans-serif; cursor:pointer; }
+.marks .mark-remove:hover,.marks .mark-remove:focus-visible { color:var(--my-paper); background:var(--my-mark); }
+.day-agenda { position:absolute; z-index:4; top:clamp(38px,8cqw,58px); right:10px; display:grid; width:min(280px,calc(100% - 20px)); max-height:calc(100% - 68px); gap:4px; padding:9px; overflow:auto; border:1px solid var(--my-rule); border-radius:6px; background:var(--my-paper); box-shadow:0 12px 28px #0007; transform:rotate(.2deg); }
+.day-agenda>header { display:flex; min-height:20px; align-items:center; justify-content:space-between; margin:0 0 3px; border-bottom:1px solid var(--my-rule); font:700 10px/1.2 ui-serif,Georgia,serif; }
 .day-agenda>header button { font-size:15px; }
 .day-agenda>p { margin:8px 0; opacity:.68; font:10px/1.3 ui-sans-serif,sans-serif; }
 .day-agenda>div { display:flex; min-width:0; align-items:center; gap:3px; }
@@ -345,17 +348,17 @@ button:hover:not(:disabled),button:focus-visible { color:var(--clock-calendar-ma
 .agenda-event b,.agenda-event small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .agenda-event b { font:700 10px/1.2 ui-serif,Georgia,serif; }
 .agenda-event small { opacity:.65; font:8px/1.2 ui-sans-serif,sans-serif; }
-.agenda-remove { width:18px; height:18px; flex:none; padding:0; color:var(--clock-calendar-mark,#a44); border-radius:50%; font-weight:700; }
-.agenda-add { justify-self:start; margin-top:3px; padding:4px 6px; border:1px dashed var(--clock-calendar-mark,#a44); border-radius:4px; font:700 8px/1 ui-sans-serif,sans-serif; }
-.event-sheet { position:absolute; z-index:5; right:clamp(8px,3cqw,24px); bottom:10px; display:grid; width:min(430px,calc(100% - 16px)); height:min(360px,calc(100% - 20px)); grid-template-rows:auto minmax(0,1fr) auto; gap:8px; padding:11px; overflow:hidden; border:1px solid var(--clock-calendar-rule,#7777); border-radius:6px; background:var(--clock-calendar-paper,#eee9dc); box-shadow:0 15px 34px #0008; transform:rotate(.25deg); }
+.agenda-remove { width:18px; height:18px; flex:none; padding:0; color:var(--my-mark); border-radius:50%; font-weight:700; }
+.agenda-add { justify-self:start; margin-top:3px; padding:4px 6px; border:1px dashed var(--my-mark); border-radius:4px; font:700 8px/1 ui-sans-serif,sans-serif; }
+.event-sheet { position:absolute; z-index:5; right:clamp(8px,3cqw,24px); bottom:10px; display:grid; width:min(430px,calc(100% - 16px)); height:min(360px,calc(100% - 20px)); grid-template-rows:auto minmax(0,1fr) auto; gap:8px; padding:11px; overflow:hidden; border:1px solid var(--my-rule); border-radius:6px; background:var(--my-paper); box-shadow:0 15px 34px #0008; transform:rotate(.25deg); }
 .event-sheet.spacious { inset:clamp(8px,2cqw,16px); width:auto; height:auto; }
-.event-sheet header { display:grid; grid-template-columns:minmax(0,1fr) auto auto 20px; gap:7px; align-items:center; justify-content:space-between; margin:0; border-bottom:1px solid var(--clock-calendar-rule,#7775); }
+.event-sheet header { display:grid; grid-template-columns:minmax(0,1fr) auto auto 20px; gap:7px; align-items:center; justify-content:space-between; margin:0; border-bottom:1px solid var(--my-rule); }
 .event-sheet header>span { opacity:.55; font:700 8px/1 ui-sans-serif,sans-serif; }
 .event-sheet header button { font-size:16px; }
-.event-sheet header .quick-toggle { padding:4px 6px; border:1px dashed var(--clock-calendar-rule,#7777); border-radius:4px; font:700 8px/1 ui-sans-serif,sans-serif; }
-.event-sheet header .quick-toggle.active { color:var(--clock-calendar-paper,#fff); border-color:var(--clock-calendar-mark,#a44); background:var(--clock-calendar-mark,#a44); }
-.event-sheet label { display:grid; gap:3px; color:color-mix(in srgb,var(--clock-calendar-ink,#25313a) 70%,transparent); font:700 8px/1 ui-sans-serif,sans-serif; text-transform:uppercase; }
-.event-sheet input:not([type="checkbox"]),.event-sheet select,.event-sheet textarea { min-width:0;padding:6px;border:1px solid var(--clock-calendar-rule,#7777);border-radius:4px;color:var(--clock-calendar-ink,#25313a);background:#ffffff55;font:11px/1.2 inherit; }
+.event-sheet header .quick-toggle { padding:4px 6px; border:1px dashed var(--my-rule); border-radius:4px; font:700 8px/1 ui-sans-serif,sans-serif; }
+.event-sheet header .quick-toggle.active { color:var(--my-paper); border-color:var(--my-mark); background:var(--my-mark); }
+.event-sheet label { display:grid; gap:3px; color:color-mix(in srgb,var(--my-ink) 70%,transparent); font:700 8px/1 ui-sans-serif,sans-serif; text-transform:uppercase; }
+.event-sheet input:not([type="checkbox"]),.event-sheet select,.event-sheet textarea { min-width:0;padding:6px;border:1px solid var(--my-rule);border-radius:4px;color:var(--my-ink);background:#ffffff55;font:11px/1.2 inherit; }
 .event-sheet textarea { resize:vertical; }
 .event-row { display:grid; grid-template-columns:1fr auto; gap:9px; align-items:end; }
 .event-row>label { min-width:0; }
@@ -371,29 +374,29 @@ button:hover:not(:disabled),button:focus-visible { color:var(--clock-calendar-ma
 .quick-entry textarea { min-height:58px; resize:none; }
 .quick-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .quick-actions small { opacity:.65; font:9px/1.3 ui-sans-serif,sans-serif; }
-.quick-actions button,.quick-entry article button { padding:5px 8px; border:1px solid var(--clock-calendar-rule,#7777); border-radius:4px; font:700 9px/1 ui-sans-serif,sans-serif; }
+.quick-actions button,.quick-entry article button { padding:5px 8px; border:1px solid var(--my-rule); border-radius:4px; font:700 9px/1 ui-sans-serif,sans-serif; }
 .quick-actions button:disabled { opacity:.35; }
-.quick-error { margin:0; color:var(--clock-calendar-mark,#a44); font:700 10px/1.3 ui-sans-serif,sans-serif; }
-.quick-entry article { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:9px; border:1px dashed var(--clock-calendar-mark,#a44); border-radius:5px; background:color-mix(in srgb,var(--clock-calendar-mark,#a44) 7%,transparent); }
+.quick-error { margin:0; color:var(--my-mark); font:700 10px/1.3 ui-sans-serif,sans-serif; }
+.quick-entry article { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:9px; border:1px dashed var(--my-mark); border-radius:5px; background:color-mix(in srgb,var(--my-mark) 7%,transparent); }
 .quick-entry article>span,.quick-entry article>small { opacity:.65; font:8px/1.2 ui-sans-serif,sans-serif; text-transform:uppercase; }
 .quick-entry article>b { overflow:hidden; font:700 11px/1.3 ui-serif,Georgia,serif; text-overflow:ellipsis; white-space:nowrap; }
 .quick-entry article>button { grid-column:2; grid-row:1/4; }
-.page-intro { margin:2px 0;color:color-mix(in srgb,var(--clock-calendar-ink,#25313a) 68%,transparent);font:600 11px/1.4 ui-serif,Georgia,serif; }
+.page-intro { margin:2px 0;color:color-mix(in srgb,var(--my-ink) 68%,transparent);font:600 11px/1.4 ui-serif,Georgia,serif; }
 .scope-switch { display:flex; gap:4px; }
-.scope-switch button { padding:4px 7px; border:1px solid var(--clock-calendar-rule,#7777); border-radius:4px; font:700 8px/1 ui-sans-serif,sans-serif; }
-.scope-switch button.active { color:var(--clock-calendar-paper,#fff); border-color:var(--clock-calendar-mark,#a44); background:var(--clock-calendar-mark,#a44); }
-.sheet-actions { display:flex; align-items:center; justify-content:flex-end; gap:5px; padding-top:5px; border-top:1px solid var(--clock-calendar-rule,#7775); }
-.sheet-actions>button { min-width:48px; padding:5px 8px; border:1px solid var(--clock-calendar-rule,#7777); border-radius:4px; }
+.scope-switch button { padding:4px 7px; border:1px solid var(--my-rule); border-radius:4px; font:700 8px/1 ui-sans-serif,sans-serif; }
+.scope-switch button.active { color:var(--my-paper); border-color:var(--my-mark); background:var(--my-mark); }
+.sheet-actions { display:flex; align-items:center; justify-content:flex-end; gap:5px; padding-top:5px; border-top:1px solid var(--my-rule); }
+.sheet-actions>button { min-width:48px; padding:5px 8px; border:1px solid var(--my-rule); border-radius:4px; }
 .sheet-actions>button:disabled { opacity:.35; }
-.sheet-actions>i { width:5px; height:5px; border-radius:50%; background:var(--clock-calendar-rule,#7777); }
-.sheet-actions>i.active { background:var(--clock-calendar-mark,#a44); transform:scale(1.35); }
-.mark-button { padding:7px;border:1px solid var(--clock-calendar-mark,#a44);border-radius:4px;color:var(--clock-calendar-paper,#fff);background:var(--clock-calendar-mark,#a44);font-weight:700; }
+.sheet-actions>i { width:5px; height:5px; border-radius:50%; background:var(--my-rule); }
+.sheet-actions>i.active { background:var(--my-mark); transform:scale(1.35); }
+.mark-button { padding:7px;border:1px solid var(--my-mark);border-radius:4px;color:var(--my-paper);background:var(--my-mark);font-weight:700; }
 .mark-button:disabled { opacity:.4; }
 .day-marks { display:grid; gap:3px; padding-top:5px; font-size:9px; }
 .day-marks>span { opacity:.65; text-transform:uppercase; }
 .day-marks>div { display:flex; justify-content:space-between; gap:6px; }
 .day-marks b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.day-marks button { padding:0;color:var(--clock-calendar-mark,#a44);font-size:8px; }
+.day-marks button { padding:0;color:var(--my-mark);font-size:8px; }
 .day-marks>div>span { display:flex; gap:7px; }
 .paper-calendar.compact { padding:10px 6px 4px; transform:none; }
 .compact .binding { display:none; }
@@ -407,7 +410,7 @@ button:hover:not(:disabled),button:focus-visible { color:var(--clock-calendar-ma
 .compact .day { padding:2px; }
 .compact .day:first-child { padding-left:12px; }
 .compact .day:nth-child(7) { padding-right:12px; }
-.week-arrow { position:absolute; z-index:3; top:50%; display:grid; width:17px; height:52px; place-items:center; border:1px solid var(--clock-calendar-rule,#7776); border-radius:5px; background:color-mix(in srgb,var(--clock-calendar-paper,#eee9dc) 82%,transparent); font:700 22px/1 ui-serif,Georgia,serif; transform:translateY(-50%); }
+.week-arrow { position:absolute; z-index:3; top:50%; display:grid; width:17px; height:52px; place-items:center; border:1px solid var(--my-rule); border-radius:5px; background:color-mix(in srgb,var(--my-paper) 82%,transparent); font:700 22px/1 ui-serif,Georgia,serif; transform:translateY(-50%); }
 .week-arrow.previous { left:2px; }
 .week-arrow.next { right:2px; }
 .compact .number { font-size:clamp(9px,3.3cqw,13px); }

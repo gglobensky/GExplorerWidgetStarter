@@ -1,5 +1,20 @@
 # GEM Clock
 
+## 0.12.0 — dressed by GEM Shell's skins (2026-11-29)
+
+GEM Shell's `claude/clock-adaptation-design.md`. Clock no longer has a skin system of its own:
+- **Two faces, digital and analog**, both drawn as one skin variant (`face`): the skin worn picks (digital when none
+  does), so Clock's code never knows which shows (`ClockFace.vue`; the date is written for each face, the analog one
+  hidden at size M).
+- **Its colours are `customize` values** (entry.ts: Clock, Digital face, Analog face, Calendar), designed on the theme's
+  palette: with no skin it follows the theme. Appearance changes them, and a skin carries its own. `face-bg` and `dial`
+  may be gradients (`kind: 'fill'`); `corners` is a ratio of GEM Shell's radius.
+- **The calendar's binding rings** are a variant (`rings: shown | none`).
+- **Skins** for it are GEM Shell skins (`skins/`: Grand Central, Quiet system; import them from Appearance ▸ Skins).
+- **Gone:** the timepiece skins (`skins.ts`, `useTimepieceSkins.ts`), Skin Studio, the skin menu, the nixie / matrix /
+  flap renderers (they come back as skins in GEM Shell's skins' second pass), and the Read / Write capabilities only
+  those skin files used. The complications have one arrangement (it was per skin).
+
 ## 0.11.5 — Arrange in a popover (2026-11-28)
 
 The complications' Arrange opens in a GEM Shell popover below its button (`ComplicationPicker.vue`,
