@@ -185,7 +185,7 @@ declare module 'gexplorer/widgets' {
          * widget: show what you are; sample content if you have none), 'removed' (Add widget ▸ Removed: a removed copy
          * with ITS OWN data, read-only: show it plainly, it's how the user sees what that copy kept). null: placed.
          */
-        previewKind?: () => 'appearance' | 'catalog' | 'removed' | null
+        previewKind?: () => 'appearance' | 'catalog' | 'removed' | 'skins' | null   // CHANGED (GEM Shell 2026-11-27): 'skins', the Widget skins page's stage
         /**
          * NEW (GEM Shell 2026-11-22): THIS COPY'S OWN DATA, KEPT BY GEM SHELL. Use it for anything you keep per copy
          * (a board's notes, a page not sent yet) instead of configRead / configWrite under names you make up: it costs
@@ -1654,9 +1654,12 @@ declare module 'gexplorer/widgets' {
      *                a 'ratio' value isn't a colour: a ratio of GEM Shell's radius (Roundness), with of: 'radius' and
      *                designed: a number (0-4; 1 is GEM Shell's own radius): var(--my-<name>) is a length, for
      *                border-radius (a skin can make your corners squarer while they still follow Roundness)
-     *   enabledWhen  used only while one of the group's settings says so (the shape of a setting's showWhen; its key
-     *                must be one of the group's `settings`): otherwise Appearance greys it, with the reason, and the
-     *                readability check, inspect mode and Surprise me leave it out
+     *   enabledWhen  CHANGED (GEM Shell 2026-11-29: a look you choose is a skin's variant, not a setting): used only
+     *                while the skin worn shows one version of you: { variant: '<a variant your tags declare>', is:
+     *                '<option>' | ['<option>', …] }. Otherwise the Widget skins page greys it, with the reason, and the
+     *                readability check and Surprise me leave it out
+     * NEW (GEM Shell 2026-11-29): YOUR DEFAULT SKIN. widgets/<type>/skin.css (README, "Default skin") gives these values
+     * as your default skin designs them (:root { --my-<name>: … }); what it doesn't give stays as `designed`.
      */
     export type WidgetCustomizeValue = {
         name: string
@@ -1664,7 +1667,7 @@ declare module 'gexplorer/widgets' {
         designed: WidgetPaletteKey | `--${string}`
         textOn?: string
         kind?: 'text' | 'fill' | 'control' | 'decor'
-        enabledWhen?: WidgetSettingShowWhen
+        enabledWhen?: WidgetVariantWhen
     } | {
         /** GEM Shell 2026-11-29: a ratio of GEM Shell's radius (Roundness): var(--my-<name>) is a length. */
         name: string
@@ -1673,8 +1676,10 @@ declare module 'gexplorer/widgets' {
         of: 'radius'
         /** 0-4: 1 is GEM Shell's own radius, 0.5 half of it, 0 square. */
         designed: number
-        enabledWhen?: WidgetSettingShowWhen
+        enabledWhen?: WidgetVariantWhen
     }
+    /** NEW (GEM Shell 2026-11-29): a value used only while the skin worn shows <variant> as one of <is>. */
+    export type WidgetVariantWhen = { variant: string; is: string | string[] }
     /**
      * entry.ts `customize: WidgetCustomizeGroup[]` (20 groups, 40 values each at most): what Appearance ▸ <your widget>
      * shows. A bad entry is left out with a console warning naming it.
@@ -1682,10 +1687,8 @@ declare module 'gexplorer/widgets' {
      *   marks     CSS selectors (inside your widget, 10 at most) of the group's elements, for inspect mode (Customize
      *             a part…); or put data-gem-part="<id>" on them. A part is an area whose colours Appearance changes:
      *             never skinned, never glass.
-     *   settings  keys of your own settings (entry.ts `settings`: a toggle, a choice or a number; 10 at most) shown
-     *             at the top of the group. They are ABOUT THE LOOK: the theme's (each theme has its own value; switching
-     *             theme switches it), so Settings leaves them out and points to Appearance. sdk.settings() gives you the
-     *             theme's value like any other.
+     *   REMOVED (GEM Shell 2026-11-29): settings (a look you choose is a skin's variant: data-gem-skin-variant; every
+     *             setting is in Settings ▸ your widget)
      *   surface   the group's surfaces can take a finish (GEM Shell 2026-11-20): glass over a picture today, a skin
      *             later. Mark each element whose background takes it with data-gem-surface="<id>" (inside your
      *             widget). true: its glass is tinted with --gex-surface; '--my-<name>' (one of the group's values):
@@ -1696,7 +1699,6 @@ declare module 'gexplorer/widgets' {
         label?: string
         values: WidgetCustomizeValue[]
         marks?: string[]
-        settings?: string[]
         surface?: true | `--my-${string}`
     }
     /** entry.ts `preview` (GEM Shell 2026-11-18): the preview copy's own starting config, over your `defaults`. */

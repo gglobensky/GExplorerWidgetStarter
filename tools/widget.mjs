@@ -27,6 +27,11 @@
 // templates (data-gem-skin, data-gem-skin-frame, data-gem-skin-variant...) are read on every build and written as the
 // first line of index.js, the manifest GEM Shell reads. A tag written wrong stops the build.
 //
+// NEW (2026-11-29, GEM Shell Session N, DS3; tools/default-skin.mjs, tools/skin-css.mjs, README "Default skin"): A
+// DEFAULT SKIN. widgets/<type>/skin.css (and the pictures it names, in skin-assets/ by convention) is compiled into
+// dist/runtime-widgets/<type>/default.gemskin beside index.js and installed with it: the skin GEM Shell shows when no
+// other is chosen. A mistake in it stops the build with its line. No skin.css: index.js alone, as before.
+//
 // SKIPPED (2026-11-14, widgets.skip.json): the widgets it lists (deprecated ones, test copies) are left out of --all
 // (build, typecheck) and of npm run check:px. Each can still be built by name.
 //
@@ -62,7 +67,8 @@ import { widgetNotices, wrapperEntry } from './notices.mjs'
 import { sharedLibraries, widgetsUsing, readLibrary, LibraryError, sharedDir } from './libs.mjs'
 import { reviewWidget, describeReview, writeReview, ReviewError, RULES } from './review.mjs'
 import { appearanceCss } from './appearance-css.mjs'
-import { skinManifest, writeManifestLine, definitionObject } from './skin-manifest.mjs'
+import { skinManifest, writeManifestLine, definitionObject, customizeOf } from './skin-manifest.mjs'
+import { buildDefaultSkin, DefaultSkinError, DEFAULT_SKIN_FILE, SKIN_CSS } from './default-skin.mjs'   // NEW (DS3)
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WIDGETS = path.join(ROOT, 'widgets')
@@ -248,28 +254,40 @@ function installDirs() {
 
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
-/** The output folder holds exactly index.js (one file: what GEM Shell's identity hash covers). */
+/**
+ * The output folder holds index.js (what GEM Shell's identity hash covers) and, CHANGED (2026-11-29, DS3), the widget's
+ * default.gemskin when it has a skin.css: nothing else. { bundle, skin (its path, or null) }.
+ */
 function checkOutput(type) {
     const out = path.join(DIST, type)
     const files = fs.existsSync(out) ? fs.readdirSync(out) : []
-    if (files.length !== 1 || files[0] !== 'index.js')
-        fail(`dist/runtime-widgets/${type} should hold only index.js, found: ${files.join(', ') || 'nothing'}.`)
-    return path.join(out, 'index.js')
+    const extra = files.filter(f => f !== 'index.js' && f !== DEFAULT_SKIN_FILE)
+    if (!files.includes('index.js') || extra.length)
+        fail(`dist/runtime-widgets/${type} should hold index.js (and ${DEFAULT_SKIN_FILE}) only, found: ${files.join(', ') || 'nothing'}.`)
+    return { bundle: path.join(out, 'index.js'), skin: files.includes(DEFAULT_SKIN_FILE) ? path.join(out, DEFAULT_SKIN_FILE) : null }
 }
 
-/** CHANGED (2026-11-29): into each folder of <dirs> (installDirs), each copy checked. */
+/** CHANGED (2026-11-29): into each folder of <dirs> (installDirs), each copy checked. (DS3) The default skin with it. */
 function install(type, dirs) {
-    const source = checkOutput(type)
-    const hash = sha256(source)
+    const { bundle, skin } = checkOutput(type)
+    const files = [bundle, ...(skin ? [skin] : [])].map(f => ({ source: f, name: path.basename(f), hash: sha256(f) }))
     for (const dir of dirs) {
         const target = path.join(dir, type)
         fs.rmSync(target, { recursive: true, force: true })
         fs.mkdirSync(target, { recursive: true })
-        const copy = path.join(target, 'index.js')
-        fs.copyFileSync(source, copy)
-        if (sha256(copy) !== hash) fail(`the copy in ${target} does not match the build.`)
+        for (const f of files) {
+            const copy = path.join(target, f.name)
+            fs.copyFileSync(f.source, copy)
+            if (sha256(copy) !== f.hash) fail(`the copy of ${f.name} in ${target} does not match the build.`)
+        }
     }
-    log(`${type} installed (sha256 ${hash.slice(0, 12)}…) in ${dirs.length} folder${dirs.length === 1 ? '' : 's'}: ${dirs.join(', ')}`)
+    log(`${type} installed (sha256 ${files[0].hash.slice(0, 12)}…${skin ? `, its default skin ${files[1].hash.slice(0, 12)}…` : ''}) in ${dirs.length} folder${dirs.length === 1 ? '' : 's'}: ${dirs.join(', ')}`)
+}
+
+/** NEW (DS3): the entry's displayName, for its default skin's name (GEM Shell names the card itself); null: the type. */
+function declaredName(dir) {
+    const m = /\bdisplayName\s*:\s*['"`]([^'"`]+)['"`]/.exec(fs.readFileSync(path.join(dir, 'entry.ts'), 'utf8'))
+    return m ? m[1] : null
 }
 
 // ── Commands ───────────────────────────────────────────────────────────────
@@ -337,6 +355,20 @@ function declaredVersion(dir) {
     return m ? m[1] : null
 }
 
+/** NEW (DS3): watch mode rebuilds when skin.css or a picture in skin-assets/ changes (they aren't imported). */
+function skinWatch(dir) {
+    return {
+        name: 'gem-default-skin-watch',
+        apply: 'build',
+        buildStart() {
+            const css = path.join(dir, SKIN_CSS)
+            if (fs.existsSync(css)) this.addWatchFile(css)
+            const assets = path.join(dir, 'skin-assets')
+            if (fs.existsSync(assets)) for (const f of fs.readdirSync(assets)) this.addWatchFile(path.join(assets, f))
+        },
+    }
+}
+
 async function build(type, { watch = false, install: doInstall = true, sourcemap = false, allow = [] } = {}) {
     const dir = widgetDir(type)
     checkId(type, dir)
@@ -355,12 +387,24 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
         // After each write (each rebuild in watch mode): one file, then installed.
         writeBundle() {
             try {
-                const bundle = checkOutput(type)
+                const { bundle } = checkOutput(type)
                 // NEW (2026-11-26, W2): the skin manifest, first (before the review and the install: their hash is the file's)
                 const manifest = skins.manifest()
                 writeManifestLine(bundle, manifest)
                 if (manifest) log(`${type}: skins: ${Object.keys(manifest.slots).length} slot(s), ${Object.keys(manifest.variants).length} variant(s)`
                     + (manifest.points ? `, ${Object.keys(manifest.points).length} point(s)` : ''))
+                // NEW (2026-11-29, DS3): the default skin (skin.css), beside index.js
+                let built = null
+                try {
+                    built = buildDefaultSkin({ dir, type, name: declaredName(dir), manifest, customize: customizeOf(path.join(dir, 'entry.ts'), ROOT), root: ROOT })
+                } catch (e) {
+                    if (e instanceof DefaultSkinError) fail(`${type}: its default skin (${SKIN_CSS}):\n${e.message}`)
+                    throw e
+                }
+                if (built) {
+                    fs.writeFileSync(path.join(path.dirname(bundle), DEFAULT_SKIN_FILE), built.file)
+                    log(`${type}: default skin: ${built.slots} slot(s), ${built.colours} colour(s), ${built.variants} variant(s), ${built.pictures} picture(s)`)
+                }
                 const { file, extra } = writeReview({ root: ROOT, review: checked, bundle, version: declaredVersion(dir) })
                 for (const f of extra) log(`${type}: warning ${f.rule}: ${f.text.slice(0, 160)}`)
                 log(`${type}: packaging check: ${rel(file)} (${checked.findings.length + extra.length} finding${checked.findings.length + extra.length === 1 ? '' : 's'})`)
@@ -382,7 +426,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
                 root: ROOT, who: type, warn: (m) => log(`${type}: ${m}`),
                 onUsed: (libs) => { if (libs.length) log(`${type} carries ${libs.map(l => `${l.name} ${l.version}`).join(', ')}`) },
             }),
-            widgetNotices({ widgetDir: dir, warn: (m) => log(`${type}: ${m}`) }), skins, vue(), cssInjectedByJs(), output,
+            widgetNotices({ widgetDir: dir, warn: (m) => log(`${type}: ${m}`) }), skins, vue(), cssInjectedByJs(), skinWatch(dir), output,
         ],
         define: { 'process.env.NODE_ENV': JSON.stringify('production') },
         css: { postcss: { plugins: [appearanceCss()] } },     // NEW (2026-11-14): sizes that follow Appearance

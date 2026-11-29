@@ -1,0 +1,8 @@
+/* widgets/clock/skin.css
+ *
+ * GEM Clock's DEFAULT SKIN (README, "Default skin"; GEM Shell 2026-11-29, DS3): the skin the clock wears when none is
+ * chosen; every other skin is drawn over it. Its look is still drawn by its own CSS today: this file grows as the
+ * clock's look moves into it (the proof skins: Nixie laboratory, Departure lounge, Matrix wake).
+ */
+dial:hover { filter: brightness(120%); }
+@variant face digital;

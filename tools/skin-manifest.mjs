@@ -267,6 +267,54 @@ export function pointSkinsOf(entryFile, root = process.cwd()) {
 }
 
 /**
+ * NEW (2026-11-29, GEM Shell Session N, DS3; tools/default-skin.mjs): the widget's colours, read from <entryFile>
+ * without running it (as consumes[].skin): { values: Map(name -> 'fill' | 'ratio' | 'colour'), groups: Set(id),
+ * problems: [text] }. What skin.css's :root and @opaque may name. A value's name and kind written as is (strings).
+ */
+export function customizeOf(entryFile, root = process.cwd()) {
+    const values = new Map(), groups = new Set(), problems = []
+    let ts
+    try { ts = require('typescript') } catch { return { values, groups, problems: ['typescript is not installed: run npm install.'] } }
+    let text
+    try { text = fs.readFileSync(entryFile, 'utf8') } catch { return { values, groups, problems } }
+    const sf = ts.createSourceFile(entryFile, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const def = definitionObject(ts, sf)
+    if (!def) return { values, groups, problems }
+    const { expr, unwrap } = def
+    const short = path.relative(root, entryFile).split(path.sep).join('/')
+    const at = (node) => `${short}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`
+    const nameOf = (p) => p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) ? p.name.text : null
+    const prop = (obj, name) => obj.properties.find(p => nameOf(p) === name)
+    const str = (obj, name) => {
+        const p = prop(obj, name)
+        const v = p && ts.isPropertyAssignment(p) ? unwrap(p.initializer) : null
+        return v && ts.isStringLiteralLike(v) ? v.text : undefined
+    }
+    const asIs = 'write it as is (strings) for the default skin to read it'
+    const customize = prop(expr, 'customize')
+    if (!customize) return { values, groups, problems }
+    const list = ts.isPropertyAssignment(customize) ? unwrap(customize.initializer) : null
+    if (!list || !ts.isArrayLiteralExpression(list)) { problems.push(`${at(customize)}: customize: ${asIs}, as a list of groups.`); return { values, groups, problems } }
+    for (const el of list.elements) {
+        const g = unwrap(el)
+        if (!ts.isObjectLiteralExpression(g)) { problems.push(`${at(el)}: a customize group: ${asIs}.`); continue }
+        const id = str(g, 'id')
+        if (id) groups.add(id)
+        const vs = prop(g, 'values')
+        const arr = vs && ts.isPropertyAssignment(vs) ? unwrap(vs.initializer) : null
+        if (!arr || !ts.isArrayLiteralExpression(arr)) { if (vs) problems.push(`${at(vs)}: a group's values: ${asIs}.`); continue }
+        for (const ve of arr.elements) {
+            const v = unwrap(ve)
+            const name = ts.isObjectLiteralExpression(v) ? str(v, 'name') : undefined
+            if (!name) { problems.push(`${at(ve)}: a customize value: its name ${asIs}.`); continue }
+            const kind = str(v, 'kind')
+            values.set(name, kind === 'fill' ? 'fill' : kind === 'ratio' ? 'ratio' : 'colour')
+        }
+    }
+    return { values, groups, problems }
+}
+
+/**
  * The manifest from every file's tags, in <ids>' order (the bundle's modules): { v: 1, slots, variants }, or null when
  * there's no tag. Throws a SkinTagError listing every problem.
  * CHANGED (W5-2): and <pointSkins> (pointSkinsOf: the consumed points' skin names), as "points".

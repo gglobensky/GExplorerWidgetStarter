@@ -1028,6 +1028,62 @@ consumes: [{ point: 'gem.clock.complication', multiple: true,
 - **Providing** a part for someone else's point: tag your elements `data-gem-point-skin="<name>"` with the point's
   names (the consumer's entry.ts says them); your own skin never reaches your parts.
 
+## Default skin: your widget's look as a skin (`skin.css`)
+
+GEM Shell 2026-11-29 (DS3: the build writes it; GEM Shell wears it since DS2). Your widget's **default skin** is the
+skin it wears when the user chooses none, and every other skin is drawn over it (a slot a skin names replaces your
+slot's look; what it leaves out stays yours). You write it as CSS, in `widgets/<type>/skin.css`, beside your component;
+the build compiles it into `default.gemskin`, next to `index.js`, and installs both.
+
+**What goes where:** your component's CSS keeps the structure (position, size, layout, gaps, overflow, what your code
+needs: a dial's centre for its hands) and **text sizes and spacing** (Appearance always reaches them). What a skin may
+change goes in `skin.css`. The selectors are **your slot names** (the tags above), not your classes:
+
+```css
+/* Your colours (entry.ts customize), as your default skin designs them */
+:root {
+    --my-face-bg: linear-gradient(145deg, theme(surface2), theme(sunken) 72%);   /* a 'fill' value: a gradient */
+    --my-accent: var(--gex-accent);      /* follows the theme */
+    --my-corners: 0.88;                  /* a 'ratio' value: times the theme's roundness */
+}
+@variant face digital;                   /* the version shown (a variant your tags declare) */
+@opaque calendar;                        /* groups kept out of the theme's widget glass */
+
+dial {                                   /* an image slot (data-gem-skin="dial") */
+    background-image: url(skin-assets/dial.png);
+    background-size: cover;              /* contain (default) | cover | 100% 100% (stretched) */
+    background-color: theme(accent);     /* under the picture */
+    -gem-fill-opacity: 80%;              /* the picture and colour, not the children */
+    -gem-bare: true;                     /* your own border and shadow go */
+}
+dial:hover {                             /* :hover, :active, :disabled */
+    background-image: url(skin-assets/dial-lit.png);
+    outline: 2px solid theme(accent); outline-offset: 1px;
+    filter: brightness(110%) drop-shadow(0 0 4px theme(accent));   /* the glow */
+    opacity: 0.9;
+    scale: 1.02;
+}
+panel { border-image: url(skin-assets/panel.png) 25% fill / 8px; }   /* a frame (data-gem-skin-frame="panel") */
+```
+
+- **Colours**: `#rgb`, `#rrggbb`, `#rrggbbaa`, `theme(<key>)` (`bg surface1 surface2 surface3 sunken fg muted border
+  accent onAccent danger success warning info cat1`-`cat6`), the `--gex-` colours you know (`var(--gex-accent)`), and
+  `none`. Gradients for `kind: 'fill'` values only: `linear-gradient(<angle>deg | to <side>, …)`, `radial-gradient(
+  [circle | ellipse] [at <x>% <y>%], …)`, 2-6 stops (a stop's place may be left out). Today a slot's own fill and an
+  effect's colour are `#rrggbb` or `theme(accent | fg | muted | border)`.
+- **Lengths are px at 100 %**: GEM Shell scales them with Appearance.
+- **Pictures**: png or jpg, files of your widget's folder (`skin-assets/` by convention), 32 MB at most in all.
+- **Limits today**: outline 1-4 px (offset 0-4), glow 1-16 px, brightness 50-150 %, opacity 30-100 %, scale 95-105 %;
+  `background-size`, `background-color`, `-gem-fill-opacity`, `-gem-bare` and a frame's slice / edge are the slot's
+  own (its normal state). The skin system grows (shadows, borders, text, animations): the build tells you what it
+  can't read yet.
+- **A mistake stops the build** with its line (`widgets/clock/skin.css:12: a skin can't set box-shadow yet.`): an
+  unknown slot, value, group, variant or option, a property a skin doesn't read, a value out of range.
+- **No `skin.css`**: no default skin; your widget looks as its CSS draws it, as before. A default skin needs at least
+  one tag (a slot or a variant).
+- **Watch mode** rebuilds when `skin.css` or a picture in `skin-assets/` changes.
+- **GEM Forge** (building in GEM Shell) will have a Look tab for it: to come.
+
 ## Code colours (`--gex-code-*`)
 
 GEM Shell 2026-11-18. A code editor or highlighted code should use the theme's code colours (Appearance ▸ Widgets ▸
