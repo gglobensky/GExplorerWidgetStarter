@@ -1,10 +1,11 @@
 import Widget from './Widget.vue'
 import MoonPart from './MoonPart.vue'
+import NowPart from './NowPart.vue'
 
 export default {
   api: '1.0',
   id: 'weather',
-  version: '1.6.1',   // 1.6.1 (2026-11-28): the moon tile's text isn't selectable. 1.6.0 (2026-11-28): the moon phase as a complication for GEM Clock (provides 'gem.clock.complication', id 'moon': drawn by GEM Shell beside the clock's dial at size L, running as Weather; the date alone, no network). 1.5.2 (2026-11-14): layouts chosen as at 100 % text (no overflow at large text); GEM Shell's colours and font. 1.5.1: sizes follow Appearance (built with the Text size / Roundness step). 1.4.0 (2026-10-30): Detect my location (Geolocation); 1.5.0: settings in the control panel
+  version: '1.7.0',   // 1.7.0 (2026-11-28): the temperature now as a complication for GEM Clock (id 'now'): running as Weather (its network, settings and data), its own location chosen by clicking it. 1.6.1 (2026-11-28): the moon tile's text isn't selectable. 1.6.0 (2026-11-28): the moon phase as a complication for GEM Clock (provides 'gem.clock.complication', id 'moon': drawn by GEM Shell beside the clock's dial at size L, running as Weather; the date alone, no network). 1.5.2 (2026-11-14): layouts chosen as at 100 % text (no overflow at large text); GEM Shell's colours and font. 1.5.1: sizes follow Appearance (built with the Text size / Roundness step). 1.4.0 (2026-10-30): Detect my location (Geolocation); 1.5.0: settings in the control panel
   license: 'PolyForm-Noncommercial-1.0.0',
   Component: Widget,
   
@@ -52,6 +53,7 @@ export default {
   // 1.6.0 (GEM Shell 2026-11-28, W5-1a): parts for other widgets' points, run as Weather (its own grants and data)
   provides: [
     { point: 'gem.clock.complication', id: 'moon', component: MoonPart, label: 'Moon phase' },
+    { point: 'gem.clock.complication', id: 'now', component: NowPart, label: 'Temperature now' },
   ],
 
   capabilities: [

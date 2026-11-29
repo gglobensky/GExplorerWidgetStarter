@@ -71,6 +71,19 @@ the new moon of 2000-01-06 18:14 UTC: within about half a day of the real one), 
 lit part as an SVG path, northern view; tests in `tests/moon.test.ts`. It redraws every hour. Its colours are the
 consumer's `--part-*` values once GEM Shell sets them (`--part-fg`, `--part-muted`), the page's text colour until then.
 
+## The temperature now complication (v1.7)
+
+Weather provides a second `gem.clock.complication`, id `now` (`NowPart.vue`): the current temperature, its icon and
+the place. It runs as Weather: the forecast comes through Weather's own Network grant (the consent, if asked, names
+Weather), "Detect my location" through its Geolocation, the units and how often it refreshes from Weather's settings.
+
+- **Its own location**, kept in its own data (`sdk.instanceData().live('location')`: the part's owner, the same after
+  a restart; not a placed Weather's, which lives in that copy's layout entry). The first time the tile says "Choose a
+  location"; a click opens `WeatherSetup` in a popover below it (as the strip's picker), later to change it.
+- The last report is a cache (`lifecycle.persistRef`): shown at once when the tile comes back, fetched again when older
+  than "Refresh every"; a failed fetch shows "!" (the reason in its tooltip) and is tried again a minute later.
+- In a preview (no network): a sample (21° and sunny in Montréal).
+
 ## Host integration notes
 
 - Networking argument inconsistency: `widget-sdk.ts` calls the net wrapper with `(widgetType, url, options)`, while `widgets/net/index.ts` declares `(widgetType, widgetId, url, init)` and passes four arguments to a three-argument bridge. A URL-only GET still reaches the bridge correctly (in the wrapper's widgetId position). Options can be lost. This widget uses the documented SDK call; no workaround or shell modification is included.
