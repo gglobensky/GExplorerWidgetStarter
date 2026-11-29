@@ -965,8 +965,35 @@ declare module 'gexplorer/widgets' {
      * at most: 'moon'); one without is ignored. GEM Shell's points take no id.
      */
     export type WidgetProvide = { point: string; id?: string; component?: unknown; label?: string; props?: Record<string, unknown> }
+    /**
+     * GEM Shell 2026-11-28 (W5-2): a skin name of a point you consume (WidgetConsume.skin): a slot's fields, written as
+     * is (the build reads entry.ts without running it). README "Skins", "Skin names for the parts other widgets draw".
+     */
+    export type PointSkinSlot = {
+        kind?: 'image' | 'frame'
+        label?: string
+        /** '<min>-<max>' or '<max>', in CSS px (absent: 16-512). */
+        size?: string | number
+        /** A frame's: one number, four ([t, r, b, l]) or '<t> <r> <b> <l>'. */
+        slice?: number | string | number[]
+    }
+    /**
+     * GEM Shell 2026-11-28 (W5-2, read from W5-3): a value you give the parts drawn for a point, as the CSS variable
+     * --part-<name> on their frame: one of your colours ('--my-<name>') or a palette key; a surface may put one of
+     * your skin slots' pictures over its colour.
+     */
+    export type PartGive =
+        | { kind: 'colour'; colour: string }
+        | { kind: 'surface'; colour: string; picture?: string }
     /** entry.ts `consumes: WidgetConsume[]`: the points you show parts of (multiple: more than one at a time). */
-    export type WidgetConsume = { point: string; multiple?: boolean }
+    export type WidgetConsume = {
+        point: string
+        multiple?: boolean
+        /** GEM Shell 2026-11-28 (W5-2): the point's skin names, dressed by your skins in every provider's part. */
+        skin?: Record<string, PointSkinSlot>
+        /** GEM Shell 2026-11-28 (W5-2, read from W5-3): what you give its parts (--part-<name>). */
+        gives?: Record<string, PartGive>
+    }
     export type PartProvider = {
         type: string
         name: string

@@ -993,6 +993,29 @@ GEM Shell's Skins page then lists your widget, and a theme can give those places
 - **No tag, no line**: a widget without tags has nothing to skin.
 - **GEM Forge** (building in GEM Shell) writes the same line: to come.
 
+### Skin names for the parts other widgets draw for you
+
+GEM Shell 2026-11-28 (W5-2: the build and GEM Shell read them; skins dress them from W5-3). A part another widget draws
+for a point you consume (Weather's moon phase in the clock: `sdk.parts()`) is that widget's code, not yours, so you
+can't tag it. You declare its skin names **on the point**, in `entry.ts`, with a slot's fields; every provider of the
+point tags its elements with them (`data-gem-point-skin="tile"`), and your skins dress them, whoever drew them:
+
+```ts
+consumes: [{ point: 'gem.clock.complication', multiple: true,
+             skin: { tile: { kind: 'frame', label: 'Complication', slice: 6 },
+                     ring: { kind: 'image', label: 'Ring', size: '16-96' } } }]
+```
+
+- `kind` `'image'` (the default) or `'frame'`; `label`, `size` (`'<min>-<max>'` or `'<max>'`) and `slice` (one number,
+  four, or `'<t> <r> <b> <l>'`) as the tags'.
+- **Written as is.** The build reads `entry.ts` without running it: a value from a variable, a spread or a computed
+  one stops the build and says where (the point too, on an entry with skin names).
+- 8 points with skin names, 16 names each, and 64 slots in all with your own tags.
+- They go in the manifest's `points` (`{"<point>":{"slots":{…}}}`): GEM Shell's Skins page will list them under your
+  widget (W5-4).
+- **Providing** a part for someone else's point: tag your elements `data-gem-point-skin="<name>"` with the point's
+  names (the consumer's entry.ts says them); your own skin never reaches your parts.
+
 ## Code colours (`--gex-code-*`)
 
 GEM Shell 2026-11-18. A code editor or highlighted code should use the theme's code colours (Appearance ▸ Widgets ▸

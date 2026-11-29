@@ -60,7 +60,7 @@ import { widgetNotices, wrapperEntry } from './notices.mjs'
 import { sharedLibraries, widgetsUsing, readLibrary, LibraryError, sharedDir } from './libs.mjs'
 import { reviewWidget, describeReview, writeReview, ReviewError, RULES } from './review.mjs'
 import { appearanceCss } from './appearance-css.mjs'
-import { skinManifest, writeManifestLine } from './skin-manifest.mjs'
+import { skinManifest, writeManifestLine, definitionObject } from './skin-manifest.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WIDGETS = path.join(ROOT, 'widgets')
@@ -190,25 +190,12 @@ function declaredId(entryFile) {
     const where = rel(entryFile)
     const text = fs.readFileSync(entryFile, 'utf8')
     const sf = ts.createSourceFile(entryFile, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-    const unwrap = (e) => {
-        while (e && (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isTypeAssertionExpression(e)
-            || (ts.isSatisfiesExpression && ts.isSatisfiesExpression(e)))) e = e.expression
-        return e
-    }
-    let expr = null
-    for (const st of sf.statements) if (ts.isExportAssignment(st) && !st.isExportEquals) expr = unwrap(st.expression)
-    if (!expr) fail(`${where}: no "export default" (the widget's definition).`)
-    if (ts.isCallExpression(expr) && expr.arguments.length) expr = unwrap(expr.arguments[0])   // defineWidget({ ... })
-    if (ts.isIdentifier(expr)) {                                                                // const def = { ... }; export default def
-        const name = expr.text
-        expr = null
-        for (const st of sf.statements) {
-            if (!ts.isVariableStatement(st)) continue
-            for (const d of st.declarationList.declarations)
-                if (ts.isIdentifier(d.name) && d.name.text === name && d.initializer) expr = unwrap(d.initializer)
-        }
-    }
-    if (!expr || !ts.isObjectLiteralExpression(expr)) fail(`${where}: the default export must be the widget's definition object.`)
+    if (!sf.statements.some(st => ts.isExportAssignment(st) && !st.isExportEquals)) fail(`${where}: no "export default" (the widget's definition).`)
+    // CHANGED (2026-11-28, W5-2): the definition found as the skin manifest's reader finds it (skin-manifest.mjs):
+    // defineWidget({ ... }), or a const it names
+    const def = definitionObject(ts, sf)
+    if (!def) fail(`${where}: the default export must be the widget's definition object.`)
+    const { expr, unwrap } = def
     const idProps = expr.properties.filter(p => p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) && p.name.text === 'id')
     if (idProps.length !== 1 || !ts.isPropertyAssignment(idProps[0]))
         fail(`${where}: the definition must declare its id once, as  id: '<type>'.`)
@@ -346,7 +333,8 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
     const { build: viteBuild } = await dep('vite')
     const vue = (await dep('@vitejs/plugin-vue')).default
     const cssInjectedByJs = (await dep('vite-plugin-css-injected-by-js')).default
-    const skins = skinManifest({ root: ROOT })   // NEW (2026-11-26, W2): the skin tags (README, "Skins")
+    // NEW (2026-11-26, W2): the skin tags (README, "Skins"); CHANGED (W5-2): and entry.ts's points' skin names
+    const skins = skinManifest({ root: ROOT, entry: path.join(dir, 'entry.ts') })
 
     const output = {
         name: 'gex-widget-output',
@@ -358,7 +346,8 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
                 // NEW (2026-11-26, W2): the skin manifest, first (before the review and the install: their hash is the file's)
                 const manifest = skins.manifest()
                 writeManifestLine(bundle, manifest)
-                if (manifest) log(`${type}: skins: ${Object.keys(manifest.slots).length} slot(s), ${Object.keys(manifest.variants).length} variant(s)`)
+                if (manifest) log(`${type}: skins: ${Object.keys(manifest.slots).length} slot(s), ${Object.keys(manifest.variants).length} variant(s)`
+                    + (manifest.points ? `, ${Object.keys(manifest.points).length} point(s)` : ''))
                 const { file, extra } = writeReview({ root: ROOT, review: checked, bundle, version: declaredVersion(dir) })
                 for (const f of extra) log(`${type}: warning ${f.rule}: ${f.text.slice(0, 160)}`)
                 log(`${type}: packaging check: ${rel(file)} (${checked.findings.length + extra.length} finding${checked.findings.length + extra.length === 1 ? '' : 's'})`)

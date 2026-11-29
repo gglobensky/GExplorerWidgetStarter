@@ -20,6 +20,18 @@
 //                                      picks (the first written: your own, when no skin picks one)
 //   data-gem-skin-variant-label="<text>"   the variant's name in the Skins page
 //
+// NEW (2026-11-28, GEM Shell W5-2; claude/widget-parts-design.md 2): A POINT'S SKIN NAMES. The elements of a part
+// another widget draws for a point you consume live in that widget (it tags them data-gem-point-skin="<name>"), so
+// you declare the names in entry.ts, on the point, with a slot's fields, and your skins dress them:
+//
+//   consumes: [{ point: 'gem.clock.complication', multiple: true,
+//                skin: { tile: { kind: 'frame', label: 'Complication', slice: 6 },
+//                        ring: { kind: 'image', label: 'Ring', size: '16-96' } } }]
+//
+// The build reads them from entry.ts without running it (the TypeScript parser, as the id): written as is (a string,
+// a number, a list of numbers), never computed, spread or from a variable; the build says so and stops. They go in the
+// line's "points" ({ "<point>": { "slots": { ... } } }): 8 points, 16 names each, 64 slots in all with your own.
+//
 // Names: [a-z][a-z0-9-]{0,39}. The same name may be written in several places (a slot used twice); written differently
 // (another kind, size, slice or label), the build stops. Every value is written as is: a bound one (:data-gem-skin="x")
 // stops the build, as GEM Shell can only follow what the build read. 64 slots and 16 variants (2-8 options each) at most.
@@ -28,11 +40,17 @@
 // GEM Forge's build in GEM Shell (Backend/Dev/DevBuild.cs) must write the same line: KEEP THE TWO ALIKE.
 import fs from 'node:fs'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { parse } from 'vue/compiler-sfc'
+
+const require = createRequire(import.meta.url)
 
 export const MARKER = '/*@gem-skins '
 export const SKIN_NAME = /^[a-z][a-z0-9-]{0,39}$/
 const MAX_SLOTS = 64, MAX_VARIANTS = 16, MIN_OPTIONS = 2, MAX_OPTIONS = 8, MAX_SIZE = 1024, MAX_LABEL = 40
+const MAX_POINTS = 8, MAX_POINT_SLOTS = 16, MAX_POINT_NAME = 80   // NEW (W5-2)
+/** A point, as GEM Shell's parts (widgets/partDecl.ts POINT_RE). */
+export const POINT_NAME = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+$/
 
 const SLOT = 'data-gem-skin', FRAME = 'data-gem-skin-frame', SIZE = 'data-gem-skin-size', SLICE = 'data-gem-skin-slice',
     LABEL = 'data-gem-skin-label', VARIANT = 'data-gem-skin-variant', OPTION = 'data-gem-skin-option',
@@ -139,12 +157,122 @@ function label(text, where, problems) {
     return text
 }
 
+// ── entry.ts, read without running it (W5-2) ────────────────────────────────────────────────────────────────────
+
+/**
+ * The widget's definition object in entry.ts's source file <sf> (the TypeScript parser <ts>): the default export, or
+ * the object passed to a call there (defineWidget({ ... })), or the const it names. null when it isn't one.
+ * Shared with tools/widget.mjs (its id).
+ */
+export function definitionObject(ts, sf) {
+    const unwrap = (e) => {
+        while (e && (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isTypeAssertionExpression(e)
+            || (ts.isSatisfiesExpression && ts.isSatisfiesExpression(e)))) e = e.expression
+        return e
+    }
+    let expr = null
+    for (const st of sf.statements) if (ts.isExportAssignment(st) && !st.isExportEquals) expr = unwrap(st.expression)
+    if (expr && ts.isCallExpression(expr) && expr.arguments.length) expr = unwrap(expr.arguments[0])
+    if (expr && ts.isIdentifier(expr)) {
+        const name = expr.text
+        expr = null
+        for (const st of sf.statements) {
+            if (!ts.isVariableStatement(st)) continue
+            for (const d of st.declarationList.declarations)
+                if (ts.isIdentifier(d.name) && d.name.text === name && d.initializer) expr = unwrap(d.initializer)
+        }
+    }
+    return expr && ts.isObjectLiteralExpression(expr) ? { expr, unwrap } : null
+}
+
+/**
+ * The skin names of the points <entryFile> consumes (consumes[].skin): { points: Map(point -> Map(name -> slot)),
+ * problems: [text] }. A slot as a tag's ({ name, kind, label, min, max, slice }).
+ */
+export function pointSkinsOf(entryFile, root = process.cwd()) {
+    const points = new Map(), problems = []
+    let ts
+    try { ts = require('typescript') } catch { return { points, problems: ['typescript is not installed: run npm install.'] } }
+    let text
+    try { text = fs.readFileSync(entryFile, 'utf8') } catch { return { points, problems } }
+    const sf = ts.createSourceFile(entryFile, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const def = definitionObject(ts, sf)
+    if (!def) return { points, problems }   // the id check says it
+    const { expr, unwrap } = def
+    const short = path.relative(root, entryFile).split(path.sep).join('/')
+    const at = (node) => `${short}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`
+    const nameOf = (p) => p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) ? p.name.text : null
+    const prop = (obj, name) => obj.properties.find(p => nameOf(p) === name)
+    const asIs = 'write it as is (a string, a number, a list of numbers): the build reads it without running entry.ts'
+
+    const consumes = prop(expr, 'consumes')
+    if (!consumes) return { points, problems }
+    if (!ts.isPropertyAssignment(consumes) || !ts.isArrayLiteralExpression(unwrap(consumes.initializer))) {
+        // Only a problem when it could hold skin names
+        if (/\bskin\s*:/.test(consumes.getText(sf))) problems.push(`${at(consumes)}: consumes: ${asIs}, as a list of { point, … }.`)
+        return { points, problems }
+    }
+    for (const el of unwrap(consumes.initializer).elements) {
+        const entry = unwrap(el)
+        if (!ts.isObjectLiteralExpression(entry)) {
+            if (/\bskin\s*:/.test(el.getText(sf))) problems.push(`${at(el)}: a consumes entry: ${asIs}.`)
+            continue
+        }
+        const skin = prop(entry, 'skin')
+        if (!skin) continue
+        const pointProp = prop(entry, 'point')
+        const pointValue = pointProp && ts.isPropertyAssignment(pointProp) ? unwrap(pointProp.initializer) : null
+        if (!pointValue || !ts.isStringLiteralLike(pointValue)) { problems.push(`${at(entry)}: an entry with skin names needs its point written as is ('owner.name').`); continue }
+        const point = pointValue.text
+        const where = `${at(skin)} consumes ${point}`
+        if (!POINT_NAME.test(point) || point.length > MAX_POINT_NAME) { problems.push(`${where}: "${point}" isn't a point (dotted, lower case, ${MAX_POINT_NAME} at most).`); continue }
+        if (points.has(point)) { problems.push(`${where}: this point's skin names are declared twice: once is enough.`); continue }
+        const value = ts.isPropertyAssignment(skin) ? unwrap(skin.initializer) : null
+        if (!value || !ts.isObjectLiteralExpression(value)) { problems.push(`${where}: skin: ${asIs}, as { <name>: { kind, label, size, slice } }.`); continue }
+        const slots = new Map()
+        for (const s of value.properties) {
+            const name = nameOf(s)
+            if (!name || !ts.isPropertyAssignment(s)) { problems.push(`${at(s)} consumes ${point}: a skin name: ${asIs}.`); continue }
+            const sw = `${at(s)} consumes ${point} skin "${name}"`
+            if (!SKIN_NAME.test(name)) { problems.push(`${sw}: isn't a skin name ([a-z][a-z0-9-], 40 at most).`); continue }
+            const o = unwrap(s.initializer)
+            if (!ts.isObjectLiteralExpression(o)) { problems.push(`${sw}: ${asIs}, as { kind, label, size, slice }.`); continue }
+            const fields = {}
+            let bad = false
+            for (const f of o.properties) {
+                const k = nameOf(f)
+                if (!k || !ts.isPropertyAssignment(f)) { problems.push(`${sw}: ${asIs}.`); bad = true; continue }
+                if (!['kind', 'label', 'size', 'slice'].includes(k)) { problems.push(`${sw}: "${k}" isn't one of kind, label, size, slice.`); bad = true; continue }
+                const v = unwrap(f.initializer)
+                if (ts.isStringLiteralLike(v)) fields[k] = v.text
+                else if (ts.isNumericLiteral(v)) fields[k] = String(Number(v.text))
+                else if (k === 'slice' && ts.isArrayLiteralExpression(v) && v.elements.every(n => ts.isNumericLiteral(unwrap(n))))
+                    fields[k] = v.elements.map(n => Number(unwrap(n).text)).join(' ')
+                else { problems.push(`${sw}: ${k}: ${asIs}.`); bad = true }
+            }
+            if (bad) continue
+            const kind = fields.kind ?? 'image'
+            if (kind !== 'image' && kind !== 'frame') { problems.push(`${sw}: kind is 'image' or 'frame'.`); continue }
+            const size = fields.size !== undefined ? parseSize(fields.size, sw, problems) : null
+            const slice = fields.slice !== undefined ? parseSlice(fields.slice, sw, problems) : null
+            if (slice && kind !== 'frame') problems.push(`${sw}: slice is a frame's (kind: 'frame').`)
+            slots.set(name, { name, kind, label: label(fields.label, sw, problems), min: size?.min ?? null, max: size?.max ?? null,
+                slice: kind === 'frame' ? slice : null })
+        }
+        if (slots.size > MAX_POINT_SLOTS) problems.push(`${where}: ${slots.size} skin names: ${MAX_POINT_SLOTS} at most.`)
+        if (slots.size) points.set(point, slots)
+    }
+    if (points.size > MAX_POINTS) problems.push(`${short}: ${points.size} points with skin names: ${MAX_POINTS} at most.`)
+    return { points, problems }
+}
+
 /**
  * The manifest from every file's tags, in <ids>' order (the bundle's modules): { v: 1, slots, variants }, or null when
  * there's no tag. Throws a SkinTagError listing every problem.
+ * CHANGED (W5-2): and <pointSkins> (pointSkinsOf: the consumed points' skin names), as "points".
  */
-export function manifestOf(tagsById, ids) {
-    const problems = [], slots = new Map(), variants = new Map()
+export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), problems: [] }) {
+    const problems = [...pointSkins.problems], slots = new Map(), variants = new Map()
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     for (const id of ids) {
         const found = tagsById.get(id)
@@ -176,7 +304,8 @@ export function manifestOf(tagsById, ids) {
             }
         }
     }
-    if (slots.size > MAX_SLOTS) problems.push(`${slots.size} skin slots: ${MAX_SLOTS} at most.`)
+    const pointSlots = [...pointSkins.points.values()].reduce((n, m) => n + m.size, 0)
+    if (slots.size + pointSlots > MAX_SLOTS) problems.push(`${slots.size + pointSlots} skin slots (${pointSlots} of them points'): ${MAX_SLOTS} at most.`)
     if (variants.size > MAX_VARIANTS) problems.push(`${variants.size} variants: ${MAX_VARIANTS} at most.`)
     for (const [name, v] of variants) {
         if (v.options.length < MIN_OPTIONS) problems.push(`${v.where}: variant "${name}" has one version (${v.options[0]}): write ${MIN_OPTIONS} at least.`)
@@ -186,18 +315,27 @@ export function manifestOf(tagsById, ids) {
         const shown = problems.slice(0, 20)
         throw new SkinTagError(`the skin tags (README, "Skins"):\n  ${shown.join('\n  ')}${problems.length > shown.length ? `\n  … and ${problems.length - shown.length} more` : ''}`)
     }
-    if (!slots.size && !variants.size) return null
+    if (!slots.size && !variants.size && !pointSkins.points.size) return null
 
-    const out = { v: 1, slots: {}, variants: {} }
-    for (const [name, s] of slots) {
+    const slotOut = (s) => {
         const o = { kind: s.kind }
         if (s.label !== null) o.label = s.label
         if (s.min !== null) o.min = s.min
         if (s.max !== null) o.max = s.max
         if (s.slice !== null) o.slice = s.slice
-        out.slots[name] = o
+        return o
     }
+    const out = { v: 1, slots: {}, variants: {} }
+    for (const [name, s] of slots) out.slots[name] = slotOut(s)
     for (const [name, v] of variants) out.variants[name] = v.label !== null ? { label: v.label, options: v.options } : { options: v.options }
+    // NEW (W5-2): only when there are some (a line without them is as before)
+    if (pointSkins.points.size) {
+        out.points = {}
+        for (const [point, named] of pointSkins.points) {
+            out.points[point] = { slots: {} }
+            for (const [name, s] of named) out.points[point].slots[name] = slotOut(s)
+        }
+    }
     return out
 }
 
@@ -214,8 +352,11 @@ export function writeManifestLine(file, manifest) {
     fs.writeFileSync(file, manifestLine(manifest) + code)
 }
 
-/** The plugin: reads each .vue file's tags as it's loaded; .manifest(): the last build's (null: no tags). */
-export function skinManifest({ root = process.cwd() } = {}) {
+/**
+ * The plugin: reads each .vue file's tags as it's loaded; .manifest(): the last build's (null: no tags).
+ * CHANGED (W5-2): <entry> (the widget's entry.ts): its consumed points' skin names, read again on every bundle.
+ */
+export function skinManifest({ root = process.cwd(), entry = null } = {}) {
     const tagsById = new Map()
     let manifest = null
     return {
@@ -231,7 +372,7 @@ export function skinManifest({ root = process.cwd() } = {}) {
         generateBundle(_options, bundle) {
             const ids = []
             for (const out of Object.values(bundle)) if (out.type === 'chunk') ids.push(...out.moduleIds)
-            try { manifest = manifestOf(tagsById, ids) }
+            try { manifest = manifestOf(tagsById, ids, entry ? pointSkinsOf(entry, root) : undefined) }
             catch (e) { this.error(e instanceof SkinTagError ? e.message : String(e?.message ?? e)) }
         },
         manifest: () => manifest,
