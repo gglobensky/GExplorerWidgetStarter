@@ -13,10 +13,24 @@
 //
 // A picture is png or jpg (GEM Shell re-encodes it on install), 32 MB at most in all. No skin.css: no file (the widget
 // works as before).
+//
+// CHANGED (2026-11-29, Session N, B3): the ranges a skin may use are GEM Shell's, in tools/skin-limits.json (a copy of
+// GEM Shell's GExplorer/Defaults/skin-limits.json, brought over with the typings: README, "Default skin").
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { compileSkinCss, SkinCssError } from './skin-css.mjs'
+
+export const SKIN_LIMITS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'skin-limits.json')
+let limitsRead = null
+/** GEM Shell's skin limits (tools/skin-limits.json), read once. */
+function skinLimits() {
+    if (limitsRead) return limitsRead
+    try { limitsRead = JSON.parse(fs.readFileSync(SKIN_LIMITS_FILE, 'utf8').replace(/^\uFEFF/, '')) }
+    catch (e) { throw new DefaultSkinError(`tools/skin-limits.json: not read (${e.code === 'ENOENT' ? 'missing: copy it from GEM Shell\'s GExplorer/Defaults/' : e.message}).`) }
+    return limitsRead
+}
 
 export const SKIN_CSS = 'skin.css'
 export const DEFAULT_SKIN_FILE = 'default.gemskin'
@@ -59,7 +73,7 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, root = 
 
     let body
     try {
-        body = compileSkinCss(fs.readFileSync(cssFile, 'utf8').replace(/^﻿/, ''), { file: short, manifest, customize, picture })
+        body = compileSkinCss(fs.readFileSync(cssFile, 'utf8').replace(/^﻿/, ''), { file: short, manifest, customize, picture, limits: skinLimits() })
     } catch (e) {
         throw new DefaultSkinError(e instanceof SkinCssError ? e.message : String(e?.message ?? e))
     }

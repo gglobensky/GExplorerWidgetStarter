@@ -1030,14 +1030,16 @@ consumes: [{ point: 'gem.clock.complication', multiple: true,
 
 ## Default skin: your widget's look as a skin (`skin.css`)
 
-GEM Shell 2026-11-29 (DS3: the build writes it; GEM Shell wears it since DS2). Your widget's **default skin** is the
-skin it wears when the user chooses none, and every other skin is drawn over it (a slot a skin names replaces your
-slot's look; what it leaves out stays yours). You write it as CSS, in `widgets/<type>/skin.css`, beside your component;
-the build compiles it into `default.gemskin`, next to `index.js`, and installs both.
+GEM Shell 2026-11-29 (DS3: the build writes it; GEM Shell wears it since DS2; B3: a slot and its states). Your
+widget's **default skin** is the skin it wears when the user chooses none, and every other skin is drawn over it (a
+slot a skin names replaces your slot's look; what it leaves out stays yours). You write it as CSS, in
+`widgets/<type>/skin.css`, beside your component; the build compiles it into `default.gemskin`, next to `index.js`, and
+installs both.
 
 **What goes where:** your component's CSS keeps the structure (position, size, layout, gaps, overflow, what your code
 needs: a dial's centre for its hands) and **text sizes and spacing** (Appearance always reaches them). What a skin may
-change goes in `skin.css`. The selectors are **your slot names** (the tags above), not your classes:
+change goes in `skin.css`: backgrounds, borders, corners, shadows, effects, and how they change on hover and press.
+The selectors are **your slot names** (the tags above), not your classes:
 
 ```css
 /* Your colours (entry.ts customize), as your default skin designs them */
@@ -1049,36 +1051,56 @@ change goes in `skin.css`. The selectors are **your slot names** (the tags above
 @variant face digital;                   /* the version shown (a variant your tags declare) */
 @opaque calendar;                        /* groups kept out of the theme's widget glass */
 
-dial {                                   /* an image slot (data-gem-skin="dial") */
-    background-image: url(skin-assets/dial.png);
-    background-size: cover;              /* contain (default) | cover | 100% 100% (stretched) */
-    background-color: theme(accent);     /* under the picture */
-    -gem-fill-opacity: 80%;              /* the picture and colour, not the children */
+tile {                                   /* an image slot (data-gem-skin="tile"), its normal state */
+    background-color: theme(surface2);                                  /* the fill */
+    background-image: linear-gradient(to bottom, #ffffff14, #ffffff00); /* layers over the fill (up to 3) */
+    border: 1px solid theme(border);
+    border-radius: 8px;                  /* px: follows Roundness; % (50%): a shape, kept */
+    box-shadow: 0 2px 6px #0000004d;     /* up to 4, inset too */
+    transition: 120ms ease-out;          /* everything that changes between states, eased */
+}
+tile:hover {                             /* :hover, :active, :disabled: drawn over the normal state */
+    background-color: theme(surface3);
+    border-color: mix(theme(accent) 55%, theme(border));
+    filter: brightness(110%) drop-shadow(0 0 4px theme(accent));   /* drop-shadow: the glow */
+}
+tile:active { translate: 0 1px; box-shadow: none; }
+
+dial {
+    background-image: url(skin-assets/dial.png), radial-gradient(circle at 50% 40%, #fff3, #fff0 70%);   /* picture first */
+    background-size: cover;              /* contain (default) | cover | 100% 100% | <w>px <h>px with repeat: a tile */
+    -gem-fill-opacity: 80%;              /* the picture, layers and fill, not the children */
     -gem-bare: true;                     /* your own border and shadow go */
 }
-dial:hover {                             /* :hover, :active, :disabled */
-    background-image: url(skin-assets/dial-lit.png);
-    outline: 2px solid theme(accent); outline-offset: 1px;
-    filter: brightness(110%) drop-shadow(0 0 4px theme(accent));   /* the glow */
-    opacity: 0.9;
-    scale: 1.02;
-}
+dial:hover { background-image: url(skin-assets/dial-lit.png); outline: 2px solid theme(accent); outline-offset: 1px; }
 panel { border-image: url(skin-assets/panel.png) 25% fill / 8px; }   /* a frame (data-gem-skin-frame="panel") */
 ```
 
-- **Colours**: `#rgb`, `#rrggbb`, `#rrggbbaa`, `theme(<key>)` (`bg surface1 surface2 surface3 sunken fg muted border
-  accent onAccent danger success warning info cat1`-`cat6`), the `--gex-` colours you know (`var(--gex-accent)`), and
-  `none`. Gradients for `kind: 'fill'` values only: `linear-gradient(<angle>deg | to <side>, …)`, `radial-gradient(
-  [circle | ellipse] [at <x>% <y>%], …)`, 2-6 stops (a stop's place may be left out). Today a slot's own fill and an
-  effect's colour are `#rrggbb` or `theme(accent | fg | muted | border)`.
+- **A state is drawn over the normal one, as in CSS**: it changes what it sets. `background-image` in a state is its
+  picture and layers both (`none`: the normal state's gone), `box-shadow: none` takes the shadows away, and `filter` in
+  a state is its own brightness, blur and glow.
+- **Per state**: `background-image`, `background-color`, `border-image` (a frame's picture), `border`,
+  `border-<side>`, `border-width`, `border-style` (one for the four sides), `border-color` (one, or four),
+  `border-radius` (its whole syntax, `/` for ellipses) and `border-<corner>-radius`, `box-shadow`, `filter`
+  (`brightness()`, `blur()`, `drop-shadow(0 0 <size>px <colour>)`), `outline`, `outline-offset`, `opacity`, `scale`,
+  `translate`.
+- **The slot's own (its normal state)**: `background-size`, `background-repeat`, `background-position`, `transition`
+  (one), `-gem-fill-opacity`, `-gem-bare`, a frame's slice and edge.
+- **Colours**: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `theme(<key>)` (`bg surface1 surface2 surface3 sunken fg muted
+  border accent onAccent danger success warning info cat1`-`cat6`), the `--gex-` colours you know (`var(--gex-accent)`),
+  `mix(<a> <n>%, <b>)` (or `color-mix(in srgb, <a> <n>%, <b>)`; two colours, not mixes), and `none` for a fill.
+- **Gradients**: `linear-gradient(<angle>deg | to <side>, …)`, `radial-gradient([circle | ellipse] [at <x>% <y>%], …)`,
+  and their `repeating-` forms; a stop's place in % or px (one unit per gradient; may be left out in %).
 - **Lengths are px at 100 %**: GEM Shell scales them with Appearance.
 - **Pictures**: png or jpg, files of your widget's folder (`skin-assets/` by convention), 32 MB at most in all.
-- **Limits today**: outline 1-4 px (offset 0-4), glow 1-16 px, brightness 50-150 %, opacity 30-100 %, scale 95-105 %;
-  `background-size`, `background-color`, `-gem-fill-opacity`, `-gem-bare` and a frame's slice / edge are the slot's
-  own (its normal state). The skin system grows (shadows, borders, text, animations): the build tells you what it
-  can't read yet.
-- **A mistake stops the build** with its line (`widgets/clock/skin.css:12: a skin can't set box-shadow yet.`): an
-  unknown slot, value, group, variant or option, a property a skin doesn't read, a value out of range.
+- **The limits are GEM Shell's**, in `tools/skin-limits.json` (a copy of GEM Shell's `GExplorer/Defaults/skin-limits.json`:
+  bring it over with the typings). Today: borders 0-8 px, corners 0-256 px or 0-50 %, 4 shadows, 3 layers, move ±8 px,
+  blur 0-8 px, transition 0-400 ms, brightness 50-150 %, opacity 30-100 %, scale 95-105 %, outline 1-4 px, glow
+  1-16 px, gradients of 2-6 stops.
+- **Not yet**: `transform` (your widget's own: a hand's turn), a transition per property or with a delay, a state
+  taking away the normal state's outline or glow (give it a value), the `background` shorthand.
+- **A mistake stops the build** with its line (`widgets/clock/skin.css:12: a slot has 4 shadows at most.`): an unknown
+  slot, value, group, variant or option, a property a skin doesn't read, a value out of range.
 - **No `skin.css`**: no default skin; your widget looks as its CSS draws it, as before. A default skin needs at least
   one tag (a slot or a variant).
 - **Watch mode** rebuilds when `skin.css` or a picture in `skin-assets/` changes.

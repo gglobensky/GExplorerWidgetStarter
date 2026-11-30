@@ -4,5 +4,8 @@
  * chosen; every other skin is drawn over it. Its look is still drawn by its own CSS today: this file grows as the
  * clock's look moves into it (the proof skins: Nixie laboratory, Departure lounge, Matrix wake).
  */
+ 
+dial { box-shadow: 0 4px 12px #00000080; border: 2px solid theme(accent); border-radius: 50%; transition: 150ms ease; }
+dial:hover { translate: 0 -2px; box-shadow: none; }
 dial:hover { filter: brightness(120%); }
 @variant face digital;
