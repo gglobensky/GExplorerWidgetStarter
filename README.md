@@ -1088,6 +1088,8 @@ panel { border-image: url(skin-assets/panel.png) 25% fill / 8px; }   /* a frame 
   (one), `-gem-fill-opacity`, `-gem-bare`, a frame's slice and edge.
 - **Colours**: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `theme(<key>)` (`bg surface1 surface2 surface3 sunken fg muted
   border accent onAccent danger success warning info cat1`-`cat6`), the `--gex-` colours you know (`var(--gex-accent)`),
+  **your own values** in a slot's rule (`var(--my-dial)`: the slot follows your Dial colour, whatever a skin or the user
+  makes it; a value of kind `'fill'` may be a gradient, drawn whole when it's the slot's only fill; not in `:root`),
   `mix(<a> <n>%, <b>)` (or `color-mix(in srgb, <a> <n>%, <b>)`; two colours, not mixes), and `none` for a fill.
 - **Gradients**: `linear-gradient(<angle>deg | to <side>, …)`, `radial-gradient([circle | ellipse] [at <x>% <y>%], …)`,
   and their `repeating-` forms; a stop's place in % or px (one unit per gradient; may be left out in %).

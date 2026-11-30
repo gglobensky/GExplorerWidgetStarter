@@ -33,7 +33,8 @@
 //       -gem-fill-opacity: <%> | <0.1-1>         the fill's opacity: picture, layers and fill, not the children
 //       -gem-bare: true | false                  the widget's own border and shadow go
 //
-// Colours: #rgb #rgba #rrggbb #rrggbbaa, theme(<key>), var(--gex-...), none / transparent (a fill only), mix(<a> <n>%, <b>)
+// Colours: #rgb #rgba #rrggbb #rrggbbaa, theme(<key>), var(--gex-...), var(--my-<name>) (NEW M1: one of the widget's own
+// values, in a slot's rule; not in :root, a loop), none / transparent (a fill only), mix(<a> <n>%, <b>)
 // or color-mix(in srgb, <a> <n>%, <b>) (a, b: a colour, not a mix). Gradients: (repeating-)linear-gradient(<angle>deg |
 // to <side>, <stops>), (repeating-)radial-gradient([circle | ellipse] [at <x>% <y>%], <stops>); a stop's place in % or
 // px (one unit per gradient). Lengths are px at 100 % (GEM Shell scales them with Appearance). Pictures: png or jpg,
@@ -139,7 +140,13 @@ export function compileSkinCss(css, { file = 'skin.css', manifest, customize, pi
     }
 
     // ── :root, the widget's colours ──
+    /** NEW (M1): var(--my-<name>) is read in a slot's rule only (in :root, a value following another could loop). */
+    let ownAllowed = true
     function rootDecl(d) {
+        ownAllowed = false
+        try { rootValue(d) } finally { ownAllowed = true }
+    }
+    function rootValue(d) {
         const where = at(d)
         if (!d.prop.startsWith('--my-')) { problems.push(`${where}: :root holds the widget's colours only (--my-<name>).`); return }
         const name = d.prop.slice('--my-'.length)
@@ -525,6 +532,15 @@ export function compileSkinCss(css, { file = 'skin.css', manifest, customize, pi
             if (!inRange(n, L.look.mixShare)) { problems.push(`${where}: a mix's share is ${span(L.look.mixShare, ' %')}.`); return null }
             const ca = colour(a[1], where, { mix: false }), cb = colour(parts[1], where, { mix: false })
             return ca && cb ? `mix:${ca} ${Math.round(n)}% ${cb}` : null
+        }
+        // NEW (M1): one of the widget's own values
+        const own = /^var\(\s*--my-([a-z][a-z0-9-]{0,39})\s*\)$/.exec(v)
+        if (own) {
+            if (!ownAllowed) { problems.push(`${where}: a colour in :root can't follow another of the widget's own (var(--my-${own[1]})): give it a colour.`); return null }
+            const kind = customize?.values?.get(own[1])
+            if (kind === undefined) { problems.push(`${where}: the widget has no value "${own[1]}" in its customize${known(customize?.values)}.`); return null }
+            if (kind === 'ratio') { problems.push(`${where}: --my-${own[1]} is a ratio, not a colour.`); return null }
+            return `my:${own[1]}`
         }
         const key = keyOf(v)
         if (key === undefined) { problems.push(`${where}: "${v}" isn't a theme colour: theme(<key>) with ${PALETTE.join(', ')}, or a --gex- colour.`); return null }
