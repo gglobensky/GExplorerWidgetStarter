@@ -1,0 +1,21 @@
+/* Drives' default skin (README, "Default skin"): its look, which every skin is drawn over. 0.9.0 (2026-11-29). */
+
+@variant bars by-space-used;   /* "Bar colours": green, amber above 75 %, red above 90 % */
+
+card {
+    background-color: theme(surface2);
+    border: 1px solid theme(border);
+    transition: 120ms ease;
+}
+card:hover {
+    background-color: theme(surface3);
+    border-color: mix(theme(accent) 55%, theme(border));
+}
+card:active { translate: 0 1px; }
+/* An empty drive (no disc): faded, and still under the hover and the press */
+card:disabled {
+    opacity: 58%;
+    background-color: theme(surface2);
+    border-color: theme(border);
+    translate: none;
+}

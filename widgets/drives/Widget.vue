@@ -38,7 +38,6 @@ const props = defineProps<{
 const sdk = inject<WidgetSdk>('widgetSdk')
 const fsDriveStats = sdk?.fsDriveStats
 const lifecycle = sdk?.lifecycle?.()
-const settings = sdk?.settings?.()
 const ui = sdk?.ui?.()
 
 const drives = ref<DriveSnapshot[]>(getDrives())
@@ -290,7 +289,6 @@ const view = computed<Record<string, any>>(() => ({
 
 const showFsType = computed(() => view.value.showFsType !== false)
 const showCapacity = computed(() => view.value.showCapacity !== false)
-const colorByUsage = computed(() => settings?.values.colorByUsage !== false)
 // 0.7.5 (2026-11-14): the box "as at 100 %" text (GEM Shell's placement.size.fit): the densities' sizes are at 100 %,
 // so at large text a box picks the density of a smaller one
 const boxWidth = computed(() => props.placement?.size?.fit?.width ?? props.placement?.size?.width ?? 0)
@@ -366,7 +364,6 @@ defineExpose({ onMenuItem, onCommand })
     :class="[
       `context-${context}`,
       `density-${density}`,
-      { 'color-by-usage': colorByUsage },
     ]"
     aria-label="Drives"
   >
@@ -378,6 +375,8 @@ defineExpose({ onMenuItem, onCommand })
         :key="drive.root"
         type="button"
         class="drive-item"
+        data-gem-skin="card"
+        data-gem-skin-label="Drive card"
         :data-drive-root="drive.root"
         :class="[
           `usage-${usageTone(drive)}`,
@@ -406,7 +405,11 @@ defineExpose({ onMenuItem, onCommand })
           >
             <svg viewBox="0 0 36 36" aria-hidden="true">
               <circle class="ring-track" cx="18" cy="18" r="15.9155" />
-              <circle class="ring-fill" cx="18" cy="18" r="15.9155" :stroke-dasharray="ringDash(drive)" />
+              <!-- 0.9.0: the skin's variant "Bar colours": both drawn, GEM Shell shows the one the skin picks -->
+              <circle class="ring-fill ring-fill-tone" cx="18" cy="18" r="15.9155" :stroke-dasharray="ringDash(drive)"
+                      data-gem-skin-variant="bars" data-gem-skin-option="by-space-used" data-gem-skin-variant-label="Bar colours" />
+              <circle class="ring-fill" cx="18" cy="18" r="15.9155" :stroke-dasharray="ringDash(drive)"
+                      data-gem-skin-variant="bars" data-gem-skin-option="one-colour" />
             </svg>
             <span class="ring-percent">{{ usagePercent(statFor(drive)) ?? '—' }}<small v-if="usagePercent(statFor(drive)) !== null">%</small></span>
           </span>
@@ -443,7 +446,11 @@ defineExpose({ onMenuItem, onCommand })
             :aria-valuemax="usagePercent(statFor(drive)) !== null ? 100 : undefined"
             :aria-valuenow="usagePercent(statFor(drive)) ?? undefined"
           >
-            <span class="usage-fill" :style="{ width: usageWidth(drive) }" />
+            <!-- 0.9.0: the skin's variant "Bar colours" (the ring's too) -->
+            <span class="usage-fill usage-fill-tone" :style="{ width: usageWidth(drive) }"
+                  data-gem-skin-variant="bars" data-gem-skin-option="by-space-used" />
+            <span class="usage-fill" :style="{ width: usageWidth(drive) }"
+                  data-gem-skin-variant="bars" data-gem-skin-option="one-colour" />
           </span>
           <span class="capacity-text">{{ capacityText(drive) }}</span>
         </template>
@@ -488,23 +495,15 @@ defineExpose({ onMenuItem, onCommand })
   padding: 10px 11px;
   box-sizing: border-box;
   overflow: hidden;
-  border: 1px solid var(--gex-border, rgba(255, 255, 255, 0.12));
+  /* 0.9.0: the card's look (fill, border colour, hover, press, an empty drive's) is its default skin's (skin.css).
+     Kept here: the border's width (the densities count it: drives.ts DENSITY_BOXES), the corners (per density) */
+  border: 1px solid transparent;
   border-radius: var(--radius-md, 8px);
-  background: var(--gex-surface, rgba(255, 255, 255, 0.05));
+  background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: var(--gex-cursor-link, pointer);   /* 0.7.1: one click opens it (GEM Shell's cursor handle) */
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
-}
-
-.drive-item:hover:not(.empty) {
-  background: var(--bg-hover, rgba(255, 255, 255, 0.08));
-  border-color: color-mix(in srgb, var(--gex-accent, #4ea1ff) 55%, var(--gex-border, transparent));
-}
-
-.drive-item:active:not(.empty) {
-  transform: translateY(1px);
 }
 
 .drive-item:focus-visible {
@@ -513,8 +512,7 @@ defineExpose({ onMenuItem, onCommand })
 }
 
 .drive-item.empty {
-  opacity: 0.58;
-  cursor: var(--gex-cursor-default, default);
+  cursor: var(--gex-cursor-default, default);   /* 0.9.0: its faded look: the skin's disabled state (aria-disabled) */
 }
 
 .drive-heading {
@@ -582,15 +580,16 @@ defineExpose({ onMenuItem, onCommand })
   transition: width 240ms ease, background-color 160ms ease;
 }
 
-.color-by-usage .usage-normal .usage-fill {
+/* CHANGED (0.9.0): by space used, the skin's "Bar colours" version (was the colorByUsage setting) */
+.usage-normal .usage-fill-tone {
   background: var(--my-usage-normal, var(--drive-usage-normal, #22c55e));
 }
 
-.color-by-usage .usage-warning .usage-fill {
+.usage-warning .usage-fill-tone {
   background: var(--my-usage-warning, var(--drive-usage-warning, #f59e0b));
 }
 
-.color-by-usage .usage-critical .usage-fill {
+.usage-critical .usage-fill-tone {
   background: var(--my-usage-critical, var(--drive-usage-critical, #ef4444));
 }
 
@@ -699,8 +698,7 @@ defineExpose({ onMenuItem, onCommand })
 
 .context-toolbar .drive-item {
   gap: 3px;
-  padding-block: 3px;
-  background: color-mix(in srgb, var(--gex-surface, #222) 82%, transparent);
+  padding-block: 3px;   /* 0.9.0: its fill is the skin's, as in every placement */
 }
 
 .context-toolbar.density-expanded .capacity-text,
@@ -807,15 +805,16 @@ defineExpose({ onMenuItem, onCommand })
   transition: stroke-dasharray 240ms ease, stroke 160ms ease;
 }
 
-.color-by-usage .usage-normal .ring-fill {
+/* CHANGED (0.9.0): by space used, the skin's "Bar colours" version */
+.usage-normal .ring-fill-tone {
   stroke: var(--my-usage-normal, var(--drive-usage-normal, #22c55e));
 }
 
-.color-by-usage .usage-warning .ring-fill {
+.usage-warning .ring-fill-tone {
   stroke: var(--my-usage-warning, var(--drive-usage-warning, #f59e0b));
 }
 
-.color-by-usage .usage-critical .ring-fill {
+.usage-critical .ring-fill-tone {
   stroke: var(--my-usage-critical, var(--drive-usage-critical, #ef4444));
 }
 
@@ -890,7 +889,6 @@ defineExpose({ onMenuItem, onCommand })
 
 @media (prefers-reduced-motion: reduce) {
   .ring-fill,
-  .drive-item,
   .usage-fill {
     transition: none;
   }
