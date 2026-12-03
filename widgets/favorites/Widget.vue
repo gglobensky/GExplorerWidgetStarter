@@ -767,6 +767,7 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
 @slot note "Messages";
 @slot note.empty "No favorites yet";
 @slot note.error "Error";
+@slot note.conflict "Already a favorite";   /* 0.5.3: the Add / Edit favorite dialog's warning */
 
 /* ── Motion, kept quiet ── */
 @keyframes fav-pop { 0% { opacity: 0; scale: 60%; } 65% { opacity: 1; scale: 112%; } 100% { scale: 100%; } }
@@ -847,4 +848,5 @@ add-icon:hover { color: var(--my-accent); opacity: 100%; }
 note { opacity: 80%; }
 note.empty { opacity: 60%; font-style: italic; }
 note.error { color: theme(danger); opacity: 100%; }
+note.conflict { opacity: 100%; border-left: 3px solid theme(warning); border-radius: 8px; background-color: mix(theme(warning) 10%, transparent); }
 </style>

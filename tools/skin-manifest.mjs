@@ -105,7 +105,10 @@ const INTERACTIVE_TAGS = new Set(['button', 'a', 'input', 'select', 'textarea', 
 const INTERACTIVE_ROLES = new Set(['button', 'link', 'checkbox', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
     'option', 'radio', 'slider', 'spinbutton', 'textbox', 'combobox', 'searchbox', 'treeitem', 'gridcell'])
 /** NEW (T3): GEM Shell's control kinds (Backend/Core/WidgetSkinManifest.cs ControlKinds). */
-export const CONTROL_KINDS = ['button', 'button-primary', 'field', 'select', 'check', 'switch', 'tab', 'link']
+export const CONTROL_KINDS = ['button', 'button-primary', 'field', 'select', 'check', 'switch', 'tab', 'link',
+    'slider', 'slider-track', 'slider-fill', 'slider-knob']   // CHANGED (2026-12-02): GEM Shell's slider (<gex-slider>) and its parts
+/** NEW (2026-12-02): the control slots GEM Shell's <gex-slider> brings (its elements carry them; a part is a decoration of it). */
+const SLIDER_SLOTS = ['slider', 'slider-track', 'slider-fill', 'slider-knob']
 const MAX_LAYERS = 16
 
 // @vue/compiler-core's node types (the template's raw AST)
@@ -122,6 +125,34 @@ export class SkinTagError extends Error {}
  * (name -> { label, states, where }): a tag naming a declared slot takes its label and states, as if written there (the
  * states reach the slots inside it too); a tag's own must say the same.
  */
+// NEW (2026-12-02): an area's own controls' names in words (its slots' labels: "Paper calendar: buttons")
+const KIND_WORDS = { button: 'buttons', field: 'text fields', select: 'lists', check: 'checkboxes', switch: 'switches', tab: 'tabs' }
+// NEW (2026-12-02): the field types a text field is (an <input> without a type is one)
+const FIELD_TYPES = new Set(['text', 'search', 'number', 'email', 'url', 'tel', 'password', 'date', 'time', 'datetime-local', 'month', 'week'])
+/**
+ * NEW (2026-12-02): the GEM Shell control an untagged element is, by its tag, its static type and role: a switch, a tab,
+ * a check (checkbox, radio), a field (text-like input, textarea), a select, a button; else null (a bound type or role:
+ * not known at build). The same order as GEM Shell's theme/widgetSkins.ts NATIVE_CONTROLS.
+ */
+function nativeControlOf(node) {
+    const attr = (n) => (node.props ?? []).find(p => p.type === ATTRIBUTE && p.name === n)?.value?.content?.trim()
+    const bound = (n) => (node.props ?? []).some(p => p.type === DIRECTIVE && p.name === 'bind' && p.arg?.type === SIMPLE_EXPRESSION && String(p.arg.content) === n)
+    const role = attr('role')
+    if (role === 'switch') return 'switch'
+    if (role === 'tab') return 'tab'
+    if (bound('role')) return null
+    if (node.tag === 'input') {
+        if (bound('type')) return null
+        const type = (attr('type') ?? 'text').toLowerCase()
+        if (type === 'checkbox' || type === 'radio') return 'check'
+        return FIELD_TYPES.has(type) ? 'field' : null
+    }
+    if (node.tag === 'textarea') return 'field'
+    if (node.tag === 'select') return 'select'
+    if (node.tag === 'button') return 'button'
+    return null
+}
+
 export function skinTagsOf(source, file, root = process.cwd(), declared = new Map()) {
     const tags = [], problems = []
     let ast
@@ -130,16 +161,24 @@ export function skinTagsOf(source, file, root = process.cwd(), declared = new Ma
     const shortName = path.relative(root, file).split(path.sep).join('/')
     const lineOf = (node) => node.loc?.start?.line ?? 1   // the file's line (Vue 3.4 parses the whole file once)
 
-    // CHANGED (G3): with the states the elements around it declare; (R2) and the variant option it's shown with
-    const walk = (node, around, shownWith) => {
-        const inner = node.type === ELEMENT ? element(node, around, shownWith) : around
+    // CHANGED (G3): with the states the elements around it declare; (R2) and the variant option it's shown with;
+    // (2026-12-02) and the area around it that owns its controls (@slot <area> … controls(own))
+    const walk = (node, around, shownWith, area) => {
+        const inner = node.type === ELEMENT ? element(node, around, shownWith, area) : around
+        const innerArea = node.type === ELEMENT ? ownArea(node) ?? area : area
         let previous = null   // the v-if / v-else-if just before (a v-else is the other option)
         for (const child of node.children ?? []) {
-            if (child.type !== ELEMENT) { walk(child, inner, shownWith); continue }
+            if (child.type !== ELEMENT) { walk(child, inner, shownWith, innerArea); continue }
             const cond = optionOf(child, previous)
             previous = cond.chain
-            walk(child, inner, cond.option ?? shownWith)
+            walk(child, inner, cond.option ?? shownWith, innerArea)
         }
+    }
+    /** NEW (2026-12-02): the area <node> is when its slot (data-gem-skin, written as is) owns its controls: { name, label }. */
+    const ownArea = (node) => {
+        const name = (node.props ?? []).find(p => p.type === ATTRIBUTE && p.name === SLOT)?.value?.content?.trim()
+        const d = name ? declared.get(name) : undefined
+        return d?.ownControls ? { name, label: d.label } : null
     }
     /**
      * NEW (R2): the option <node> is shown with, from its v-if / v-else-if on the context's variant
@@ -170,7 +209,7 @@ export function skinTagsOf(source, file, root = process.cwd(), declared = new Ma
     }
 
     /** CHANGED (G3): returns the states inside it (<around>'s and its own declared ones, `on` this element in words). */
-    const element = (node, around, shownWith) => {
+    const element = (node, around, shownWith, area) => {
         const where = `${shortName}:${lineOf(node)} <${node.tag}>`
         const a = {}
         for (const p of node.props ?? []) {
@@ -183,7 +222,28 @@ export function skinTagsOf(source, file, root = process.cwd(), declared = new Ma
                     + 'can only follow what the build read.')
             }
         }
-        if (!Object.keys(a).length) return around
+        // NEW (2026-12-02; GEM Shell's claude/slider-control-design.md): <gex-slider> brings GEM Shell's slider slots
+        if (node.tag === 'gex-slider' || node.tag === 'GexSlider') {
+            for (const k of SLIDER_SLOTS) tags.push({ where, slot: { name: `gem-${k}`, kind: 'image', label: null, min: null, max: null, slice: null,
+                control: k, as: k, layer: false, decor: k !== 'slider', states: around.map(s => ({ ...s })), interactive: true } })
+            return around
+        }
+        if (!Object.keys(a).length) {
+            // NEW (2026-12-02; GEM Shell's claude/widget-boilerplate-design.md 1): an untagged native control is GEM
+            // Shell's control of its kind (theme/widgetSkins.ts NATIVE_CONTROLS draws the same). Counted only in a
+            // widget with a look (skinManifest's hasLook): a widget not yet converted keeps its own buttons.
+            // Inside an area owning its controls: the area's own slot <area>-<kind> (GEM Shell draws it from `within`)
+            const k = nativeControlOf(node)
+            if (k && area) {
+                const name = `${area.name}-${k}`, words = `${area.label}: ${KIND_WORDS[k]}`
+                if (!SLOT_NAME.test(name)) problems.push(`${where}: "${name}" (the area ${area.name}'s ${KIND_WORDS[k]}) is too long a name: a shorter area name.`)
+                else tags.push({ where, inferred: true, slot: { name, kind: 'image', label: words.length <= 40 ? words : null, min: null, max: null, slice: null,
+                    control: null, as: k, layer: false, decor: false, within: area.name, states: around.map(s => ({ ...s })), interactive: true, shownWith: shownWith ?? null } })
+            }
+            else if (k) tags.push({ where, inferred: true, slot: { name: `gem-${k}`, kind: 'image', label: null, min: null, max: null, slice: null,
+                control: k, as: k, layer: false, decor: false, states: around.map(s => ({ ...s })), interactive: true } })
+            return around
+        }
 
         // NEW (2026-12-01): its slot's @slot, as if written here (a tag's own label and states must say the same)
         const slotHere = CONTROL in a ? undefined : a[FRAME] ?? a[LAYER] ?? a[SLOT]
@@ -254,7 +314,7 @@ export function skinTagsOf(source, file, root = process.cwd(), declared = new Ma
         return inside
     }
 
-    walk(ast, [], null)
+    walk(ast, [], null, null)
     return { tags, problems }
 }
 
@@ -487,6 +547,8 @@ export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), prob
                     for (const st of s.states ?? []) if (!had.states.some(x => x.name === st.name)) had.states.push(st)
                     had.interactive ||= !!s.interactive
                     // NEW (T3): a layer, a decoration and a control's kind are the slot's, the same everywhere
+                    // NEW (2026-12-02): an area's own controls: the area, the same everywhere (a slot named <area>-<kind> by hand clashes)
+                    if ((had.within ?? null) !== (s.within ?? null)) problems.push(`${t.where}: "${s.name}" is ${s.within ? `the area ${s.within}'s own controls` : 'a slot of its own'} here, and ${had.within ? `the area ${had.within}'s own controls` : 'a slot of its own'} at ${had.where}: rename one.`)
                     for (const k of ['layer', 'decor', 'as']) if ((had[k] ?? null) !== (s[k] ?? null) && !(k === 'decor' && s.layer)) problems.push(`${t.where}: "${s.name}"'s ${k === 'as' ? KIND : k === 'layer' ? LAYER : DECOR} differs from ${had.where}'s: the same on every element of one slot.`)
                     for (const k of ['label', 'min', 'max', 'slice']) {
                         if (s[k] === null) continue
@@ -531,6 +593,9 @@ export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), prob
     }
     // NEW (2026-12-01): a slot declared (@slot) that no element carries (a sub-slot's parent is carried by it)
     for (const [name, d] of declaredSlots) if (!slots.has(name)) problems.push(`${d.where}: @slot ${name}: no element is tagged ${SLOT}="${name}" (nor ${FRAME}, ${LAYER}).`)
+    // NEW (2026-12-02): the areas owning their controls (each a slot here): a control's untagged elements inside them aren't GEM Shell's
+    const areas = [...declaredSlots].filter(([n, d]) => d.ownControls && slots.has(n)).map(([n]) => n)
+    for (const s of slots.values()) if (s.control && areas.length) s.except = areas
     const layers = [...slots.values()].filter(s => s.layer).length   // NEW (T3)
     // NEW (G3): the widget's own states, 16 names at most
     const stateNames = new Set([...slots.values()].flatMap(s => (s.states ?? []).map(x => x.name)))
@@ -558,6 +623,8 @@ export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), prob
         // NEW (T3): only when set (a slot without them is as before)
         if (s.control) o.control = s.control
         if (s.as) o.as = s.as
+        if (s.within) o.within = s.within   // NEW (2026-12-02)
+        if (s.except?.length) o.except = s.except
         if (s.layer) o.layer = true
         if (s.decor && !s.layer) o.decor = true
         // NEW (G3)
@@ -615,7 +682,7 @@ export function writeManifestLine(file, manifest) {
  * The plugin: reads each .vue file's tags as it's loaded; .manifest(): the last build's (null: no tags).
  * CHANGED (W5-2): <entry> (the widget's entry.ts): its consumed points' skin names, read again on every bundle.
  */
-export function skinManifest({ root = process.cwd(), entry = null, declared = () => undefined, slots = () => undefined, values = () => undefined } = {}) {   // CHANGED (2026-12-02): values, the @values   // CHANGED (R2): declared, the <style skin> blocks' variants; (2026-12-01) slots, their @slot
+export function skinManifest({ root = process.cwd(), entry = null, declared = () => undefined, slots = () => undefined, values = () => undefined, hasLook = () => true } = {}) {   // CHANGED (2026-12-02): hasLook, whether the widget has a <style skin> block (its untagged controls count only then)   // CHANGED (2026-12-02): values, the @values   // CHANGED (R2): declared, the <style skin> blocks' variants; (2026-12-01) slots, their @slot
     const tagsById = new Map()
     let manifest = null
     return {
@@ -631,7 +698,9 @@ export function skinManifest({ root = process.cwd(), entry = null, declared = ()
         generateBundle(_options, bundle) {
             const ids = []
             for (const out of Object.values(bundle)) if (out.type === 'chunk') ids.push(...out.moduleIds)
-            try { manifest = manifestOf(tagsById, ids, entry ? pointSkinsOf(entry, root) : undefined, declared() ?? new Map(), slots() ?? new Map(), values() ?? new Map()) }
+            // NEW (2026-12-02): a widget without a look: its untagged controls aren't GEM Shell's (only tagged ones)
+            const counted = hasLook() ? tagsById : new Map([...tagsById].map(([id, t]) => [id, { ...t, tags: t.tags.filter(x => !x.inferred) }]))
+            try { manifest = manifestOf(counted, ids, entry ? pointSkinsOf(entry, root) : undefined, declared() ?? new Map(), slots() ?? new Map(), values() ?? new Map()) }
             catch (e) { this.error(e instanceof SkinTagError ? e.message : String(e?.message ?? e)) }
         },
         manifest: () => manifest,

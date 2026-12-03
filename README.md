@@ -160,6 +160,28 @@ const geo = createVirtualGeometry({ vlist: v.lines, scrollEl, flow, count: () =>
   The Layout menu offers them after the sizes; the choice arrives in `props.config.view.arrange` and is kept
   per folder for an explorer (Items does this for Icons and Media).
 
+## A slider
+
+`<gex-slider>` (GEM Shell, 2026-12-02) is GEM Shell's slider: a value between `min` and `max`, dragged, clicked or moved
+with the keyboard. It needs no import.
+
+```vue
+<gex-slider v-model="volume" :min="0" :max="1" :step="0.01" vertical aria-label="Volume" :value-text="`${Math.round(volume * 100)} %`" />
+```
+
+- `v-model` (a number): updated while it moves; `@change` when a move ends (a release, a key). `min` (0), `max` (1),
+  `step` (none: a hundredth of the range for keys, any value for a drag), `vertical` (the bottom is `min`), `disabled`.
+- Accessible: a `role="slider"` with its value (`value-text`: in words), arrows a step, Page Up / Page Down a tenth,
+  Home / End the ends. Give it an `aria-label`.
+- **Its look is a skin's**, as GEM Shell's other controls: using it adds four slots to your skin, `gem-slider` (the
+  whole: its focus ring, disabled), `gem-slider-track`, `gem-slider-fill` (from `min` to the value) and
+  `gem-slider-knob`. The three parts are hovered and pressed with the slider (Pressed: while dragging):
+  ```css
+  gem-slider-knob { background-color: theme(accent); border-radius: 3px; }
+  gem-slider-knob:active { scale: 105%; }
+  ```
+  Its size: a 14 px knob and a 4 px line at 100 %; your CSS sets its width (or height, vertical).
+
 ## Tabs
 
 GEM Shell's tab strip (GEM Shell 2026-11-16), the one its main tabs, a stack's header, the sidebar's tabs and its
@@ -987,6 +1009,16 @@ colours, borders, text looks.
 | `data-gem-part="<group>"` | the elements of a colour group, for ☰ ▸ Customize a part… (or `at()` on the group) |
 | `:data-gem-key="<id>"` | (2026-12-02) **who an element is**, from your data (as Vue's `:key`, usually beside it): a skin's `:arrived`, `:leaving` and `-gem-glide` follow it (below, Motion). It counts for the slots at or inside it |
 
+- **Your plain controls are GEM Shell's, untagged** (2026-12-02). In a widget with a look (a `<style skin>` block), a
+  plain `<button>`, text field (`<input>` of a text-like type, `<textarea>`), `<select>`, checkbox or radio, and an
+  element with `role="switch"` or `role="tab"` is GEM Shell's control of that kind: drawn in its look, `gem-<kind>` on
+  the Skins page, with a focus ring. Tag only the exceptions: `data-gem-skin="<name>"` makes it your own slot,
+  `data-gem-control="button-primary"` (or `"link"`) the other kinds. A bound `:type` or `:role` isn't read (tag it).
+  GEM Shell also draws a focus ring on whatever a user acts on in your widget: a skin's `:focus` changes it.
+- **An area with its own controls**, `@slot <area> "<Label>" controls(own);` (2026-12-02): the untagged controls inside
+  that slot's elements are the area's, not GEM Shell's: slots named `<area>-button`, `<area>-field`, `<area>-select`,
+  `<area>-check`, `<area>-switch`, `<area>-tab` (the build makes them; your skin rules name them: `calendar-button {
+  ... }`). A control tagged `data-gem-control` inside it is GEM Shell's still. Areas don't nest.
 - **Names**: `[a-z][a-z0-9-]`, 40 characters at most; 64 slots and 16 variants a widget. `gem-` is GEM Shell's.
 - **A sub-slot, `<slot>.<name>`** (2026-12-01): one element of a slot with a look of its own, `data-gem-skin="icon-button.record"`.
   It is its parent's look with its own changes on top, state by state and field by field, so a skin's change to
@@ -1034,6 +1066,9 @@ Each slot's label and the states it can be in (your own, below), written once: i
 As if written on each of its tags: the states reach the slots inside it too. A tag may still say them, the same, or
 the build stops; a slot declared and never tagged stops it too (a name mistyped). Elements around slots that aren't
 slots (a card holding several) keep `data-gem-skin-states` on themselves.
+
+`controls(own)` after the states makes the slot an area owning its controls (above, "An area with its own controls"):
+`@slot calendar "Paper calendar" controls(own);`.
 
 **One binding per state.** The state an element is in is `:data-gem-state`, nothing else: your scoped CSS reads
 `[data-gem-state~="open"]`, not a second `:class="{ open }"`.

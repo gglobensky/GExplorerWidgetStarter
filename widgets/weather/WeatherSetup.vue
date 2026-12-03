@@ -127,8 +127,8 @@ function cancel() {
 
 <style scoped>
 /* Moved from weather.css (1.3.0). 2.2.0: Weather's own colours (--my-*), in the widget and in its popover alike (GEM
-   Shell gives a widget's popovers its skin and colours); the --setup-* aliases are gone. Its buttons and field keep
-   their look here for now: GEM Shell's controls are proposed for them (claude/shell-changes-2026-12-02-weather-standard.md) */
+   Shell gives a widget's popovers its skin and colours); the --setup-* aliases are gone. 2.2.1: its buttons and field
+   are GEM Shell's controls (GEM Shell's claude/widget-boilerplate-design.md) */
 .setup {
   color: var(--my-text);
 }
@@ -144,21 +144,14 @@ function cancel() {
   font: inherit;
   color: inherit;
 }
+/* 2.2.1 (2026-12-02): its buttons and field are GEM Shell's controls (untagged: their look, their states and the focus
+   ring are GEM Shell's control skin); here only their structure */
 .setup button {
   cursor: pointer;
-  border: 1px solid var(--my-edge);
-  background: var(--my-panel);
-  border-radius: 7px;
   padding: 5px 9px;
 }
 .setup button:disabled {
   cursor: default;
-  opacity: 0.6;
-}
-.setup button:focus-visible,
-.setup input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 .setup h2,
 .setup p {
@@ -209,9 +202,6 @@ function cancel() {
   width: 100%;
   padding: 6px;
   margin-top: 3px;
-  background: var(--my-panel);
-  border: 1px solid var(--my-edge);
-  border-radius: 6px;
   box-sizing: border-box;
 }
 .setup p {

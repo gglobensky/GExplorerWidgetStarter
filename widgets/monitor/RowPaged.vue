@@ -9,7 +9,7 @@
         <template v-for="it in shown" :key="keyOf(it)"><slot :item="it" /></template>
         <div v-for="i in blanks" :key="'blank' + i" class="gm-row gm-row-blank" aria-hidden="true">&nbsp;</div>
         <div v-if="pages > 1" class="gm-kvp-dots" role="radiogroup" :aria-label="label">
-            <button v-for="i in pages" :key="i" type="button" role="radio" class="gm-kvp-dot" :class="{ on: i - 1 === page }"
+            <button v-for="i in pages" :key="i" type="button" role="radio" class="gm-kvp-dot" data-gem-skin="page-step.small"
                     :aria-checked="i - 1 === page" :aria-label="`${label}, part ${i} of ${pages}`" @click="page = i - 1"></button>
         </div>
     </div>

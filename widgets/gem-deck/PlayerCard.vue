@@ -72,13 +72,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="pc">
-    <div class="pc-track" :title="title">{{ title }}</div>
+    <div class="pc-track" v-gex-tooltip="title">{{ title }}</div>
     <div class="pc-row">
-      <button class="pc-btn" aria-label="Previous track" title="Previous" @click="move('prev')">⏮</button>
-      <button class="pc-btn pc-btn--main" :aria-label="playing ? 'Pause' : 'Play'" :title="playing ? 'Pause' : 'Play'" @click="toggle">
+      <button class="pc-btn" aria-label="Previous track" v-gex-tooltip="'Previous'" @click="move('prev')">⏮</button>
+      <button class="pc-btn pc-btn--main" :aria-label="playing ? 'Pause' : 'Play'" v-gex-tooltip="playing ? 'Pause' : 'Play'" @click="toggle">
         {{ playing ? '⏸' : '▶' }}
       </button>
-      <button class="pc-btn" aria-label="Next track" title="Next" @click="move('next')">⏭</button>
+      <button class="pc-btn" aria-label="Next track" v-gex-tooltip="'Next'" @click="move('next')">⏭</button>
       <span class="pc-state">{{ playing ? 'Playing' : 'Paused' }}</span>
     </div>
     <div class="pc-bar" aria-hidden="true"><div class="pc-fill" :style="{ width: progress + '%' }"></div></div>
@@ -86,20 +86,22 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* 1.4.1 (2026-12-02): the card is drawn in the operations tray, outside GEM Deck's skin: GEM Shell's palette, no
+   fallbacks (always set) */
 .pc { --lp-px: var(--gex-px, 1px); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .pc-track { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .9; }
 .pc-row { display: flex; align-items: center; gap: 4px; }
 .pc-btn {
   width: calc(var(--lp-px) * 26); height: calc(var(--lp-px) * 22); padding: 0;
-  border: 1px solid var(--gex-border, #555); border-radius: 4px;
+  border: 1px solid var(--border); border-radius: 4px;
   font-family: inherit;
-  background: transparent; color: var(--gex-fg, #eee);
+  background: transparent; color: var(--fg);
   font-size: 11px; line-height: 1; cursor: pointer;
 }
-.pc-btn:hover, .pc-btn:focus-visible { background: var(--gex-surface-2, #333); border-color: var(--gex-accent, #4ea1ff); }
+.pc-btn:hover, .pc-btn:focus-visible { background: var(--surface-2); border-color: var(--accent); }
 .pc-btn--main { width: calc(var(--lp-px) * 32); }
 .pc-state { margin-left: auto; font-size: 11px; opacity: .6; }
-.pc-bar { height: 3px; border-radius: 2px; background: var(--gex-op-bar-bg, rgba(255,255,255,.12)); overflow: hidden; }
-.pc-fill { height: 100%; background: var(--gex-accent, #4ea1ff); transition: width 200ms linear; }
+.pc-bar { height: 3px; border-radius: 2px; background: color-mix(in oklab, var(--fg) 12%, transparent); overflow: hidden; }
+.pc-fill { height: 100%; background: var(--accent); transition: width 200ms linear; }
 @media (prefers-reduced-motion: reduce) { .pc-fill { transition: none; } }
 </style>

@@ -23,8 +23,8 @@
                 </span>
             </template>
             <span v-else-if="store.st.state === 'declined'" class="gm-tb-item gm-dim">Allow…</span>
-            <span v-if="rec.st.state === 'recording'" class="gm-tb-rec" v-gex-tooltip="`Recording: ${recClock}`"><span class="gm-rec-dot"></span>{{ recClock }}</span>
-            <span v-else-if="rec.st.state === 'done'" class="gm-tb-rec done" v-gex-tooltip="'A recording waits to be saved (click: the details)'">💾</span>
+            <span v-if="rec.st.state === 'recording'" class="gm-tb-rec" data-gem-skin="icon-button.clock" v-gex-tooltip="`Recording: ${recClock}`"><span class="gm-rec-dot"></span>{{ recClock }}</span>
+            <span v-else-if="rec.st.state === 'done'" class="gm-tb-rec" data-gem-skin="icon-button.clock" data-gem-state="done" v-gex-tooltip="'A recording waits to be saved (click: the details)'">💾</span>
         </button>
         <template v-else-if="context === 'grid'">
             <TilesView :store="store" :recorder="rec" :pages="config?.view?.pages" :legacy-tiles="config?.view?.tiles" :page="config?.view?.page"
@@ -215,7 +215,9 @@ onBeforeUnmount(() => {
 /* GEM Monitor's look, what a skin changes (1.2.0, 2026-12-01; 1.3.0: the skin API's new words, GEM Shell's
    claude/skin-api-pain-points-design.md): its colours, the brass gauge's, and its surfaces (the details' panel and
    cards, the tiles, the bars, buttons, fields, menus, the cores, the recording bar). Its layout stays in monitor.css,
-   which reads these colours as --gm-*. The details wear it in a popover or a window too. */
+   which reads these colours as --my-*. The details wear it in a popover or a window too. 1.4.0 (2026-12-02, GEM Shell's
+   conversion standard): its regular buttons and fields are GEM Shell's (untagged); every small button, the page dots,
+   the table's rows and sorted heading, the tiles while arranged are slots here (were painted by monitor.css). */
 @colours monitor "GEM Monitor" at(.gm-widget, .gm-detail) {
     base "Background (details)": fill theme(bg);
     card "Cards and tiles": fill theme(surface2);
@@ -250,7 +252,9 @@ onBeforeUnmount(() => {
 @slot bar "Top bar";
 @slot card "Cards (details)";
 @slot tile "Tiles" states(dragging "Being moved");
-@slot table-head "Table headings";
+@slot table-head "Table headings" states(sorted "Sorted by");
+@slot row "Table rows" states(followed "Followed");
+@slot tiles "Tile area" states(arranging "Arranging");
 @slot banner "Notice";
 @slot rec-bar "Recording bar" states(recording "Recording", done "Recorded");
 @slot measure "A graph's measure";
@@ -262,10 +266,12 @@ onBeforeUnmount(() => {
 @slot icon-button.stop "Stop button";
 @slot icon-button.freeze "Freeze button";
 @slot icon-button.clock "Recording clock" states(done "Waiting to be saved");
+@slot icon-button.remove "Remove a tile";
+@slot icon-button.follow "Follow a program";
+@slot page-step "Page dots";
+@slot page-step.small "Page dots (figures)";
 @slot page "Page buttons" states(current "Shown");
 @slot page-dot "Page colour dots" states(filled "Filled");
-@slot button "Buttons";
-@slot field "Text fields";
 @slot menu "Menus";
 @slot menu-item "Menu items" states(pointed "Pointed at");
 
@@ -277,7 +283,10 @@ card {
     border: 1px solid var(--my-edge);
     border-radius: 8px;
 }
-table-head { background-color: var(--my-base); border-bottom: 1px solid var(--my-edge); font-weight: 600; }
+table-head { background-color: var(--my-base); border-bottom: 1px solid var(--my-edge); font-weight: 600; color: mix(var(--my-text) 60%, transparent); }
+table-head:sorted { color: var(--my-text); }
+row:hover { -gem-tint: mix(var(--my-text) 5%, transparent); }   /* a tint: a followed row keeps its colour under the pointer */
+row:followed { background-color: mix(var(--my-disks) 12%, transparent); }
 banner {
     background-color: mix(var(--my-disks) 14%, transparent);
     border: 1px solid mix(var(--my-disks) 40%, transparent);
@@ -311,6 +320,7 @@ tile {
     transition: box-shadow 150ms ease;
 }
 tile:dragging { box-shadow: 0 6px 18px #00000066; }
+tile:arranging { border-style: dashed; border-color: mix(var(--my-accent) 55%, transparent); }   /* 1.4.0: was an inner dashed outline */
 
 /* ── The cores (one bar each) ── */
 core { background-color: mix(var(--my-text) 12%, transparent); }
@@ -335,19 +345,18 @@ icon-button.stop:hover { color: #ffffff; background-color: mix(var(--my-hot) 90%
 icon-button.freeze:selected { color: var(--my-frozen); background-color: mix(var(--my-frozen) 16%, transparent); }
 icon-button.clock { color: mix(var(--my-hot) 85%, #ffffff); font-weight: 600; }
 icon-button.clock:done { color: var(--my-graphics); }
-button {
-    color: var(--my-text);
-    background-color: mix(var(--my-accent) 18%, transparent);
-    border: 1px solid mix(var(--my-accent) 50%, transparent);
-    border-radius: 7px;
-}
-button:hover { -gem-tint: mix(var(--my-accent) 12%, transparent); }
-field {
-    color: var(--my-text);
-    background-color: mix(var(--my-text) 6%, transparent);
-    border: 1px solid var(--my-edge);
-    border-radius: 6px;
-}
+icon-button:disabled { opacity: 30%; }
+icon-button.remove { color: var(--my-text); background-color: mix(var(--my-base) 85%, transparent); border-radius: 50%; }
+icon-button.remove:hover { background-color: mix(var(--my-hot) 90%, #000000); }
+icon-button.follow:hover { color: var(--my-disks); }
+icon-button.follow:selected { color: var(--my-disks); }
+
+/* ── The page dots (a button each, the dot a decoration): checked is the page shown ── */
+page-step::before { content: ""; width: 7px; height: 7px; -gem-anchor: center; border: 2px solid mix(var(--my-text) 60%, transparent); border-radius: 50%; }
+page-step:hover::before { border-color: var(--my-text); }
+page-step:checked::before { background-color: var(--my-accent); border-color: var(--my-accent); }
+page-step.small::before { width: 5px; height: 5px; border-width: 1px; }
+page-step.small:checked::before { background-color: var(--my-text); border-color: var(--my-text); }
 menu {
     background-color: var(--my-card);
     border: 1px solid var(--my-edge);

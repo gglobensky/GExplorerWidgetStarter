@@ -392,7 +392,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
     // NEW (2026-11-26, W2): the skin tags (README, "Skins"); CHANGED (W5-2): and entry.ts's points' skin names
     // CHANGED (R2): the variants the components' <style skin> blocks declare; the blocks give entry.ts its colours
     let looks = null
-    const skins = skinManifest({ root: ROOT, entry: path.join(dir, 'entry.ts'), declared: () => looks?.declarations()?.variants, slots: () => looks?.declarations()?.slots, values: () => looks?.declarations()?.widgetValues })   // CHANGED (2026-12-01): @slot; (2026-12-02) @values
+    const skins = skinManifest({ root: ROOT, entry: path.join(dir, 'entry.ts'), declared: () => looks?.declarations()?.variants, slots: () => looks?.declarations()?.slots, values: () => looks?.declarations()?.widgetValues, hasLook: () => (looks?.blocks()?.length ?? 0) > 0 })   // CHANGED (2026-12-02): hasLook (untagged controls)   // CHANGED (2026-12-01): @slot; (2026-12-02) @values
     looks = skinBlocks({ dir, root: ROOT, entry: path.join(dir, 'entry.ts'), manifest: () => skins.manifest() })
 
     const output = {

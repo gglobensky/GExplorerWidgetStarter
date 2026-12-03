@@ -179,10 +179,12 @@ export function declarationsOf(blocks) {
     /** NEW (2026-12-01): @slot <name> "<Label>" [states(<state> "<Label>", ...)]; */
     function slot(node, at) {
         const where = at(node)
-        if (node.nodes?.length) { problems.push(`${where}: @slot takes no { }: @slot <name> "<Label>" [states(<state> "<Label>", ...)];`); return }
-        const m = /^([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)?)\s+"([^"]{1,40})"\s*(?:states\((.*)\))?\s*$/s.exec(node.params.trim())
-        if (!m) { problems.push(`${where}: @slot <name> "<Label>" [states(<state> "<Label>", ...)]; (a label 1-40 characters)`); return }
-        const [, name, label, list] = m
+        if (node.nodes?.length) { problems.push(`${where}: @slot takes no { }: @slot <name> "<Label>" [states(<state> "<Label>", ...)] [controls(own)];`); return }
+        // CHANGED (2026-12-02; GEM Shell's claude/widget-boilerplate-design.md 1): controls(own), an area owning its controls
+        const m = /^([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)?)\s+"([^"]{1,40})"\s*(?:states\((.*?)\))?\s*(controls\(\s*own\s*\))?\s*$/s.exec(node.params.trim())
+        if (!m) { problems.push(`${where}: @slot <name> "<Label>" [states(<state> "<Label>", ...)] [controls(own)]; (a label 1-40 characters)`); return }
+        const [, name, label, list, ownControls] = m
+        if (ownControls && name.includes('.')) { problems.push(`${where}: controls(own) is an area's: a slot, not a sub-slot.`); return }
         if (slots.has(name)) { problems.push(`${where}: the slot "${name}" is declared twice.`); return }
         const states = []
         if (list !== undefined) {
@@ -194,7 +196,7 @@ export function declarationsOf(blocks) {
             }
             if (!states.length) problems.push(`${where}: states() names no state.`)
         }
-        slots.set(name, { label, states, where })
+        slots.set(name, { label, states, where, ownControls: !!ownControls })   // CHANGED (2026-12-02): ownControls
     }
 
     /** NEW (2026-12-02): @values <group> "<Label>" { <name> "<Label>": yes/no | <min> to <max>; ... } */
@@ -294,7 +296,16 @@ export function skinBlocks({ dir, root = process.cwd(), entry, manifest = () => 
         transform(code, id) {
             if (id.includes('\0')) return null
             const file = id.split('?')[0]
-            if (file.endsWith('.vue') && !id.includes('?')) return BLOCK().test(code) ? { code: stripSkinBlocks(code), map: null } : null
+            if (file.endsWith('.vue') && !id.includes('?')) {
+                if (!BLOCK().test(code)) return null
+                // NEW (2026-12-02; GEM Shell's claude/widget-boilerplate-design.md 3): a component outside the widget's
+                // folder (a shared library's) had its look stripped and never collected, silently. Until shared
+                // libraries carry their looks (designed with the libraries' port), the build says so.
+                const inside = path.relative(dir, file)
+                if (!inside || inside.startsWith('..') || path.isAbsolute(inside))
+                    this.error(`${path.relative(root, file)}: a <style skin> block in a component outside the widget's folder (a shared library's) isn't collected into a skin yet: keep the look in the widget's own components for now.`)
+                return { code: stripSkinBlocks(code), map: null }
+            }
             if (entry && norm(file) === norm(entry)) {
                 if (/^\s*customize\s*:/m.test(code)) this.error(`${path.relative(root, entry)}: customize moved to the components' <style skin> (@colours): take it out of entry.ts.`)
                 // the preview (serve) has no bundle: the colours as declared (no enabledWhen)

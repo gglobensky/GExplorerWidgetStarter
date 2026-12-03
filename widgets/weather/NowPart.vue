@@ -138,7 +138,7 @@ const tip = computed(() => {
 </script>
 
 <template>
-  <button ref="tile" type="button" class="now-part" v-gex-tooltip="tip" :aria-busy="loading" @click="openPicker">
+  <button ref="tile" type="button" class="now-part" data-gem-skin="now-part" v-gex-tooltip="tip" :aria-busy="loading" @click="openPicker">
     <span v-if="loaded && !location" class="choose">Choose a location</span>
     <template v-else-if="loaded && location">
       <WeatherIcon :kind="kind.kind" :colored="colored" />

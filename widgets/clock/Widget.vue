@@ -37,12 +37,19 @@ const tick = setInterval(() => {
 }, 10)
 onBeforeUnmount(() => clearInterval(tick))
 
-// 0.10.2 (2026-11-14): the box "as at 100 %" text (GEM Shell's placement.size.fit): layout.ts's sizes are at 100 %, so
-// at large text the clock picks the layout of a smaller box (fewer pages, the compact calendar...)
-const width = computed(() => props.placement?.size?.fit?.width ?? props.placement?.size?.width ?? 300)
-const height = computed(() => props.placement?.size?.fit?.height ?? props.placement?.size?.height ?? 200)
 // 0.15.0: the size class is GEM Shell's (entry.ts sizes, the context: the clock's CSS and its skins read the same)
 const ctx = useGemContext()
+// 0.10.2 (2026-11-14): the box "as at 100 %" text: layout.ts's sizes are at 100 %, so at large text the clock picks the
+// layout of a smaller box (fewer pages, the compact calendar...). CHANGED (0.18.0): GEM Shell's context's (ctx.box)
+const width = computed(() => ctx.box.width)
+const height = computed(() => ctx.box.height)
+// NEW (0.18.0, 2026-12-02; GEM Shell's conversion standard): what the box has room for, from the context (were container
+// queries: they measured the box at the text's size, the context is at 100 %)
+const room = computed(() => ({
+  'tools-narrow': ctx.box.width <= 560, 'tools-short': ctx.box.height <= 390,      // the timer and stopwatch pages
+  'info-one-column': ctx.box.width <= 444,                                          // a large clock's zones and contributions
+  'timer-form-tight': ctx.box.width <= 320, 'no-symbol': ctx.box.width <= 125, 'one-line': ctx.box.height <= 62,   // small pages
+}))
 const size = computed(() => ctx.size)
 const layout = computed(() => clockLayout(width.value, height.value, size.value))
 const showSeconds = computed(() => props.config?.view?.showSeconds !== false)
@@ -54,6 +61,9 @@ const initialTab = props.config?.view?.tab
 const selectedTab = ref<ClockTab>(initialTab === 'calendar' || initialTab === 'timers' || initialTab === 'stopwatch' ? initialTab : 'clock')
 watch(() => props.config?.view?.tab, value => { if (value === 'clock' || value === 'calendar' || value === 'timers' || value === 'stopwatch') selectedTab.value = value })
 const date = computed(() => now.value.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))
+// FIX (0.18.1): the small calendar's line under the day, short ("Thu · Dec"; weekday and month asked together, without the
+// day, read "Thu (month: December)" and was cut off)
+const compactDateLabel = computed(() => `${now.value.toLocaleDateString([], { weekday: 'short' })} · ${now.value.toLocaleDateString([], { month: 'short' })}`)
 const chosenTimeZones = ref((props.config?.view?.timeZones?.length ? props.config.view.timeZones : CITIES.map(([, zone]) => zone)).slice(0, 3))
 const editingZoneIndex = ref(-1)
 const zones = computed(() => chosenTimeZones.value.map(timeZone => ({ city: timeZoneLabel(timeZone), timeZone, time: fmt(now.value, timeZone) })))
@@ -303,8 +313,8 @@ function moveContribution(id: string, delta: number) {
 
 <template>
   <!-- 0.13.0: the face can be glass (0.15.0: @colours clock ... glass, below) -->
-  <main class="clock-widget" :class="[`size-${size}`, `place-${ctx.place}`]" @contextmenu="openContextMenu">   <!-- 0.17.3: and its place -->
-    <button type="button" class="widget-menu" data-gem-skin="menu-button" data-gem-skin-kind="button" title="Clock menu" aria-label="Clock menu" @click="openViewMenu">…</button>
+  <main class="clock-widget" :class="[`size-${size}`, `place-${ctx.place}`, room]" data-gem-skin="clock" @contextmenu="openContextMenu">   <!-- 0.17.3: and its place; 0.18.0: its room, its frame a slot -->
+    <button type="button" class="widget-menu" data-gem-skin="menu-button" v-gex-tooltip="'Clock menu'" aria-label="Clock menu" @click="openViewMenu">…</button>
     <!-- 0.11.3: GEM Shell's tab strip -->
     <gex-tab-strip v-if="size === 'l'" class="tabs" :items="CLOCK_TABS" :active-id="selectedTab" variant="header"
                    overflow="scroll" activation="auto" label="Clock sections" @activate="(id: string) => setTab(id as ClockTab)" />
@@ -316,8 +326,8 @@ function moveContribution(id: string, delta: number) {
       <div v-if="size !== 's'" class="clock-info">
       <div class="date" data-gem-skin="date">{{ date }}</div>   <!-- 0.15.0: once (was one per face) -->
       <ul v-if="size === 'l'" class="zones">
-        <li v-for="(zone, index) in zones" :key="`${index}:${zone.timeZone}`" data-gem-skin="zone" :data-zone-index="index" title="Click or right-click to change this time zone" @click="editingZoneIndex=index">
-          <select v-if="editingZoneIndex === index" data-gem-control="select" :value="zone.timeZone" aria-label="Time zone" @click.stop @change="setTimeZone(index, ($event.target as HTMLSelectElement).value)" @blur="editingZoneIndex=-1">
+        <li v-for="(zone, index) in zones" :key="`${index}:${zone.timeZone}`" data-gem-skin="zone" :data-zone-index="index" :data-gem-key="zone.timeZone" v-gex-tooltip="'Click or right-click to change this time zone'" @click="editingZoneIndex=index">
+          <select v-if="editingZoneIndex === index" :value="zone.timeZone" aria-label="Time zone" @click.stop @change="setTimeZone(index, ($event.target as HTMLSelectElement).value)" @blur="editingZoneIndex=-1">
             <option v-for="timeZone in TIME_ZONES" :key="timeZone" :value="timeZone">{{ timeZoneLabel(timeZone) }}</option>
           </select>
           <template v-else><span>{{ zone.city }}</span><b>{{ zone.time }}</b></template>
@@ -325,48 +335,49 @@ function moveContribution(id: string, delta: number) {
       </ul>
       <aside v-if="size === 'l' && contributionProviders.length" class="contributions" aria-label="Clock contributions">
         <PartSlot v-for="provider in shownContributions" :key="contributionId(provider)" :point="CONTRIBUTION_POINT" :provider="provider" />
-        <button type="button" class="arrange-button" data-gem-skin="quiet-button" data-gem-skin-kind="button" :aria-expanded="arrangingContributions" @click="toggleContributionPicker">{{ arrangingContributions ? 'Done' : 'Arrange' }}</button>
+        <button type="button" class="arrange-button" data-gem-skin="quiet-button" :aria-expanded="arrangingContributions" @click="toggleContributionPicker">{{ arrangingContributions ? 'Done' : 'Arrange' }}</button>
       </aside>
       </div>
       </div>
     </section>
-    <section v-else-if="size !== 'l'" class="compact-page" :class="[`compact-${selectedTab}`, { 'week-calendar': compactCalendar && selectedTab === 'calendar' }]">
+    <section v-else-if="size !== 'l'" class="compact-page" data-gem-skin="compact-page" :class="[`compact-${selectedTab}`, { 'week-calendar': compactCalendar && selectedTab === 'calendar' }]">
       <template v-if="selectedTab === 'calendar'">
         <CalendarSurface v-if="compactCalendar" ref="calendarPanel" compact :now="now" :marks="activeCalendarEvents" :provider="legacyProvider"
           :can-create="calendarCanCreate" :can-update="calendarCanUpdate" :can-remove="calendarCanRemove"
           @context="openCalendarContext" @request-remove="requestCalendarRemoval" @add="addCalendarEvent" @update="updateCalendarEvent"
           @update-occurrence="updateCalendarOccurrence" @remove="removeCalendarEvent" @remove-occurrence="removeCalendarOccurrence" />
-        <template v-else><div class="compact-date"><strong>{{ now.getDate() }}</strong><span>{{ now.toLocaleDateString([], { weekday:'short', month:'long' }) }}</span></div><div class="compact-next"><small>NEXT APPOINTMENT</small><b>{{ nextAppointment?.title || 'Your day is clear' }}</b><span>{{ nextAppointmentWhen }}</span></div></template>
+        <template v-else><div class="compact-date"><strong>{{ now.getDate() }}</strong><span>{{ compactDateLabel }}</span></div><div class="compact-next"><small>NEXT APPOINTMENT</small><b>{{ nextAppointment?.title || 'Your day is clear' }}</b><span>{{ nextAppointmentWhen }}</span></div></template>
       </template>
       <template v-else-if="selectedTab === 'timers'">
         <div class="compact-timer-tool">
           <header><small>{{ visibleTimers.length }} ACTIVE TIMER{{ visibleTimers.length === 1 ? '' : 'S' }}</small><b>Timers</b></header>
           <div class="compact-timer-create">
-            <input v-model="timerLabel" class="compact-timer-name" data-gem-control="field" maxlength="80" aria-label="Timer name" placeholder="Timer name" />
-            <label><input v-model.number="timerMinutes" type="number" min="1" max="10080" aria-label="Minutes" /><span>min</span></label>
-            <label class="compact-sound" title="Audible alarm"><input v-model="timerAudible" type="checkbox" /><span>🔔</span></label>
+            <input v-model="timerLabel" class="compact-timer-name" maxlength="80" aria-label="Timer name" placeholder="Timer name" />
+            <label class="compact-minutes"><input v-model.number="timerMinutes" type="number" min="1" max="10080" aria-label="Minutes" /><span>min</span></label>
+            <!-- 0.18.0: a toggle of its own (its look the skin's sound-toggle; was a hidden checkbox and a span painted by its CSS) -->
+            <button type="button" class="compact-sound" data-gem-skin="sound-toggle" :aria-pressed="timerAudible" aria-label="Audible alarm" v-gex-tooltip="'Audible alarm'" @click="timerAudible = !timerAudible">🔔</button>
             <button type="button" class="compact-start" data-gem-control="button-primary" @click="addTimer()">Start</button>
           </div>
           <article v-if="nextTimer" :class="nextTimer.status" data-gem-skin="timer-card" :data-gem-state="nextTimer.status">
             <div><b>{{ nextTimer.label }}</b><small>{{ nextTimer.status === 'ringing' ? 'Ready now' : nextTimer.status }}</small></div>
             <ClockFace v-if="compactStyledTimer" class="compact-timer-face" :now="now" :display="nextTimer.status === 'ringing' ? 'TIME' : durationText(timerRemaining(nextTimer), 2)" :show-seconds="false" />
             <strong v-else>{{ nextTimer.status === 'ringing' ? 'TIME' : durationText(timerRemaining(nextTimer), 2) }}</strong>
-            <button v-if="nextTimer.status === 'running'" type="button" data-gem-control="button" @click="runtime?.pauseTimer(nextTimer.id)">Pause</button>
-            <button v-else-if="nextTimer.status === 'paused'" type="button" data-gem-control="button" @click="runtime?.resumeTimer(nextTimer.id)">Resume</button>
-            <span v-else class="ring-actions"><button type="button" data-gem-control="button" @click="runtime?.snoozeTimer(nextTimer.id)">Snooze 5m</button><button type="button" data-gem-control="button" @click="runtime?.dismissTimer(nextTimer.id)">Dismiss</button></span>
-            <button type="button" class="compact-remove" data-gem-skin="quiet-button" data-gem-skin-kind="button" title="Remove timer" @click="removeTimer(nextTimer)">×</button>
+            <button v-if="nextTimer.status === 'running'" type="button" @click="runtime?.pauseTimer(nextTimer.id)">Pause</button>
+            <button v-else-if="nextTimer.status === 'paused'" type="button" @click="runtime?.resumeTimer(nextTimer.id)">Resume</button>
+            <span v-else class="ring-actions"><button type="button" @click="runtime?.snoozeTimer(nextTimer.id)">Snooze 5m</button><button type="button" @click="runtime?.dismissTimer(nextTimer.id)">Dismiss</button></span>
+            <button type="button" class="compact-remove" data-gem-skin="quiet-button" aria-label="Remove timer" v-gex-tooltip="'Remove timer'" @click="removeTimer(nextTimer)">×</button>
           </article>
-          <div v-else class="compact-presets"><span>Quick start</span><button v-for="m in [1,5,10,20]" :key="m" type="button" data-gem-control="button" @click="addTimer(m)">{{ m }}m</button></div>
+          <div v-else class="compact-presets"><span>Quick start</span><button v-for="m in [1,5,10,20]" :key="m" type="button" @click="addTimer(m)">{{ m }}m</button></div>
         </div>
       </template>
       <template v-else-if="selectedTab === 'stopwatch'">
-        <div class="compact-symbol">◷</div><div class="compact-next"><small>STOPWATCH · {{ runtime?.stopwatch.status }}</small><b class="compact-elapsed">{{ stopwatchElapsed }}</b><div class="compact-stopwatch-actions"><button v-if="runtime?.stopwatch.status === 'running'" type="button" data-gem-control="button" @click="runtime?.pauseStopwatch()">Pause</button><button v-else type="button" data-gem-control="button" @click="runtime?.startStopwatch()">{{ runtime?.stopwatch.status === 'paused' ? 'Resume' : 'Start' }}</button><button v-if="runtime?.stopwatch.status !== 'idle'" type="button" data-gem-control="button" @click="resetStopwatch">Reset</button></div></div>
+        <div class="compact-symbol" data-gem-skin="compact-symbol">◷</div><div class="compact-next"><small>STOPWATCH · {{ runtime?.stopwatch.status }}</small><b class="compact-elapsed">{{ stopwatchElapsed }}</b><div class="compact-stopwatch-actions"><button v-if="runtime?.stopwatch.status === 'running'" type="button" @click="runtime?.pauseStopwatch()">Pause</button><button v-else type="button" @click="runtime?.startStopwatch()">{{ runtime?.stopwatch.status === 'paused' ? 'Resume' : 'Start' }}</button><button v-if="runtime?.stopwatch.status !== 'idle'" type="button" @click="resetStopwatch">Reset</button></div></div>
       </template>
     </section>
     <section v-else-if="selectedTab === 'calendar'" class="calendar-page">
       <div v-if="selectedCalendarProvider.startsWith('data:')" class="calendar-provider-bar">
         <span v-if="selectedCalendarProvider.startsWith('data:')" :class="externalCalendar.online.value ? 'online' : 'offline'">{{ externalCalendar.online.value ? 'Connected' : externalCalendar.error.value || 'Connecting…' }}</span>
-        <button v-if="selectedCalendarProvider.startsWith('data:') && externalCalendar.capabilities.value.import" type="button" data-gem-control="button" @click="externalCalendar.importLocal(calendar.events.value)">Merge Clock marks into provider</button>
+        <button v-if="selectedCalendarProvider.startsWith('data:') && externalCalendar.capabilities.value.import" type="button" @click="externalCalendar.importLocal(calendar.events.value)">Merge Clock marks into provider</button>
       </div>
       <div class="calendar-surface">
         <CalendarSurface ref="calendarPanel" :now="now" :marks="activeCalendarEvents" :provider="legacyProvider"
@@ -378,37 +389,37 @@ function moveContribution(id: string, delta: number) {
     <section v-else-if="selectedTab === 'timers'" class="tool-page timer-page">
       <header><div><small>COUNTDOWNS</small><h2 data-gem-skin="tool-title">Timers</h2></div><span>{{ visibleTimers.length }} active</span></header>
       <nav class="tool-pages" aria-label="Timer pages">
-        <button type="button" data-gem-skin="page-tab" data-gem-skin-kind="tab" :class="{ active: timerToolPage === 'setup' }" :aria-current="timerToolPage === 'setup' ? 'page' : undefined" @click="timerToolPage='setup'">New timer</button>
-        <button type="button" data-gem-skin="page-tab" data-gem-skin-kind="tab" :class="{ active: timerToolPage === 'running' }" :aria-current="timerToolPage === 'running' ? 'page' : undefined" @click="timerToolPage='running'">Running <span>{{ visibleTimers.length }}</span></button>
+        <button type="button" data-gem-skin="page-tab" :aria-current="timerToolPage === 'setup' ? 'page' : undefined" @click="timerToolPage='setup'">New timer</button>
+        <button type="button" data-gem-skin="page-tab" :aria-current="timerToolPage === 'running' ? 'page' : undefined" @click="timerToolPage='running'">Running <span>{{ visibleTimers.length }}</span></button>
       </nav>
       <div v-if="timerToolPage === 'setup'" class="timer-pane timer-setup">
         <div class="timer-create">
-          <label><span>Name</span><input v-model="timerLabel" data-gem-control="field" maxlength="80" /></label>
-          <label><span>Minutes</span><input v-model.number="timerMinutes" data-gem-control="field" type="number" min="1" max="10080" /></label>
-          <label class="audible"><input v-model="timerAudible" data-gem-control="check" type="checkbox" /><span>Audible alarm</span></label>
+          <label><span>Name</span><input v-model="timerLabel" maxlength="80" /></label>
+          <label><span>Minutes</span><input v-model.number="timerMinutes" type="number" min="1" max="10080" /></label>
+          <label class="audible"><input v-model="timerAudible" type="checkbox" /><span>Audible alarm</span></label>
           <button type="button" class="primary" data-gem-control="button-primary" @click="addTimer()">Start timer</button>
         </div>
         <div class="alarm-sound" :class="{ disabled: !timerAudible }">
-          <label><span>Alarm sound</span><select v-model="chosenAlarmSound" data-gem-control="select" :disabled="!timerAudible"><option v-for="sound in ALARM_SOUNDS" :key="sound.id" :value="sound.id">{{ sound.label }}</option></select></label>
+          <label><span>Alarm sound</span><select v-model="chosenAlarmSound" :disabled="!timerAudible"><option v-for="sound in ALARM_SOUNDS" :key="sound.id" :value="sound.id">{{ sound.label }}</option></select></label>
           <span>{{ ALARM_SOUNDS.find(sound => sound.id === chosenAlarmSound)?.description }}</span>
-          <button type="button" data-gem-control="button" :disabled="!timerAudible" @click="previewAlarmSound">▶ Preview</button>
+          <button type="button" :disabled="!timerAudible" @click="previewAlarmSound">▶ Preview</button>
         </div>
-        <div class="presets"><span>Quick</span><button v-for="m in [1,5,10,20,45,60]" :key="m" type="button" data-gem-control="button" @click="addTimer(m)">{{ m }}m</button></div>
+        <div class="presets"><span>Quick</span><button v-for="m in [1,5,10,20,45,60]" :key="m" type="button" @click="addTimer(m)">{{ m }}m</button></div>
       </div>
       <div v-else class="timer-pane timer-running">
         <div v-if="richTimeTools && nextTimer" class="timer-feature"><ClockFace :now="now" :display="durationText(timerRemaining(nextTimer), 2)" :show-seconds="false" /><span>{{ nextTimer.label }}</span></div>
         <div class="timer-list">
-          <article v-for="timer in pagedTimers" :key="timer.id" :class="timer.status" data-gem-skin="timer-card" :data-gem-state="timer.status">
+          <article v-for="timer in pagedTimers" :key="timer.id" :class="timer.status" data-gem-skin="timer-card" :data-gem-key="timer.id" :data-gem-state="timer.status">
             <div><b>{{ timer.label }}</b><small>{{ timer.status === 'ringing' ? 'Ready now' : timer.status }}</small></div>
             <strong>{{ timer.status === 'ringing' ? 'TIME' : durationText(timerRemaining(timer), 2) }}</strong>
-            <button v-if="timer.status === 'running'" type="button" data-gem-control="button" @click="runtime?.pauseTimer(timer.id)">Pause</button>
-            <button v-else-if="timer.status === 'paused'" type="button" data-gem-control="button" @click="runtime?.resumeTimer(timer.id)">Resume</button>
-            <span v-else class="ring-actions"><button type="button" data-gem-control="button" @click="runtime?.snoozeTimer(timer.id)">Snooze 5m</button><button type="button" data-gem-control="button" @click="runtime?.dismissTimer(timer.id)">Dismiss</button></span>
-            <button type="button" class="remove" data-gem-control="button" title="Remove timer" @click="removeTimer(timer)">×</button>
+            <button v-if="timer.status === 'running'" type="button" @click="runtime?.pauseTimer(timer.id)">Pause</button>
+            <button v-else-if="timer.status === 'paused'" type="button" @click="runtime?.resumeTimer(timer.id)">Resume</button>
+            <span v-else class="ring-actions"><button type="button" @click="runtime?.snoozeTimer(timer.id)">Snooze 5m</button><button type="button" @click="runtime?.dismissTimer(timer.id)">Dismiss</button></span>
+            <button type="button" class="remove" aria-label="Remove timer" v-gex-tooltip="'Remove timer'" @click="removeTimer(timer)">×</button>
           </article>
           <p v-if="!visibleTimers.length" class="empty">No active timers. Choose New timer to start one.</p>
         </div>
-        <div v-if="timerPageCount > 1" class="list-pager"><button type="button" data-gem-control="button" :disabled="timerListPage === 0" @click="timerListPage--">‹</button><span>{{ timerListPage + 1 }} / {{ timerPageCount }}</span><button type="button" data-gem-control="button" :disabled="timerListPage >= timerPageCount - 1" @click="timerListPage++">›</button></div>
+        <div v-if="timerPageCount > 1" class="list-pager"><button type="button" :disabled="timerListPage === 0" @click="timerListPage--">‹</button><span>{{ timerListPage + 1 }} / {{ timerPageCount }}</span><button type="button" :disabled="timerListPage >= timerPageCount - 1" @click="timerListPage++">›</button></div>
       </div>
     </section>
     <section v-else-if="selectedTab === 'stopwatch'" class="tool-page stopwatch-page">
@@ -418,8 +429,8 @@ function moveContribution(id: string, delta: number) {
       <div class="stopwatch-actions">
         <button v-if="runtime?.stopwatch.status !== 'running'" type="button" class="primary" data-gem-control="button-primary" @click="runtime?.startStopwatch()">{{ runtime?.stopwatch.status === 'paused' ? 'Resume' : 'Start' }}</button>
         <button v-else type="button" class="primary" data-gem-control="button-primary" @click="runtime?.pauseStopwatch()">Pause</button>
-        <button type="button" data-gem-control="button" :disabled="runtime?.stopwatch.status !== 'running'" @click="runtime?.lapStopwatch()">Lap</button>
-        <button type="button" data-gem-control="button" :disabled="runtime?.stopwatch.status === 'idle'" @click="resetStopwatch">Reset</button>
+        <button type="button" :disabled="runtime?.stopwatch.status !== 'running'" @click="runtime?.lapStopwatch()">Lap</button>
+        <button type="button" :disabled="runtime?.stopwatch.status === 'idle'" @click="resetStopwatch">Reset</button>
       </div>
       <ol class="laps"><li v-for="(lap, i) in runtime?.stopwatch.laps" :key="`${i}-${lap}`"><span>Lap {{ (runtime?.stopwatch.laps.length || 0) - i }}</span><b>{{ durationText(lap, 2) }}</b></li></ol>
     </section>
@@ -427,10 +438,13 @@ function moveContribution(id: string, delta: number) {
 </template>
 
 <style scoped>
-.clock-widget { container-type:size; position:relative; display:flex; width:100%; height:100%; min-width:0; min-height:0; flex-direction:column; box-sizing:border-box; overflow:hidden; color:var(--my-text); border:1px solid var(--my-edge); border-radius:var(--my-corners); background:var(--my-face-bg); font-family:var(--gex-font,Inter,"Segoe UI",sans-serif); box-shadow:inset 0 1px #fff1; }
-/* 0.14.0 (GEM Shell Session O): what's painted (colours, borders, corners, shadows, fonts, hovers) is the default skin's
-   (skin.css): the buttons and fields are GEM Shell's controls (data-gem-control) or slots of the Clock's own; what
-   stays here is structure (sizes, padding, text sizes, layout), and what a skin can't do yet (said where). */
+.clock-widget { container-type:size; position:relative; display:flex; width:100%; height:100%; min-width:0; min-height:0; flex-direction:column; box-sizing:border-box; overflow:hidden; color:var(--my-text); border-radius:var(--my-corners); background:var(--my-face-bg); font-family:var(--gex-font,Inter,"Segoe UI",sans-serif); }   /* 0.18.0: its fill stays here (glass-capable), its edge is the skin's (clock) */
+/* 0.14.0 (GEM Shell Session O): what's painted (colours, borders, corners, shadows, fonts, hovers) is the default skin's.
+   CHANGED (0.18.0, 2026-12-02; GEM Shell's conversion standard, claude/plan-2026-12-01-widget-conversion.md): every box
+   a user sees (the frame, the cards, the small pages' wash and symbol, the sound toggle) too; its buttons, fields and
+   lists are GEM Shell's untagged; the room for a layout comes from GEM Shell's context (classes from `room`: no
+   container query; the containers stay for their units). Here: structure (sizes, padding, text sizes, layout), the
+   lines and the text, coloured by the skin's values (--my-*). */
 .widget-menu { position:absolute; z-index:30; top:5px; right:6px; display:grid; width:calc(var(--gex-px, 1px) * 25); height:calc(var(--gex-px, 1px) * 24); padding:0 0 6px; place-items:center; font-size:17px; line-height:1; cursor:pointer; }
 .tabs { min-height:34px; flex:none; padding:5px 8px 0; box-sizing:border-box; border-bottom:1px solid var(--my-edge); background:var(--my-panel);
   /* 0.11.3: GEM Shell's tab strip (header look), in the skin's colours */
@@ -473,11 +487,11 @@ function moveContribution(id: string, delta: number) {
 /* 0.11.4: a contribution is drawn by GEM Shell over its slot: the slot gives it its height */
 .contributions > .part-slot { min-height:3.2em; }
 .arrange-button { justify-self:end; padding:2px 6px; font-size:8px; line-height:1; cursor:pointer; }
-.compact-page { position:relative; display:grid; flex:1; min-width:0; min-height:0; grid-template-columns:auto minmax(0,1fr); gap:clamp(6px,4cqw,16px); align-items:center; padding:clamp(5px,5cqw,16px); overflow:hidden; background:radial-gradient(circle at 20% 30%,color-mix(in srgb,var(--my-highlight) 9%,transparent),transparent 52%); }
+.compact-page { position:relative; display:grid; flex:1; min-width:0; min-height:0; grid-template-columns:auto minmax(0,1fr); gap:clamp(6px,4cqw,16px); align-items:center; padding:clamp(5px,5cqw,16px); overflow:hidden; }   /* 0.18.0: its wash, the skin's (compact-page) */
 .compact-date { display:grid; min-width:clamp(44px,24cqw,82px); justify-items:center; color:var(--my-highlight); }
 .compact-date strong { font:300 clamp(30px,24cqh,68px)/.85 ui-serif,Georgia,serif; font-variant-numeric:tabular-nums; }
 .compact-date span { max-width:90px; margin-top:4px; color:var(--my-secondary); font:600 clamp(7px,2.8cqw,10px)/1.1 inherit; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; }
-.compact-symbol { display:grid; width:clamp(34px,20cqh,70px); aspect-ratio:1; place-items:center; color:var(--my-highlight); border:1px solid var(--my-edge); border-radius:50%; background:var(--my-panel); font-size:clamp(21px,12cqh,42px); }
+.compact-symbol { display:grid; width:clamp(34px,20cqh,70px); aspect-ratio:1; place-items:center; box-sizing:border-box; font-size:clamp(21px,12cqh,42px); }   /* 0.18.0: its look, the skin's */
 .compact-next { display:grid; min-width:0; gap:3px; }
 .compact-next small { color:var(--my-secondary); font-size:clamp(7px,2.5cqw,9px); letter-spacing:.12em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .compact-next b { overflow:hidden; color:var(--my-text); font:600 clamp(12px,6cqw,20px)/1.12 ui-serif,Georgia,serif; text-overflow:ellipsis; white-space:nowrap; }
@@ -495,16 +509,12 @@ function moveContribution(id: string, delta: number) {
 .compact-timer-create { display:grid; min-width:0; grid-template-columns:minmax(calc(var(--gex-px, 1px) * 72),1fr) calc(var(--gex-px, 1px) * 62) calc(var(--gex-px, 1px) * 27) auto; gap:4px; }   /* 0.11.0: columns grow with the text (the 🔔 overflowed 27px) */
 .compact-timer-create input,.compact-timer-create button,.compact-presets button,.compact-timer-tool article button { min-width:0; padding:4px 6px; font-size:9px; line-height:1; }
 .compact-timer-create>label { display:flex; min-width:0; align-items:center; }
-/* Kept here (0.14.0): the minutes box is its label (an input and its unit): not a field a skin dresses yet */
-.compact-timer-create>label:not(.compact-sound) { border:1px solid var(--my-edge); border-radius:4px; background:var(--my-panel); }
-.compact-timer-create>label:not(.compact-sound) input { width:100%; border:0; color:var(--my-text); background:transparent; font-weight:600; }
-.compact-timer-create>label:not(.compact-sound) span { padding-right:5px; color:var(--my-secondary); font-size:8px; }
-.compact-sound { justify-content:center; }
-.compact-sound input { position:absolute; opacity:0; pointer-events:none; }
-.compact-sound span { display:grid; width:100%; height:100%; place-items:center; border:1px solid var(--my-edge); border-radius:4px; opacity:.38; }
-.compact-sound input:checked+span { color:var(--my-highlight); border-color:var(--my-highlight); opacity:1; }
-.compact-sound input:focus-visible+span { outline:1px solid var(--my-highlight); outline-offset:1px; }
-.compact-timer-tool article { display:grid; min-width:0; grid-template-columns:minmax(0,1fr) auto auto 20px; gap:5px; align-items:center; padding:5px 6px; overflow:hidden; border:1px solid var(--my-edge); border-radius:5px; background:var(--my-panel); }
+/* CHANGED (0.18.0): the minutes are a GEM Shell field, its unit beside it (was a box of the clock's own around both) */
+.compact-minutes { gap:3px; }
+.compact-minutes input { width:100%; font-weight:600; }
+.compact-minutes span { color:var(--my-secondary); font-size:8px; }
+.compact-timer-create .compact-sound { padding:0; }   /* 0.18.0: its look, the skin's (sound-toggle) */
+.compact-timer-tool article { display:grid; min-width:0; grid-template-columns:minmax(0,1fr) auto auto 20px; gap:5px; align-items:center; padding:5px 6px; overflow:hidden; box-sizing:border-box; }   /* 0.18.0: its look, the skin's (timer-card) */
 .compact-timer-tool article:has(.compact-timer-face) { min-height:72px; grid-template-columns:minmax(70px,.65fr) minmax(132px,1.35fr) auto 20px; }
 .compact-timer-face { width:100%; height:64px; min-height:0!important; padding:3px!important; box-sizing:border-box; }
 .compact-timer-face.analog { width:64px; justify-self:center; }
@@ -521,7 +531,7 @@ function moveContribution(id: string, delta: number) {
 .calendar-page { display:flex; flex:1; min-height:0; flex-direction:column; gap:7px; padding:8px clamp(12px,3cqw,25px) clamp(12px,3cqw,25px); overflow:hidden; }
 .calendar-provider-bar { display:flex; min-height:28px; flex-wrap:wrap; align-items:center; gap:6px 9px; color:var(--my-secondary); font-size:9px; }
 .calendar-provider-bar>span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.calendar-provider-bar .online { color:var(--success); }   /* 0.13.0: the theme's (was #72d89a) */
+.calendar-provider-bar .online { color:var(--my-online); }   /* 0.13.0: the theme's (was #72d89a); 0.18.0: a colour of the skin's (Connected) */
 .calendar-provider-bar .offline { color:var(--my-alert); }
 .calendar-provider-bar>button { margin-left:auto; padding:4px 7px; font-size:9px; line-height:1; cursor:pointer; }
 .calendar-surface { flex:1; min-height:0; }
@@ -553,7 +563,7 @@ function moveContribution(id: string, delta: number) {
 .timer-feature :deep(.analog) { width:min(26cqw,23cqh,170px); }
 .timer-feature>span { position:absolute; right:8px; bottom:5px; max-width:42%; overflow:hidden; color:var(--my-secondary); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
 .timer-list { display:grid; gap:6px; margin-top:14px; }
-.timer-list article { display:grid; grid-template-columns:1fr auto auto 22px; gap:8px; align-items:center; padding:8px 9px; border:1px solid var(--my-edge); border-radius:7px; background:var(--my-panel); }
+.timer-list article { display:grid; grid-template-columns:1fr auto auto 22px; gap:8px; align-items:center; padding:8px 9px; box-sizing:border-box; }   /* 0.18.0: its look, the skin's (timer-card) */
 .timer-list article>div { display:grid; min-width:0; }
 .timer-list article b { overflow:hidden; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
 .timer-list article small { color:var(--my-secondary); font-size:9px; text-transform:capitalize; }
@@ -578,21 +588,20 @@ function moveContribution(id: string, delta: number) {
 .laps { width:min(100%,420px); margin:14px 0 0; padding:0; list-style:none; }
 .laps li { display:flex; justify-content:space-between; padding:5px 7px; border-bottom:1px solid var(--my-edge); color:var(--my-secondary); font-size:10px; }
 .laps b { color:var(--my-text); font:600 11px/1 ui-monospace,monospace; }
-@container (max-width:560px) { .timer-create { grid-template-columns:1fr 80px; } .audible { grid-column:1; } }
-@container (max-height:390px) {
-  .tool-page { padding:8px 16px 7px; }
-  .tool-page>header { display:none; }
-  .tool-pages { margin:0 0 5px; }
-  .timer-create { margin:5px 0 7px; }
-  .alarm-sound { margin-bottom:5px; }
-  .timer-list { margin-top:3px; }
-  .stopwatch-face { max-height:145px; margin:5px; }
-  .stopwatch-page :deep(.stopwatch-face.analog) { width:min(34cqw,49cqh,150px)!important; }
-  .stopwatch-dial { width:min(38cqw,48cqh,155px); margin:5px; }
-  .stopwatch-actions button { padding:5px 8px; }
-  .laps { margin-top:6px; }
-  .laps li:nth-child(n+4) { display:none; }
-}
+/* CHANGED (0.18.0): from the context (room: .tools-narrow, .tools-short), were container queries */
+.tools-narrow .timer-create { grid-template-columns:1fr 80px; } .tools-narrow .audible { grid-column:1; }
+.tools-short .tool-page { padding:8px 16px 7px; }
+.tools-short .tool-page>header { display:none; }
+.tools-short .tool-pages { margin:0 0 5px; }
+.tools-short .timer-create { margin:5px 0 7px; }
+.tools-short .alarm-sound { margin-bottom:5px; }
+.tools-short .timer-list { margin-top:3px; }
+.tools-short .stopwatch-face { max-height:145px; margin:5px; }
+.tools-short .stopwatch-page :deep(.stopwatch-face.analog) { width:min(34cqw,49cqh,150px)!important; }
+.tools-short .stopwatch-dial { width:min(38cqw,48cqh,155px); margin:5px; }
+.tools-short .stopwatch-actions button { padding:5px 8px; }
+.tools-short .laps { margin-top:6px; }
+.tools-short .laps li:nth-child(n+4) { display:none; }
 .size-m .clock-page,.size-s .clock-page { padding:8px; }   /* 0.14.1: the face's size, the page's (above) */
 .size-m .clock-page :deep(.digital) { max-width:94%; }
 .size-s { border-radius:min(var(--my-corners),8px); }
@@ -616,13 +625,14 @@ function moveContribution(id: string, delta: number) {
 /* FIX (0.17.1): two halves, always the page's whole width (auto-fit's spare tracks were kept by the date across them:
    the zones and contributions sat in the left part); alone, or on a narrow page, one takes the whole width */
 .clock-widget.size-l .clock-page .clock-info:not(:has(> .contributions)) > .zones { grid-column:1 / -1; }
-@container clock-page (max-width:420px) { .clock-widget.size-l .clock-page .clock-info { grid-template-columns:minmax(0,1fr); } }
+.clock-widget.size-l.info-one-column .clock-page .clock-info { grid-template-columns:minmax(0,1fr); }   /* 0.18.0: the context (a page under 420 px), was a container query */
 .clock-widget.size-l .clock-page .clock-info > .date { grid-column:1 / -1; padding-top:0; font-size:clamp(14px,3cqw,22px); }
 .clock-widget.size-l .clock-page .clock-info > .zones,.clock-widget.size-l .clock-page .clock-info > .contributions { display:grid; align-content:start; }
 .clock-widget.size-l .clock-page .clock-info > .contributions { padding-top:8px; border-top:1px solid var(--my-edge); }
-@container (max-width:320px) { .compact-timer-create { grid-template-columns:62px 27px auto; } .compact-timer-name { display:none; } }
-@container (max-width:125px) { .compact-symbol,.compact-date { display:none; } .compact-page { grid-template-columns:minmax(0,1fr); } }
-@container (max-height:62px) { .compact-next small,.compact-next span,.compact-date span { display:none; } .compact-page { padding:3px 7px; } }
+/* CHANGED (0.18.0): from the context (room), were container queries */
+.timer-form-tight .compact-timer-create { grid-template-columns:62px 27px auto; } .timer-form-tight .compact-timer-name { display:none; }
+.no-symbol .compact-symbol,.no-symbol .compact-date { display:none; } .no-symbol .compact-page { grid-template-columns:minmax(0,1fr); }
+.one-line .compact-next small,.one-line .compact-next span,.one-line .compact-date span { display:none; } .one-line .compact-page { padding:3px 7px; }
 </style>
 
 <style skin>
@@ -639,6 +649,7 @@ function moveContribution(id: string, delta: number) {
 @slot panel "Digital panel";
 @slot digit-cell "Digit cell" states(colon "Colon", dot "Dot");
 @slot digit "Digit";
+@slot clock "Clock";                     /* 0.18.0: its frame */
 @slot menu-button "Menu button";
 @slot zone "Time zones";
 @slot quiet-button "Quiet buttons";
@@ -648,6 +659,9 @@ function moveContribution(id: string, delta: number) {
 @slot stopwatch-dial "Stopwatch dial";
 @slot stopwatch-crown "Stopwatch crown";
 @slot stopwatch-digits "Stopwatch digits";
+@slot compact-page "Small pages";        /* 0.18.0: the small calendar, timer and stopwatch pages' wash */
+@slot compact-symbol "Stopwatch symbol (small)";
+@slot sound-toggle "Alarm sound (small)";
 @colours clock "Clock" at(.clock-widget) glass {
     face-bg "Background": fill var(--gex-widget-bg);
     panel "Panels": theme(surface1);
@@ -656,8 +670,22 @@ function moveContribution(id: string, delta: number) {
     highlight "Highlight": control theme(accent) on(panel);
     on-highlight "On highlight": theme(onAccent) on(highlight);
     alert "Ringing": control theme(cat2) on(panel);
+    online "Connected": theme(success) on(panel);   /* 0.18.0: a calendar provider's (was the theme's, read directly) */
     edge "Edges": decor theme(border) on(panel);
     corners "Corners": ratio of(radius) 0.875;
+}
+
+/* ── The frame (0.18.0: was its CSS) ── */
+clock {
+    border: 1px solid var(--my-edge);
+    box-shadow: inset 0 1px #ffffff11;
+}
+compact-page { background-image: radial-gradient(circle at 20% 30%, mix(var(--my-highlight) 9%, #00000000) 0%, #00000000 52%); }
+compact-symbol {
+    background-color: var(--my-panel);
+    border: 1px solid var(--my-edge);
+    border-radius: 50%;
+    color: var(--my-highlight);
 }
 
 /* ── The figures ── */
@@ -690,7 +718,7 @@ stopwatch-digits {
     text-shadow: 0 0 15px var(--my-glow);
 }
 
-/* ── Buttons and fields (GEM Shell's controls, in the clock's colours) ── */
+/* ── Buttons and fields (GEM Shell's controls, in the clock's colours; their focus ring, GEM Shell's) ── */
 gem-button {
     background-color: var(--my-panel);
     border: 1px solid var(--my-edge);
@@ -699,7 +727,6 @@ gem-button {
     font-weight: 600;
 }
 gem-button:hover { border-color: var(--my-highlight); }
-gem-button:focus-visible { outline: 2px solid var(--my-highlight); outline-offset: 1px; }
 gem-button:disabled { opacity: 35%; border-color: var(--my-edge); }
 
 gem-button-primary {
@@ -709,9 +736,14 @@ gem-button-primary {
     color: var(--my-on-highlight);
     font-weight: 600;
 }
-gem-button-primary:focus-visible { outline: 2px solid var(--my-highlight); outline-offset: 1px; }
 gem-button-primary:disabled { opacity: 35%; }
 
+/* 0.18.0: a timer's card (was its CSS) */
+timer-card {
+    background-color: var(--my-panel);
+    border: 1px solid var(--my-edge);
+    border-radius: 6px;
+}
 /* 0.15.1 (GEM Shell's motion, F5): a ringing timer: its edge in the Ringing colour, a glow that breathes (the glow
    stops when Windows asks for less motion; the edge stays) */
 @keyframes ring-pulse {
@@ -736,7 +768,6 @@ page-tab:selected {                      /* aria-current="page" */
     border-color: var(--my-highlight);
     color: var(--my-text);
 }
-page-tab:focus-visible { outline: 2px solid var(--my-highlight); outline-offset: 1px; }
 
 quiet-button {                           /* Arrange, a timer's × */
     background-color: var(--my-panel);
@@ -746,7 +777,14 @@ quiet-button {                           /* Arrange, a timer's × */
     font-weight: 600;
 }
 quiet-button:hover { border-color: var(--my-highlight); color: var(--my-text); }
-quiet-button:focus-visible { outline: 2px solid var(--my-highlight); outline-offset: 1px; }
+
+sound-toggle {                           /* the small timer's 🔔: pressed, its alarm sounds */
+    background-color: none;
+    border: 1px solid var(--my-edge);
+    border-radius: 4px;
+    opacity: 38%;
+}
+sound-toggle:selected { border-color: var(--my-highlight); color: var(--my-highlight); opacity: 100%; }
 
 menu-button {                            /* the … in the corner */
     background-color: mix(var(--my-panel) 90%, #00000000);
@@ -758,7 +796,6 @@ menu-button {                            /* the … in the corner */
     font-weight: 700;
 }
 menu-button:hover { border-color: var(--my-edge); color: var(--my-text); }
-menu-button:focus-visible { border-color: var(--my-edge); color: var(--my-text); }
 
 gem-field {
     background-color: var(--my-panel);

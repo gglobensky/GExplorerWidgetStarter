@@ -692,7 +692,7 @@ onBeforeUnmount(() => {
       <p v-if="error" class="notice" role="alert">
         {{ error }}
         <span v-if="report">Showing the last available forecast.</span>
-        <button type="button" data-gem-control="button" :disabled="loading" @click="refresh">
+        <button type="button" :disabled="loading" @click="refresh">
           Try again
         </button>
       </p>
@@ -788,7 +788,7 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="!visibleDays.length" class="muted">
             This saved forecast has expired.
-            <button type="button" data-gem-control="button" @click="refresh">Refresh</button>
+            <button type="button" @click="refresh">Refresh</button>
           </p>
         </div>
       </div>
@@ -838,6 +838,7 @@ onBeforeUnmount(() => {
 @slot strip-button "Strip buttons";
 @slot strip-day "Strip days";
 @slot alert "Out of date (!)";
+@slot now-part "Temperature beside the Clock";   /* 2.2.1: NowPart's tile, its own (a part's look: not a GEM Shell button) */
 @slot sky "Sky";
 @slot sky-fx "Sun, rain and snow";
 @slot sky-flash "Lightning";

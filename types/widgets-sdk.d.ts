@@ -5195,6 +5195,19 @@ declare module 'vue' {
             onEnter?: (value: string) => void
             onValid?: (check: GexPathCheck) => void
         }>
+        // NEW (GEM Shell 2026-12-02): the shell's slider (README "A slider"): its track, fill and knob dressed by skins
+        // (gem-slider, gem-slider-track, gem-slider-fill, gem-slider-knob). Emits update:modelValue while it moves,
+        // change when a move ends.
+        'gex-slider': import('vue').DefineComponent<{
+            modelValue: number; min?: number; max?: number
+            /** A move's step; none (or 0): a hundredth of the range for keys, any value for a drag. */
+            step?: number
+            vertical?: boolean; disabled?: boolean
+            /** Its value in words, for screen readers ("42 %"). */
+            valueText?: string
+            'onUpdate:modelValue'?: (value: number) => void
+            onChange?: (value: number) => void
+        }>
     }
 }
 

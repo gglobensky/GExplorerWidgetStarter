@@ -20,7 +20,7 @@
             <span>min <b>{{ show(sel.stats.min) }}</b></span><span>avg <b>{{ show(sel.stats.avg) }}</b></span>
             <span>max <b>{{ show(sel.stats.max) }}</b></span><span v-gex-tooltip="'95th percentile: what the busiest 5% of the moments reached'">p95 <b>{{ show(sel.stats.p95) }}</b></span>
             <span v-if="sel.stats.seconds" class="gm-dim">{{ sel.stats.seconds }}</span>
-            <button type="button" class="gm-sel-x" v-gex-tooltip="'Clear'" aria-label="Clear the selection" @click="sel = null">×</button>
+            <button type="button" class="gm-sel-x" data-gem-skin="icon-button" v-gex-tooltip="'Clear'" aria-label="Clear the selection" @click="sel = null">×</button>
         </div>
     </div>
 </template>
@@ -45,7 +45,7 @@ const props = withDefaults(defineProps<{
     format?: (v: number) => string
     /** The time between two points (ms): the stretch's length is shown. */
     stepMs?: number
-}>(), { color: 'var(--gm-accent)', area: true, grid: true })
+}>(), { color: 'var(--my-accent)', area: true, grid: true })
 
 const W = 240, H = 60
 
@@ -103,7 +103,7 @@ const frac = (x: number) => box ? Math.max(0, Math.min(1, (x - box.left) / box.w
 function down(e: PointerEvent) {
     if (!props.selectable || e.button !== 0 || !el.value) return
     // a tile being arranged moves instead
-    if ((e.target as HTMLElement).closest('.gm-tiles.arranging')) return
+    if ((e.target as HTMLElement).closest('.gm-tiles[data-gem-state~="arranging"]')) return
     e.stopPropagation()
     e.preventDefault()
     box = el.value.getBoundingClientRect()

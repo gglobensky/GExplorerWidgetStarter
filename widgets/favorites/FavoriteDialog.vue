@@ -164,9 +164,10 @@ function cancel() { picking?.abort(); props.close?.() }
 
 <template>
   <form class="fd" @submit.prevent="save">
-    <div v-if="canSwitch && !editingId" class="fd-mode" role="radiogroup" aria-label="What to add">
-      <button type="button" role="radio" :aria-checked="mode === 'item'" :class="{ on: mode === 'item' }" @click="mode = 'item'">★ Favorite</button>
-      <button type="button" role="radio" :aria-checked="mode === 'folder'" :class="{ on: mode === 'folder' }" @click="mode = 'folder'">📁 Folder</button>
+    <!-- 0.5.3 (2026-12-02): GEM Shell's tabs (role="tab": untagged, its look and states are GEM Shell's control skin) -->
+    <div v-if="canSwitch && !editingId" class="fd-mode" role="tablist" aria-label="What to add">
+      <button type="button" role="tab" :aria-selected="mode === 'item'" @click="mode = 'item'">★ Favorite</button>
+      <button type="button" role="tab" :aria-selected="mode === 'folder'" @click="mode = 'folder'">📁 Folder</button>
     </div>
 
     <template v-if="!conflict">
@@ -180,10 +181,10 @@ function cancel() { picking?.abort(); props.close?.() }
                           class="fd-path"
                           kind="folder"
                           :placeholder="i === 0 ? 'C:\\Users\\you\\Downloads, home:, sys:settings' : 'Another folder'" />
-          <button type="button" class="fd-icon-btn" title="Choose a folder" @click="browse(i)">…</button>
-          <button v-if="locations.length > 1" type="button" class="fd-icon-btn" title="Remove this folder" @click="removeRow(i)">✕</button>
+          <button type="button" class="fd-icon-btn" v-gex-tooltip="'Choose a folder'" @click="browse(i)">…</button>
+          <button v-if="locations.length > 1" type="button" class="fd-icon-btn" v-gex-tooltip="'Remove this folder'" @click="removeRow(i)">✕</button>
         </div>
-        <button v-if="locations.length < MAX_LOCATIONS" type="button" class="fd-link" title="A favorite opens up to 4 folders side by side" @click="addRow">＋ A folder side by side</button>
+        <button v-if="locations.length < MAX_LOCATIONS" type="button" class="fd-link" data-gem-control="link" v-gex-tooltip="'A favorite opens up to 4 folders side by side'" @click="addRow">＋ A folder side by side</button>
       </div>
 
       <label class="fd-field">
@@ -199,38 +200,38 @@ function cancel() { picking?.abort(); props.close?.() }
         </select>
       </label>
 
-      <p v-if="error" class="fd-error" role="alert">{{ error }}</p>
+      <p v-if="error" class="fd-error" data-gem-skin="note.error" role="alert">{{ error }}</p>
 
       <div class="fd-buttons">
         <button type="button" @click="cancel">Cancel</button>
-        <button type="submit" class="primary" :disabled="!canSave">{{ saveLabel }}</button>
+        <button type="submit" data-gem-control="button-primary" :disabled="!canSave">{{ saveLabel }}</button>
       </div>
     </template>
 
     <template v-else>
-      <div class="fd-conflict" role="alert">
+      <div class="fd-conflict" data-gem-skin="note.conflict" role="alert">
         <strong>Already a favorite</strong>
         <p>“{{ conflict.label }}” {{ conflict.where }} already opens {{ filled.length > 1 ? 'these folders' : 'this folder' }}.</p>
         <p class="fd-muted">{{ editingId ? 'Remove that one, or keep both?' : 'Replace it with this one, or keep both?' }}</p>
       </div>
-      <p v-if="error" class="fd-error" role="alert">{{ error }}</p>
+      <p v-if="error" class="fd-error" data-gem-skin="note.error" role="alert">{{ error }}</p>
       <div class="fd-buttons">
         <button type="button" :disabled="saving" @click="conflict = null">Back</button>
         <span class="fd-spacer" />
-        <button type="button" :disabled="saving" title="Two favorites will open the same place" @click="keepBoth">Keep both</button>
-        <button type="button" class="primary" :disabled="saving" :title="editingId ? `“${conflict.label}” is removed` : `“${conflict.label}” takes this name and place`" @click="replaceExisting">{{ editingId ? 'Remove the other' : 'Replace it' }}</button>
+        <button type="button" :disabled="saving" v-gex-tooltip="'Two favorites will open the same place'" @click="keepBoth">Keep both</button>
+        <button type="button" data-gem-control="button-primary" :disabled="saving" v-gex-tooltip="editingId ? `“${conflict.label}” is removed` : `“${conflict.label}” takes this name and place`" @click="replaceExisting">{{ editingId ? 'Remove the other' : 'Replace it' }}</button>
       </div>
     </template>
   </form>
 </template>
 
 <style scoped>
-/* In line with the host's panels (message boxes, the menu editor's panels): the host draws the frame and title */
+/* In line with the host's panels (message boxes, the menu editor's panels): the host draws the frame and title.
+   0.5.3 (2026-12-02, GEM Shell's conversion standard): its buttons, field, list, tabs and link are GEM Shell's controls
+   (their look, states and focus ring: GEM Shell's control skin), its messages the skin's note slots; here structure,
+   and its text in Favorites' colours (the popover wears its skin) */
 .fd {
-  --fd-fg: var(--fg, #e8e8e8);
-  --fd-muted: color-mix(in oklab, var(--fg, #e8e8e8) 60%, transparent);
-  --fd-field: color-mix(in oklab, var(--fg, #fff) 6%, transparent);
-  --fd-line: color-mix(in oklab, var(--fg, #fff) 16%, transparent);
+  --fd-muted: color-mix(in oklab, var(--my-text) 60%, transparent);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -238,34 +239,26 @@ function cancel() { picking?.abort(); props.close?.() }
   max-width: 100%;
   padding: 8px 12px 6px;
   box-sizing: border-box;
-  color: var(--fd-fg);
+  color: var(--my-text);
   font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
 }
-.fd button, .fd input, .fd select { font: inherit; color: inherit; }
+.fd button, .fd input, .fd select { font: inherit; }
 .fd-mode {
   display: flex;
   align-self: flex-start;
-  padding: 2px;
-  border-radius: 7px;
-  background: color-mix(in oklab, var(--fg, #fff) 7%, transparent);
+  gap: 2px;
 }
 .fd-mode button {
   padding: 3px 12px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
   cursor: pointer;
 }
-.fd-mode button.on { color: #081018; background: var(--accent, #4ea1ff); font-weight: 600; }
 .fd-field { display: flex; flex-direction: column; gap: 4px; }
 .fd-label { font-size: 12px; color: var(--fd-muted); }
 .fd-row { display: flex; gap: 4px; }
 .fd-row input { flex: 1; width: auto; }
-/* 0.2.3: the shell's path field, in this dialog's field look */
+/* 0.2.3: the shell's path field (0.5.3: in its own look, GEM Shell's) */
 .fd-path {
   flex: 1;
-  --gpi-bg: var(--fd-field);
-  --gpi-border: var(--fd-line);
   --gpi-pad: 5px 8px;
   --gpi-font-size: inherit;
   --gpi-fg: inherit;
@@ -275,42 +268,24 @@ function cancel() { picking?.abort(); props.close?.() }
   min-width: 0;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--fd-line);
-  border-radius: 6px;
-  background: var(--fd-field);
   box-sizing: border-box;
-}
-.fd select option { background: #1b1b1b; }
-.fd input:focus-visible, .fd select:focus-visible, .fd button:focus-visible {
-  outline: 2px solid var(--accent, #4ea1ff);
-  outline-offset: 1px;
 }
 .fd-icon-btn {
   flex: none;
   width: 28px;
   height: 28px;
-  border: 1px solid var(--fd-line);
-  border-radius: 6px;
-  background: transparent;
+  padding: 0;
   cursor: pointer;
 }
-.fd-icon-btn:hover { border-color: var(--accent, #4ea1ff); color: var(--accent, #4ea1ff); }
 .fd-link {
   align-self: flex-start;
   padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent, #4ea1ff) !important;
-  font-size: 12px !important;
+  font-size: 12px;
   cursor: pointer;
 }
-.fd-link:hover { text-decoration: underline; }
-.fd-error { margin: 0; font-size: 12px; color: var(--danger, #ff8a80); }
+.fd-error { margin: 0; font-size: 12px; }
 .fd-conflict {
   padding: 10px 12px;
-  border-radius: 8px;
-  border-left: 3px solid #e0a83a;
-  background: color-mix(in oklab, #e0a83a 10%, transparent);
 }
 .fd-conflict p { margin: 4px 0 0; }
 .fd-muted { color: var(--fd-muted); font-size: 12px; }
@@ -320,13 +295,7 @@ function cancel() { picking?.abort(); props.close?.() }
   min-width: 76px;
   height: 30px;
   padding: 0 14px;
-  border: 1px solid var(--fd-line);
-  border-radius: 6px;
-  background: color-mix(in oklab, var(--fg, #fff) 5%, transparent);
   cursor: pointer;
 }
-.fd-buttons button:hover:not(:disabled) { background: color-mix(in oklab, var(--fg, #fff) 11%, transparent); }
-.fd-buttons button.primary { color: #081018; border-color: transparent; background: var(--accent, #4ea1ff); font-weight: 600; }
-.fd-buttons button.primary:hover:not(:disabled) { filter: brightness(1.1); }
-.fd-buttons button:disabled { opacity: .45; cursor: default; }
+.fd-buttons button:disabled { cursor: default; }
 </style>

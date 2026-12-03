@@ -1,5 +1,31 @@
 # GEM Clock
 
+## 0.18.1 — two fixes (2026-12-03)
+
+- Dragging an appointment to another day no longer selects text.
+- The small calendar's line under the day is short, "Thu · Dec" (the weekday and month asked together, without the
+  day, read "Thu (month: December)" and was cut off).
+
+## 0.18.0 — GEM Shell's conversion standard (2026-12-02)
+
+Its look is its default skin, box by box (GEM Shell's `claude/plan-2026-12-01-widget-conversion.md`); the same look.
+
+- **Every box a user sees is a slot**, its hover, pressed, chosen and disabled looks in the skin: the clock's frame
+  (`clock`), the timer cards, the small pages' wash (`compact-page`) and stopwatch symbol, and the whole paper calendar.
+- **The paper calendar owns its controls** (`@slot calendar … controls(own)`): its untagged buttons, fields, lists and
+  checkboxes are `calendar-button`, `-field`, `-select`, `-check` (the paper's, not GEM Shell's). Its other boxes are
+  slots: `calendar-title`, `calendar-plain` (arrows, closes; `.mark`: remove, edit, skip), `calendar-dashed` (Today,
+  Quick entry; `.add`), `calendar-primary`, `date-note`, `day` (states chosen, outside, today, drop: a day number's ink
+  ring is `day-number:today::before`), `mark-remove`, `week-arrow`, `sheet` (the month picker, the agenda, the editor),
+  `agenda-row`, `quick-result`, `binding-ring`.
+- **Buttons, fields and lists elsewhere are GEM Shell's, untagged**; the focus ring is GEM Shell's (the skin's own
+  outlines are gone); tips are GEM Shell's tooltips.
+- **Its layout reads GEM Shell's context** (`ctx.box`, at 100 % text): no container query, no size of its own read.
+- The small timer's minutes are a GEM Shell field with its unit beside it; its 🔔 is a toggle (`sound-toggle`, pressed:
+  its alarm sounds). The tray cards use GEM Shell's colours. A calendar provider's "Connected" is a colour of the skin's.
+- Changed slightly: a day a mark is dragged over shows a solid edge (was dashed: a skin's outline is solid); the today
+  ring is a little rounder (a skin's corner is 0-50 %).
+
 ## 0.17.3 — the toolbar and the sidebar (2026-12-01)
 
 - **Toolbar:** the time shows whole in a normal row. A small clock is its face alone across the row, its digits as tall

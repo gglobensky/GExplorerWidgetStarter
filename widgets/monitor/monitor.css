@@ -2,29 +2,13 @@
    (cards, tiles, bars, buttons, fields, menus, cores, the recording bar) are its default skin's (Widget.vue's
    <style skin>: @colours monitor, graphs, gauge; slot rules); the names below (--gm-*) read them, with the old values
    as fallbacks (the recording's card in the operations tray is outside its skin). */
-.gm-widget, .gm-detail, .gm-card-rec {
-    /* 1.2.0: the skin's colours (--my-*), GEM Shell's public ones as fallbacks */
-    --gm-fg: var(--my-text, var(--gex-fg, #e6e6e6));
-    --gm-muted: color-mix(in oklab, var(--gm-fg) 60%, transparent);
-    --gm-bg: var(--my-base, var(--gex-bg, #1d1d22));
-    --gm-card: color-mix(in oklab, var(--my-card, var(--gex-surface, #2a2a30)) 80%, transparent);
-    --gm-line: var(--my-edge, var(--gex-border, rgba(255, 255, 255, .12)));
-    --gm-accent: var(--my-accent, var(--gex-accent, #5aa9d6));
-    --gm-mem: var(--my-memory, #b07ee8);
-    --gm-gpu: var(--my-graphics, #6fc28b);
-    --gm-disk: var(--my-disks, #e0a84a);
-    --gm-net: var(--my-network, #e36f8f);
-    --gm-hot: var(--my-hot, #e05a47);
-    --gm-face-1: var(--my-face-light, #f6f0e1);
-    --gm-face-2: var(--my-face-dark, #d9ceb4);
-    --gm-tick: var(--my-ticks, #3b2f1c);
-    --gm-brass-1: var(--my-brass-light, #f3dc9a);
-    --gm-brass-2: var(--my-brass, #c49a3f);
-    --gm-brass-3: var(--my-brass-dark, #6e4f18);
-    --gm-redzone: var(--my-red-zone, #c0392b);
-    --gm-needle: var(--my-needle, #d9472b);
+.gm-widget, .gm-detail {
+    /* 1.4.0 (2026-12-02, GEM Shell's conversion standard): its colours are read as --my-* directly (the --gm-* copies
+       are gone); two derived ones stay: the secondary text and the cards' fill */
+    --gm-muted: color-mix(in oklab, var(--my-text) 60%, transparent);
+    --gm-card: color-mix(in oklab, var(--my-card) 80%, transparent);
     --gm-mono: var(--gex-font-mono, "Cascadia Mono", Consolas, monospace);
-    color: var(--gm-fg);
+    color: var(--my-text);
     font: 12px/1.35 var(--gex-font, system-ui, "Segoe UI", sans-serif);
 }
 .gm-widget { width: 100%; height: 100%; min-height: 0; display: flex; }
@@ -35,13 +19,13 @@
 .gm-gauge { flex: none; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 .gm-needle { transform-origin: 50px 50px; transition: transform .6s cubic-bezier(.25, 1.4, .5, 1); }
 @media (prefers-reduced-motion: reduce) { .gm-needle { transition: none; } }
-.gm-g-label { font: 600 7px system-ui, sans-serif; fill: var(--gm-tick); letter-spacing: .5px; text-transform: uppercase; }   /* px-ok: in the gauge's own 100-unit drawing, which scales with the tile */
-.gm-g-value { font: 700 11px var(--gm-mono); fill: color-mix(in oklab, var(--gm-tick) 70%, #000); }   /* px-ok: the same (at 200 % text it overflowed the dial) */
+.gm-g-label { font: 600 7px system-ui, sans-serif; fill: var(--my-ticks); letter-spacing: .5px; text-transform: uppercase; }   /* px-ok: in the gauge's own 100-unit drawing, which scales with the tile */
+.gm-g-value { font: 700 11px var(--gm-mono); fill: color-mix(in oklab, var(--my-ticks) 70%, #000); }   /* px-ok: the same (at 200 % text it overflowed the dial) */
 
 /* ── the toolbar button ── */
 .gm-toolbtn {
     display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 3px;
-    border: 1px solid transparent; background: transparent; color: var(--gm-fg); cursor: pointer; font: inherit; white-space: nowrap;
+    border: 1px solid transparent; background: transparent; color: var(--my-text); cursor: pointer; font: inherit; white-space: nowrap;
 }   /* 1.2.0: its fill, edge, corners and states: the skin's tool-button */
 .gm-tb-item { display: inline-flex; align-items: center; gap: 4px; }
 /* 1.0.4: narrow in the toolbar: the button stays inside its box, and below 90 px only the gauge (and a recording) shows */
@@ -68,9 +52,9 @@
 /* 1.0.3: the tabs are GEM Shell's tab strip (header look), in the monitor's colours */
 .gm-tabs {
     flex: 0 1 auto; min-width: 0; align-self: stretch;
-    --tab-header-fg: var(--gm-muted); --tab-header-hover-fg: var(--gm-fg);
-    --tab-header-hover-bg: color-mix(in oklab, var(--gm-fg) 7%, transparent);
-    --tab-header-active-fg: var(--gm-fg); --tab-header-active-bg: var(--gm-bg); --tab-header-active-border: var(--gm-line);
+    --tab-header-fg: var(--gm-muted); --tab-header-hover-fg: var(--my-text);
+    --tab-header-hover-bg: color-mix(in oklab, var(--my-text) 7%, transparent);
+    --tab-header-active-fg: var(--my-text); --tab-header-active-bg: var(--my-base); --tab-header-active-border: var(--my-edge);
 }
 .gm-spacer { flex: 1; }
 .gm-ib { border: 0; background: transparent; color: var(--gm-muted); padding: 4px 7px; cursor: pointer; font: inherit; }   /* 1.3.0: its look, the record, stop, freeze and clock buttons' too: the skin's icon-button and its sub-slots (this colour: outside a skin only) */
@@ -87,31 +71,29 @@
 .gm-kv b { font: 500 11px var(--gm-mono); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .gm-kv { min-width: 0; }
 .gm-spark { width: 100%; height: 44px; display: block; }
-.gm-grid line { stroke: color-mix(in oklab, var(--gm-fg) 8%, transparent); stroke-width: .5; }
+.gm-grid line { stroke: color-mix(in oklab, var(--my-text) 8%, transparent); stroke-width: .5; }
 .gm-line { fill: none; stroke-width: 1.5; }
 .gm-line2 { stroke-dasharray: 3 2; opacity: .8; }
 .gm-area { opacity: .16; }
 .gm-row { display: grid; grid-template-columns: minmax(calc(var(--gex-px, 1px) * 60), 1.4fr) calc(var(--gex-px, 1px) * 60) calc(var(--gex-px, 1px) * 42) 1fr 1fr; gap: 6px; align-items: center; font-size: 11px; }
 .gm-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-num { font-family: var(--gm-mono); text-align: right; white-space: nowrap; }
-.gm-bar-mini { height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--gm-fg) 12%, transparent); overflow: hidden; }
-.gm-bar-mini > span { display: block; height: 100%; background: var(--gm-disk); }
+.gm-bar-mini { height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--my-text) 12%, transparent); overflow: hidden; }
+.gm-bar-mini > span { display: block; height: 100%; background: var(--my-disks); }
 .gm-foot { font-size: 11px; margin: 2px 2px 0; grid-column: 1 / -1; }
 .gm-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; }
-.gm-btn { padding: 6px 14px; cursor: pointer; font: inherit; }   /* 1.2.0: its look: the skin's button */
+.gm-btn { padding: 6px 14px; cursor: pointer; font: inherit; }   /* 1.4.0: GEM Shell's button (untagged) */
 
 /* ── tables ── */
 .gm-filter { display: flex; align-items: center; gap: 8px; }
-.gm-input { flex: 1; min-width: 0; padding: 4px 8px; font: inherit; }   /* 1.2.0: its look: the skin's field */
+.gm-input { flex: 1; min-width: 0; padding: 4px 8px; font: inherit; }   /* 1.4.0: GEM Shell's field (untagged) */
 .gm-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.gm-table th { position: sticky; top: -8px; text-align: left; color: var(--gm-muted); padding: 4px 6px; cursor: pointer; user-select: none; white-space: nowrap; }   /* 1.2.0: its fill, line and weight: the skin's table-head (its colour stays here: the sorted one is brighter) */
-.gm-table th.on { color: var(--gm-fg); }
-.gm-table td { padding: 3px 6px; border-bottom: 1px solid color-mix(in oklab, var(--gm-fg) 5%, transparent); white-space: nowrap; }
+.gm-table th { position: sticky; top: -8px; text-align: left; padding: 4px 6px; cursor: pointer; user-select: none; white-space: nowrap; }   /* 1.4.0: its look, the sorted one's too: the skin's table-head */
+.gm-table td { padding: 3px 6px; border-bottom: 1px solid color-mix(in oklab, var(--my-text) 5%, transparent); white-space: nowrap; }
 .gm-table .num { text-align: right; font-family: var(--gm-mono); }
 .gm-table td.name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.gm-table td.warm { color: var(--gm-disk); }
-.gm-table td.hot { color: color-mix(in oklab, var(--gm-hot) 85%, #fff); font-weight: 600; }
-.gm-table tbody tr:hover td { background: color-mix(in oklab, var(--gm-fg) 5%, transparent); }
+.gm-table td.warm { color: var(--my-disks); }
+.gm-table td.hot { color: color-mix(in oklab, var(--my-hot) 85%, #fff); font-weight: 600; }
 
 .gm-detail.narrow .gm-prow { grid-template-columns: 1fr; }
 .gm-detail.narrow .gm-row { grid-template-columns: minmax(50px, 1fr) 40px 36px 1fr; }
@@ -125,7 +107,7 @@
 .gm-tile { position: relative; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 3px; padding: 6px; }   /* 1.2.0: its fill, edge, corners and its moved look: the skin's tile */
 .gm-tile-head { align-self: stretch; display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--gm-muted); white-space: nowrap; }
-.gm-tile-head b { font: 600 11px var(--gm-mono); color: var(--gm-fg); overflow: hidden; text-overflow: ellipsis; }
+.gm-tile-head b { font: 600 11px var(--gm-mono); color: var(--my-text); overflow: hidden; text-overflow: ellipsis; }
 .gm-tile-sub { max-width: 100%; font-size: 10px; color: var(--gm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-tile-spark { flex: 1; min-height: 0; height: auto; align-self: stretch; }
 .gm-tile-cores { flex: 1; align-self: stretch; }
@@ -135,13 +117,11 @@
 .gm-top-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-top b { font: 500 11px var(--gm-mono); }
 .gm-top .gm-dim { font-family: var(--gm-mono); text-align: right; }
-.gm-tiles.arranging .gm-tile { cursor: grab; outline: 1px dashed color-mix(in oklab, var(--gm-accent) 55%, transparent); outline-offset: -3px; user-select: none; }
+.gm-tiles[data-gem-state~="arranging"] .gm-tile { cursor: grab; user-select: none; }   /* 1.4.0: its dashed edge: the skin's tile:arranging */
 .gm-tile[data-gem-state~="dragging"] { cursor: grabbing; z-index: 2; }   /* 1.3.0: its state's one binding (data-gem-state) */
-.gm-tile-x { position: absolute; top: 3px; right: 3px; width: calc(var(--gex-px, 1px) * 20); height: calc(var(--gex-px, 1px) * 20); border: 0; border-radius: 50%; cursor: pointer; font: 13px/1 system-ui;
-    background: color-mix(in oklab, var(--gm-bg) 85%, transparent); color: var(--gm-fg); }
-.gm-tile-x:hover { background: color-mix(in oklab, var(--gm-hot) 90%, #000); }
+.gm-tile-x { position: absolute; top: 3px; right: 3px; width: calc(var(--gex-px, 1px) * 20); height: calc(var(--gex-px, 1px) * 20); border: 0; cursor: pointer; font: 13px/1 system-ui; }   /* 1.4.0: its look: the skin's icon-button.remove */
 .gm-tile-grip { position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; cursor: nwse-resize;
-    background: linear-gradient(135deg, transparent 50%, color-mix(in oklab, var(--gm-accent) 70%, transparent) 50%); border-radius: 0 0 7px 0; }
+    background: linear-gradient(135deg, transparent 50%, color-mix(in oklab, var(--my-accent) 70%, transparent) 50%); border-radius: 0 0 7px 0; }
 .gm-tiles-none { grid-column: 1 / -1; }
 .gm-widget.p-grid .gm-detail { position: absolute; inset: 0; z-index: 4; }
 .gm-widget.p-grid { position: relative; }
@@ -150,7 +130,7 @@
 
 /* the graph's background line (what it is about), and the pages */
 /* 1.0.2: under the tile's head line, whatever the text size (top was 21px: at large text it covered the head) */
-.gm-tile-bg { position: absolute; left: 7px; right: 7px; top: calc(var(--gex-px, 1px) * 21); font-size: 10.5px; line-height: 1.2; color: var(--gm-fg); opacity: .32;
+.gm-tile-bg { position: absolute; left: 7px; right: 7px; top: calc(var(--gex-px, 1px) * 21); font-size: 10.5px; line-height: 1.2; color: var(--my-text); opacity: .32;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 0; }
 .gm-tile-head, .gm-tile-spark { position: relative; z-index: 1; }
 .gm-tile-head span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -166,7 +146,7 @@
 .gm-page-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-page-color { display: inline-flex; align-items: center; padding: 5px 6px; }
 .gm-page-color .gm-page-dot { width: 11px; height: 11px; }
-.gm-pages-sep { width: 1px; height: 14px; background: var(--gm-line); margin: 0 4px; flex: none; }
+.gm-pages-sep { width: 1px; height: 14px; background: var(--my-edge); margin: 0 4px; flex: none; }
 .gm-page-input { flex: 0 1 140px; padding: 2px 6px; font-size: 11px; height: calc(var(--gex-px, 1px) * 20); box-sizing: border-box; }
 .gm-tile-x, .gm-tile-grip { z-index: 2; }
 
@@ -174,35 +154,31 @@
 .gm-spark { position: relative; }
 .gm-spark > svg { width: 100%; height: 100%; display: block; }
 .gm-spark.selectable { cursor: crosshair; touch-action: none; }
-.gm-tiles.arranging .gm-spark.selectable { cursor: inherit; }
-.gm-sel { fill: color-mix(in oklab, var(--gm-fg) 14%, transparent); stroke: color-mix(in oklab, var(--gm-fg) 45%, transparent); stroke-width: .6; vector-effect: non-scaling-stroke; }
+.gm-tiles[data-gem-state~="arranging"] .gm-spark.selectable { cursor: inherit; }
+.gm-sel { fill: color-mix(in oklab, var(--my-text) 14%, transparent); stroke: color-mix(in oklab, var(--my-text) 45%, transparent); stroke-width: .6; vector-effect: non-scaling-stroke; }
 .gm-sel-stats { position: absolute; top: 2px; left: 4px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; max-width: calc(100% - 8px);
     padding: 2px 4px 2px 7px; font-size: 10.5px; color: var(--gm-muted); cursor: default; box-sizing: border-box; }   /* 1.2.0: its fill, edge, corners: the skin's measure */
 .gm-sel-stats.right { left: auto; right: 4px; }
-.gm-sel-stats b { font: 600 10.5px var(--gm-mono); color: var(--gm-fg); }
-.gm-sel-x { border: 0; background: transparent; color: var(--gm-muted); cursor: pointer; font: 12px/1 system-ui; padding: 0 3px; }
-.gm-sel-x:hover { color: var(--gm-fg); }
+.gm-sel-stats b { font: 600 10.5px var(--gm-mono); color: var(--my-text); }
+.gm-sel-x { border: 0; background: transparent; cursor: pointer; font: 12px/1 system-ui; padding: 0 3px; }   /* 1.4.0: the skin's icon-button */
 
 /* following a program, recording */
-.gm-follow-btn { border: 0; background: transparent; color: var(--gm-muted); cursor: pointer; font: 12px/1 system-ui; padding: 0 5px 0 0; opacity: 0; }
-.gm-table tbody tr:hover .gm-follow-btn, .gm-follow-btn:focus-visible, .gm-follow-btn.on { opacity: 1; }
-.gm-follow-btn:hover, .gm-follow-btn.on { color: var(--gm-disk); }
-.gm-table tbody tr.followed td { background: color-mix(in oklab, var(--gm-disk) 12%, transparent); }
+.gm-follow-btn { border: 0; background: transparent; cursor: pointer; font: 12px/1 system-ui; padding: 0 5px 0 0; opacity: 0; }   /* 1.4.0: its look: the skin's icon-button.follow */
+.gm-table tbody tr:hover .gm-follow-btn, .gm-follow-btn:focus-visible, .gm-follow-btn[aria-pressed="true"] { opacity: 1; }   /* shown on its row's hover, or followed */
 .gm-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; }   /* 1.2.0: its look: the skin's banner */
 .gm-followed .gm-spark { height: 52px; }
 .gm-rec { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 6px 0 10px; flex: none; font-size: 11.5px; }   /* 1.2.0: its look: the skin's rec-bar */
 .gm-rec b { font-family: var(--gm-mono); }
-.gm-rec .gm-ib:disabled { opacity: .5; cursor: default; }
-.gm-rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gm-hot); flex: none; animation: gm-blink 1.2s steps(2, start) infinite; }
+.gm-rec .gm-ib:disabled { cursor: default; }   /* 1.4.0: faded: the skin's icon-button:disabled */
+.gm-rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--my-hot); flex: none; animation: gm-blink 1.2s steps(2, start) infinite; }
 @keyframes gm-blink { to { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .gm-rec-dot { animation: none; } }
-.gm-tb-rec { display: inline-flex; align-items: center; gap: 4px; font: 600 11px var(--gm-mono); color: color-mix(in oklab, var(--gm-hot) 85%, #fff); }
-.gm-tb-rec.done { color: var(--gm-gpu); }
+.gm-tb-rec { display: inline-flex; align-items: center; gap: 4px; font: 600 11px var(--gm-mono); }   /* 1.4.0: its colours: the skin's icon-button.clock (the toolbar's and the tiles' alike) */
 
 .gm-corner { min-width: 30px; text-align: center; }
 
 /* InlineMenu: GEM Monitor's own menus, inside its box */
-.gm-imenu { position: absolute; z-index: 20; min-width: 170px; padding: 4px; box-sizing: border-box; outline: none; color: var(--gm-fg); }   /* 1.2.0: its look: the skin's menu */
+.gm-imenu { position: absolute; z-index: 20; min-width: 170px; padding: 4px; box-sizing: border-box; outline: none; color: var(--my-text); }   /* 1.2.0: its look: the skin's menu */
 .gm-imenu-label { padding: 3px 8px 5px; font-size: 10.5px; color: var(--gm-muted); text-transform: uppercase; letter-spacing: .4px; }
 .gm-imenu-item { display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 10px 0 4px; border: 0;
     background: transparent; color: inherit; font: 12px system-ui, "Segoe UI", sans-serif; text-align: left; cursor: pointer; white-space: nowrap; outline: none; }   /* 1.2.0: its fill and states: the skin's menu-item */
@@ -212,15 +188,17 @@
 .gm-imenu-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; opacity: .7; }
 .gm-imenu-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .gm-imenu-hint { color: var(--gm-muted); font-size: 11px; }
-.gm-imenu-sep { height: 1px; margin: 3px 6px; background: var(--gm-line); }
+.gm-imenu-sep { height: 1px; margin: 3px 6px; background: var(--my-edge); }
 
-/* the recording's card (the operations tray) */
-.gm-card-rec { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+/* the recording's card (the operations tray). 1.4.0: drawn outside GEM Monitor's skin (no --my-* there): GEM Shell's
+   own colours */
+.gm-card-rec { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--fg); --gm-mono: var(--gex-font-mono, "Cascadia Mono", Consolas, monospace); }
+.gm-card-rec .gm-rec-dot { background: var(--danger); }
 .gm-card-rec-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-card-rec-text b { font-family: var(--gm-mono); }
-.gm-card-rec-dim { color: var(--gm-muted); }
-.gm-card-rec-btn { flex: none; border: 1px solid var(--gm-line); background: transparent; color: var(--gm-fg); border-radius: 6px; padding: 3px 8px; cursor: pointer; font: inherit; }
-.gm-card-rec-btn:hover { background: color-mix(in oklab, var(--gm-fg) 9%, transparent); }
+.gm-card-rec-dim { color: var(--muted); }
+.gm-card-rec-btn { flex: none; border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: 6px; padding: 3px 8px; cursor: pointer; font: inherit; }
+.gm-card-rec-btn:hover { background: color-mix(in oklab, var(--fg) 9%, transparent); }
 
 /* pages instead of scrollbars (Pages.vue, Pager.vue) */
 .gm-paged { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 8px 2px; overflow: hidden; outline: none; }
@@ -235,22 +213,16 @@
 .gm-procs { overflow: hidden; }
 .gm-procs .gm-table th { position: static; }
 .gm-pager { flex: none; display: flex; align-items: center; justify-content: center; gap: 3px; height: 22px; }
-.gm-pager-arrow { border: 0; background: transparent; color: var(--gm-muted); cursor: pointer; font: 15px/1 system-ui; padding: 0 6px; border-radius: 5px; }
-.gm-pager-arrow:hover:not(:disabled) { color: var(--gm-fg); background: color-mix(in oklab, var(--gm-fg) 9%, transparent); }
-.gm-pager-arrow:disabled { opacity: .3; cursor: default; }
-.gm-pager-dot { width: 16px; height: 16px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
-.gm-pager-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--gm-muted); }
-.gm-pager-dot.on::before { background: var(--gm-accent); border-color: var(--gm-accent); }
-.gm-pager-dot:hover::before { border-color: var(--gm-fg); }
+.gm-pager-arrow { border: 0; background: transparent; cursor: pointer; font: 15px/1 system-ui; padding: 0 6px; }   /* 1.4.0: the skin's icon-button */
+.gm-pager-arrow:disabled { cursor: default; }
+.gm-pager-dot { width: 16px; height: 16px; padding: 0; border: 0; background: transparent; cursor: pointer; }   /* 1.4.0: its dot: the skin's page-step */
 .gm-pager-n { font: 11px var(--gm-mono); color: var(--gm-muted); padding: 0 4px; }
 
 /* a card's figures in parts (KvPaged) */
 .gm-kvp { min-width: 0; }
 .gm-kv.turns { cursor: pointer; }
 .gm-kvp-dots { display: flex; gap: 2px; height: 12px; align-items: center; margin-top: 2px; }
-.gm-kvp-dot { width: 12px; height: 12px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
-.gm-kvp-dot::before { content: ""; width: 5px; height: 5px; border-radius: 50%; box-sizing: border-box; border: 1px solid var(--gm-muted); }
-.gm-kvp-dot.on::before { background: var(--gm-fg); border-color: var(--gm-fg); }
+.gm-kvp-dot { width: 12px; height: 12px; padding: 0; border: 0; background: transparent; cursor: pointer; }   /* 1.4.0: its dot: the skin's page-step.small */
 /* the graph (and the cores) sit at the bottom of the card: turning the figures doesn't move them */
 .gm-kvp { display: flex; flex-direction: column; }
 .gm-kvp .gm-kvp-dots { margin-top: auto; }

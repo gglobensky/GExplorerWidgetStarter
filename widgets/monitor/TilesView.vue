@@ -9,7 +9,7 @@
     readings. Only the current page's sets are read (store.need).
 -->
 <template>
-    <div class="gm-tiles" :class="{ arranging }" ref="rootEl">
+    <div class="gm-tiles" data-gem-skin="tiles" :data-gem-state="arranging ? 'arranging' : undefined" ref="rootEl">
         <!-- the bar, on top like the details' (its ☰ where their ▦ is: the two swap in place): the pages (when there
              are several, or while arranging), then the tools; never over a tile -->
         <div v-if="store.st.state === 'ready'" class="gm-pages" data-gem-skin="bar">
@@ -26,7 +26,7 @@
                 <span class="gm-pages-sep"></span>
                 <button type="button" class="gm-ib gm-page-color" data-gem-skin="icon-button" v-gex-tooltip="'This page\'s colour'" aria-label="This page's colour"
                         :style="{ '--my-page': PAGE_COLORS[current.color % PAGE_COLORS.length] }" @click="recolor"><span class="gm-page-dot" data-gem-skin="page-dot" data-gem-skin-decor data-gem-state="filled"></span></button>
-                <input v-model="nameDraft" class="gm-input gm-page-input" data-gem-skin="field" maxlength="24" placeholder="Name (optional)"
+                <input v-model="nameDraft" class="gm-input gm-page-input" maxlength="24" placeholder="Name (optional)"
                        aria-label="This page's name" @change="rename(nameDraft)" @keydown.enter="($event.target as HTMLInputElement).blur()"
                        @keydown.escape.stop="nameDraft = current.name; ($event.target as HTMLInputElement).blur()" />
                 <button v-if="pages.length > 1" type="button" class="gm-ib" data-gem-skin="icon-button" v-gex-tooltip="'Remove this page'" aria-label="Remove this page" @click="removePage">🗑</button>
@@ -48,7 +48,7 @@
         <div v-if="store.st.state !== 'ready'" class="gm-empty">
             <template v-if="store.st.state === 'declined'">
                 <p>GEM Monitor needs your permission to see this computer's resources.</p>
-                <button type="button" class="gm-btn" data-gem-skin="button" @click="store.retry()">Allow…</button>
+                <button type="button" class="gm-btn" @click="store.retry()">Allow…</button>
             </template>
             <p v-else-if="store.st.state === 'unavailable' || store.st.state === 'no-api'">{{ store.st.reason || 'Not available on this system yet.' }}</p>
             <span v-else class="gm-dim">Reading…</span>
@@ -78,7 +78,7 @@
                 <template v-else-if="t.kind === 'top'">
                     <div class="gm-tile-head"><span>Busiest programs</span></div>
                     <div v-if="store.st.processesDenied" class="gm-tile-ask">
-                        <button type="button" class="gm-btn" data-gem-skin="button" @pointerdown.stop @click="store.retry(true)">Allow…</button>
+                        <button type="button" class="gm-btn" @pointerdown.stop @click="store.retry(true)">Allow…</button>
                     </div>
                     <ol v-else class="gm-top">
                         <li v-for="p in topProcs(t.rect)" :key="p.pid" v-gex-tooltip="`${p.name} (pid ${p.pid})`">
@@ -97,13 +97,13 @@
                 </template>
 
                 <template v-if="arranging">
-                    <button type="button" class="gm-tile-x" v-gex-tooltip="'Remove this tile'" aria-label="Remove this tile" @pointerdown.stop @click="remove(t.id)">×</button>
+                    <button type="button" class="gm-tile-x" data-gem-skin="icon-button.remove" v-gex-tooltip="'Remove this tile'" aria-label="Remove this tile" @pointerdown.stop @click="remove(t.id)">×</button>
                     <span class="gm-tile-grip" v-gex-tooltip="'Resize'" @pointerdown.stop="startResize($event, t.id)"></span>
                 </template>
             </div>
             <div v-if="!placed.length" class="gm-empty gm-tiles-none">
                 <p>No tiles on this page.</p>
-                <button v-if="pages.length === 1" type="button" class="gm-btn" data-gem-skin="button" @click="resetTiles">Put the usual ones back</button>
+                <button v-if="pages.length === 1" type="button" class="gm-btn" @click="resetTiles">Put the usual ones back</button>
                 <span v-else class="gm-dim">✎ then ＋ adds some.</span>
             </div>
         </div>
@@ -427,8 +427,8 @@ function graphMax(k: TileKind): number | undefined {
     return undefined
 }
 const graphColor = (k: TileKind) => ({
-    'cpu-graph': 'var(--gm-accent)', 'ram-graph': 'var(--gm-mem)', 'gpu-graph': 'var(--gm-gpu)', disk: 'var(--gm-disk)', net: 'var(--gm-net)',
-    'self-graph': 'var(--gm-accent)', 'self-mem': 'var(--gm-mem)', 'follow-graph': 'var(--gm-disk)',
+    'cpu-graph': 'var(--my-accent)', 'ram-graph': 'var(--my-memory)', 'gpu-graph': 'var(--my-graphics)', disk: 'var(--my-disks)', net: 'var(--my-network)',
+    'self-graph': 'var(--my-accent)', 'self-mem': 'var(--my-memory)', 'follow-graph': 'var(--my-disks)',
 } as Record<string, string>)[k]
 /** How a measured stretch is written. */
 const graphFormat = (k: TileKind) => (k === 'disk' || k === 'net') ? rate : k === 'self-mem' ? (v: number) => bytes(v) : undefined

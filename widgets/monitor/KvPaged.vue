@@ -13,7 +13,7 @@
             <template v-for="i in blanks" :key="'blank' + i"><span class="gm-kv-blank" aria-hidden="true">&nbsp;</span><b class="gm-kv-blank" aria-hidden="true">&nbsp;</b></template>
         </div>
         <div v-if="pages > 1" class="gm-kvp-dots" role="radiogroup" aria-label="Figures">
-            <button v-for="i in pages" :key="i" type="button" role="radio" class="gm-kvp-dot" :class="{ on: i - 1 === page }"
+            <button v-for="i in pages" :key="i" type="button" role="radio" class="gm-kvp-dot" data-gem-skin="page-step.small"
                     :aria-checked="i - 1 === page" :aria-label="`Figures, part ${i} of ${pages}`" @click="page = i - 1"></button>
         </div>
     </div>

@@ -9,29 +9,29 @@
         <defs>
             <radialGradient :id="uid + 'b'" cx="35%" cy="30%" r="80%">
                 <!-- 1.2.0 (2026-12-01): its colours are its skin's (@colours gauge, Widget.vue; monitor.css --gm-*) -->
-                <stop offset="0" style="stop-color: var(--gm-brass-1)" />
-                <stop offset=".45" style="stop-color: var(--gm-brass-2)" />
-                <stop offset="1" style="stop-color: var(--gm-brass-3)" />
+                <stop offset="0" style="stop-color: var(--my-brass-light)" />
+                <stop offset=".45" style="stop-color: var(--my-brass)" />
+                <stop offset="1" style="stop-color: var(--my-brass-dark)" />
             </radialGradient>
             <radialGradient :id="uid + 'f'" cx="50%" cy="40%" r="70%">
-                <stop offset="0" style="stop-color: var(--gm-face-1)" />
-                <stop offset="1" style="stop-color: var(--gm-face-2)" />
+                <stop offset="0" style="stop-color: var(--my-face-light)" />
+                <stop offset="1" style="stop-color: var(--my-face-dark)" />
             </radialGradient>
         </defs>
         <circle cx="50" cy="50" r="48" :fill="`url(#${uid}b)`" />
         <circle cx="50" cy="50" r="42" :fill="`url(#${uid}f)`" stroke="rgba(0,0,0,.45)" stroke-width="1" />
         <!-- the red zone -->
-        <path :d="arc(redFrom, 100, 35)" fill="none" style="stroke: var(--gm-redzone)" :stroke-width="mini ? 7 : 5" opacity=".85" />
+        <path :d="arc(redFrom, 100, 35)" fill="none" style="stroke: var(--my-red-zone)" :stroke-width="mini ? 7 : 5" opacity=".85" />
         <!-- the ticks -->
-        <g v-if="!mini" style="stroke: var(--gm-tick)">
+        <g v-if="!mini" style="stroke: var(--my-ticks)">
             <line v-for="t in ticks" :key="t.v" :x1="t.x1" :y1="t.y1" :x2="t.x2" :y2="t.y2" :stroke-width="t.major ? 1.6 : .8" />
         </g>
         <text v-if="!mini && label" x="50" y="70" text-anchor="middle" class="gm-g-label">{{ label }}</text>
         <text v-if="!mini" x="50" y="84" text-anchor="middle" class="gm-g-value">{{ text ?? `${Math.round(clamped)}%` }}</text>
         <!-- the needle -->
         <g class="gm-needle" :style="{ transform: `rotate(${angle}deg)` }">
-            <polygon points="50,14 52.4,52 47.6,52" style="fill: var(--gm-needle)" />
-            <polygon points="50,52 51.6,60 48.4,60" style="fill: color-mix(in oklab, var(--gm-needle) 42%, #000)" />
+            <polygon points="50,14 52.4,52 47.6,52" style="fill: var(--my-needle)" />
+            <polygon points="50,52 51.6,60 48.4,60" style="fill: color-mix(in oklab, var(--my-needle) 42%, #000)" />
         </g>
         <circle cx="50" cy="50" :r="mini ? 7 : 5.5" :fill="`url(#${uid}b)`" stroke="rgba(0,0,0,.5)" stroke-width=".8" />
     </svg>
