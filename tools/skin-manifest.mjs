@@ -15,22 +15,52 @@
 //                                      picture is kept at twice max, and refused under min
 //   data-gem-skin-slice="<n>" | "<t> <r> <b> <l>"   a frame's default slice, in your own picture's pixels
 //   data-gem-skin-label="<text>"       the slot's name in GEM Shell's Skins page (absent: its name, in words)
-//   data-gem-skin-variant="<name>" data-gem-skin-option="<option>"
-//                                      one of a variant's versions: render them all; GEM Shell shows the one the skin
-//                                      picks (the first written: your own, when no skin picks one)
-//   data-gem-skin-variant-label="<text>"   the variant's name in the Skins page
+//   REMOVED (R2): data-gem-skin-variant / -option / -variant-label. A variant is declared in <style skin> (@variant,
+//   tools/skin-blocks.mjs) and rendered with v-if on useGemContext().variant.<name>: the build reads the slots' option
+//   from that v-if (README "Writing a widget's look")
 //
 // NEW (2026-11-28, GEM Shell W5-2; claude/widget-parts-design.md 2): A POINT'S SKIN NAMES. The elements of a part
 // another widget draws for a point you consume live in that widget (it tags them data-gem-point-skin="<name>"), so
 // you declare the names in entry.ts, on the point, with a slot's fields, and your skins dress them:
 //
-//   consumes: [{ point: 'gem.clock.complication', multiple: true,
-//                skin: { tile: { kind: 'frame', label: 'Complication', slice: 6 },
+//   consumes: [{ point: 'gem.clock.contribution', multiple: true,
+//                skin: { tile: { kind: 'frame', label: 'Contribution', slice: 6 },
 //                        ring: { kind: 'image', label: 'Ring', size: '16-96' } } }]
 //
 // The build reads them from entry.ts without running it (the TypeScript parser, as the id): written as is (a string,
 // a number, a list of numbers), never computed, spread or from a variable; the build says so and stops. They go in the
 // line's "points" ({ "<point>": { "slots": { ... } } }): 8 points, 16 names each, 64 slots in all with your own.
+//
+// NEW (2026-11-29, GEM Shell Session O, T3; claude/skin-abilities-text-design.md 3, 5): CONTROLS, LAYERS, DECORATIONS.
+//
+//   data-gem-control="<kind>"          one of GEM Shell's controls: button, button-primary, field, select, check,
+//                                      switch, tab, link. Every element with that kind is one slot, gem-<kind>, drawn
+//                                      first in GEM Shell's control look (its buttons and fields), then your default
+//                                      skin's gem-<kind> rule, then the user's skins. Not with data-gem-skin on one
+//                                      element: a control of your own is data-gem-skin="<name>" (with -kind, below)
+//   data-gem-skin-kind="<kind>"        on data-gem-skin: your own slot, edited like that control on the Skins page (and
+//                                      its states: focus, selected, checked)
+//   data-gem-skin-layer="<name>"       an empty element you place for art (under or over your content: aria-hidden,
+//                                      nothing in it): a slot that never takes the pointer, its opacity down to 0 %;
+//                                      16 a widget
+//   data-gem-skin-decor                on data-gem-skin: a non-interactive slot (a ghost digit): its opacity may go to 0 %
+//
+// The gem- prefix is GEM Shell's: your own slot names never start with it.
+//
+// NEW (2026-11-30, GEM Shell Session O, G3; claude/skin-abilities-states-design.md 2): YOUR WIDGET'S OWN STATES.
+//
+//   data-gem-skin-states="<name>[=<label>], ..."   the states this element can be in (16 at most; CHANGED 2026-12-01, was 8): written as is,
+//                                      on a slot or on any element around slots (a card, a tool, a mode). Every slot
+//                                      inside it, and the slot itself, can then be styled in them, as in hover
+//                                      (skin.css: <slot>:<name>). Names as slots', never a built-in state's (base,
+//                                      hover, active, disabled, focus, selected, checked); 16 in a widget
+//   data-gem-skin-label="<text>"       on an element declaring states (no slot): how the Skins page names it ("its
+//                                      Timer card")
+//   :data-gem-state="..."              set at run time (bound: the build doesn't read it): the states the element is in
+//                                      now, separated by spaces ("ringing", or none)
+//
+// The build also notes which slots a user acts on (a button, a link, a field, a role, a tabindex, a click handler):
+// a skin never hides those (display: none, skin.css).
 //
 // Names: [a-z][a-z0-9-]{0,39}. The same name may be written in several places (a slot used twice); written differently
 // (another kind, size, slice or label), the build stops. Every value is written as is: a bound one (:data-gem-skin="x")
@@ -47,6 +77,14 @@ const require = createRequire(import.meta.url)
 
 export const MARKER = '/*@gem-skins '
 export const SKIN_NAME = /^[a-z][a-z0-9-]{0,39}$/
+/**
+ * NEW (2026-12-01; GEM Shell's claude/skin-api-pain-points-design.md 1): a slot's name, or a SUB-SLOT's, <slot>.<name>
+ * (one level): its parent's look with its own changes on top, state by state and field by field (GEM Shell draws the
+ * two merged). It takes its parent's kind, control likeness, states and whether a user acts on it; the parent needn't
+ * be tagged itself (it is then declared from the sub-slot, its label from @slot or its name).
+ */
+export const SLOT_NAME = /^[a-z][a-z0-9-]{0,39}(?:\.[a-z][a-z0-9-]{0,39})?$/
+export const parentOf = (name) => name.includes('.') ? name.slice(0, name.indexOf('.')) : null
 const MAX_SLOTS = 64, MAX_VARIANTS = 16, MIN_OPTIONS = 2, MAX_OPTIONS = 8, MAX_SIZE = 1024, MAX_LABEL = 40
 const MAX_POINTS = 8, MAX_POINT_SLOTS = 16, MAX_POINT_NAME = 80   // NEW (W5-2)
 /** A point, as GEM Shell's parts (widgets/partDecl.ts POINT_RE). */
@@ -55,7 +93,20 @@ export const POINT_NAME = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+$/
 const SLOT = 'data-gem-skin', FRAME = 'data-gem-skin-frame', SIZE = 'data-gem-skin-size', SLICE = 'data-gem-skin-slice',
     LABEL = 'data-gem-skin-label', VARIANT = 'data-gem-skin-variant', OPTION = 'data-gem-skin-option',
     VARIANT_LABEL = 'data-gem-skin-variant-label'
-const KNOWN = new Set([SLOT, FRAME, SIZE, SLICE, LABEL, VARIANT, OPTION, VARIANT_LABEL])
+// NEW (T3)
+const LAYER = 'data-gem-skin-layer', DECOR = 'data-gem-skin-decor', KIND = 'data-gem-skin-kind', CONTROL = 'data-gem-control'
+const STATES = 'data-gem-skin-states'   // NEW (G3)
+const KNOWN = new Set([SLOT, FRAME, SIZE, SLICE, LABEL, VARIANT, OPTION, VARIANT_LABEL, LAYER, DECOR, KIND, STATES])
+/** NEW (G3): the built-in states (a widget's own never takes one's name); how many an element and a widget declare. */
+const BUILT_IN_STATES = ['base', 'hover', 'active', 'disabled', 'focus', 'selected', 'checked', 'changed', 'arrived', 'leaving']   // CHANGED (2026-11-30, F3): changed (a built-in moment); (2026-12-02) arrived, leaving
+const MAX_ELEMENT_STATES = 16, MAX_WIDGET_STATES = 16   // CHANGED (2026-12-01): 16 an element (was 8: Weather's sky has 9 scenes)
+/** NEW (G3): what a user acts on: these elements, these roles (or a tabindex, a click handler, an href). */
+const INTERACTIVE_TAGS = new Set(['button', 'a', 'input', 'select', 'textarea', 'summary', 'option'])
+const INTERACTIVE_ROLES = new Set(['button', 'link', 'checkbox', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
+    'option', 'radio', 'slider', 'spinbutton', 'textbox', 'combobox', 'searchbox', 'treeitem', 'gridcell'])
+/** NEW (T3): GEM Shell's control kinds (Backend/Core/WidgetSkinManifest.cs ControlKinds). */
+export const CONTROL_KINDS = ['button', 'button-primary', 'field', 'select', 'check', 'switch', 'tab', 'link']
+const MAX_LAYERS = 16
 
 // @vue/compiler-core's node types (the template's raw AST)
 const ELEMENT = 1, ATTRIBUTE = 6, DIRECTIVE = 7, SIMPLE_EXPRESSION = 4
@@ -66,7 +117,12 @@ export class SkinTagError extends Error {}
  * The skin tags in one .vue file: { tags: [{ where, slot?: { name, kind, label, min, max, slice }, variant?: { name, label,
  * option } }], problems: [text] }. A file whose template doesn't parse has none (the Vue plugin reports it).
  */
-export function skinTagsOf(source, file, root = process.cwd()) {
+/**
+ * CHANGED (2026-12-01; GEM Shell's claude/skin-api-pain-points-design.md 2): <declared>, the <style skin> blocks' @slot
+ * (name -> { label, states, where }): a tag naming a declared slot takes its label and states, as if written there (the
+ * states reach the slots inside it too); a tag's own must say the same.
+ */
+export function skinTagsOf(source, file, root = process.cwd(), declared = new Map()) {
     const tags = [], problems = []
     let ast
     try { ast = parse(source, { filename: file }).descriptor.template?.ast } catch { ast = null }
@@ -74,59 +130,148 @@ export function skinTagsOf(source, file, root = process.cwd()) {
     const shortName = path.relative(root, file).split(path.sep).join('/')
     const lineOf = (node) => node.loc?.start?.line ?? 1   // the file's line (Vue 3.4 parses the whole file once)
 
-    const walk = (node) => {
-        if (node.type === ELEMENT) element(node)
-        for (const child of node.children ?? []) walk(child)
+    // CHANGED (G3): with the states the elements around it declare; (R2) and the variant option it's shown with
+    const walk = (node, around, shownWith) => {
+        const inner = node.type === ELEMENT ? element(node, around, shownWith) : around
+        let previous = null   // the v-if / v-else-if just before (a v-else is the other option)
+        for (const child of node.children ?? []) {
+            if (child.type !== ELEMENT) { walk(child, inner, shownWith); continue }
+            const cond = optionOf(child, previous)
+            previous = cond.chain
+            walk(child, inner, cond.option ?? shownWith)
+        }
+    }
+    /**
+     * NEW (R2): the option <node> is shown with, from its v-if / v-else-if on the context's variant
+     * (<x>.variant.<name> === '<option>', or !== for the others), or a v-else after one: { option, chain }.
+     */
+    const optionOf = (node, previous) => {
+        const dir = (node.props ?? []).find(p => p.type === DIRECTIVE && (p.name === 'if' || p.name === 'else-if' || p.name === 'else'))
+        if (!dir) return { option: null, chain: null }
+        if (dir.name === 'else') return { option: previous ? { variant: previous.variant, not: previous.is } : null, chain: null }
+        const exp = String(dir.exp?.content ?? '')
+        const m = /\bvariant\s*(?:\.\s*([A-Za-z_$][\w$]*)|\[\s*['"]([a-z][a-z0-9-]*)['"]\s*\])\s*(===?|!==?)\s*['"]([a-z][a-z0-9-]*)['"]/.exec(exp)
+        if (!m || /&&|\|\||\?/.test(exp)) return { option: null, chain: null }
+        const variant = m[1] ?? m[2], is = m[4]
+        const option = m[3].startsWith('!') ? { variant, not: is } : { variant, is }
+        return { option, chain: m[3].startsWith('!') ? null : { variant, is } }
     }
 
-    const element = (node) => {
+    /** NEW (G3): a user acts on <node> (its tag, role, tabindex, href or a click / key handler). */
+    const actedOn = (node) => {
+        if (INTERACTIVE_TAGS.has(node.tag)) return true
+        for (const p of node.props ?? []) {
+            if (p.type === ATTRIBUTE && (p.name === 'tabindex' || p.name === 'href' || p.name === 'contenteditable')) return true
+            if (p.type === ATTRIBUTE && p.name === 'role' && (p.value?.content ?? '').split(/\s+/).some(r => INTERACTIVE_ROLES.has(r))) return true
+            if (p.type === DIRECTIVE && p.name === 'on') return true
+            if (p.type === DIRECTIVE && p.name === 'bind' && p.arg?.type === SIMPLE_EXPRESSION && ['tabindex', 'href', 'role'].includes(String(p.arg.content))) return true
+        }
+        return false
+    }
+
+    /** CHANGED (G3): returns the states inside it (<around>'s and its own declared ones, `on` this element in words). */
+    const element = (node, around, shownWith) => {
         const where = `${shortName}:${lineOf(node)} <${node.tag}>`
         const a = {}
         for (const p of node.props ?? []) {
-            if (p.type === ATTRIBUTE && p.name.startsWith(SLOT)) {
-                if (!KNOWN.has(p.name)) problems.push(`${where}: ${p.name} isn't a skin tag (${[...KNOWN].join(', ')}).`)
+            if (p.type === ATTRIBUTE && (p.name.startsWith(SLOT) || p.name === CONTROL)) {
+                if (!KNOWN.has(p.name) && p.name !== CONTROL) problems.push(`${where}: ${p.name} isn't a skin tag (${[...KNOWN, CONTROL].join(', ')}).`)
                 else a[p.name] = (p.value?.content ?? '').trim()
             } else if (p.type === DIRECTIVE && p.name === 'bind' && p.arg?.type === SIMPLE_EXPRESSION
-                && String(p.arg.content).startsWith(SLOT)) {
+                && (String(p.arg.content).startsWith(SLOT) || String(p.arg.content) === CONTROL)) {
                 problems.push(`${where}: ${p.arg.content} is bound (:${p.arg.content}="…"): write its value as is. GEM Shell `
                     + 'can only follow what the build read.')
             }
         }
-        if (!Object.keys(a).length) return
+        if (!Object.keys(a).length) return around
+
+        // NEW (2026-12-01): its slot's @slot, as if written here (a tag's own label and states must say the same)
+        const slotHere = CONTROL in a ? undefined : a[FRAME] ?? a[LAYER] ?? a[SLOT]
+        const decl = slotHere !== undefined ? declared.get(slotHere) : undefined
+        if (decl) {
+            if (LABEL in a && a[LABEL] !== decl.label) problems.push(`${where}: ${LABEL}="${a[LABEL]}", and @slot ${slotHere} says "${decl.label}" (${decl.where}): write it once, in @slot.`)
+            a[LABEL] = decl.label
+        }
+        // NEW (G3): the states it declares
+        let own = STATES in a ? parseStates(a[STATES], where, problems) : []
+        // FIX (2026-12-02): a sub-slot (<slot>.<name>) takes its parent's states: they reach the slots inside it too
+        const parentDecl = slotHere?.includes('.') ? declared.get(slotHere.slice(0, slotHere.indexOf('.'))) : undefined
+        const declStates = [...(decl?.states ?? []), ...(parentDecl?.states ?? []).filter(s => !(decl?.states ?? []).some(o => o.name === s.name))]
+        if (declStates.length) {   // NEW (2026-12-01): the @slot's
+            for (const s of declStates) {
+                const mine = own.find(o => o.name === s.name)
+                if (!mine) own.push({ name: s.name, label: s.label })
+                else if (mine.label !== null && s.label !== null && mine.label !== s.label) problems.push(`${where}: the state "${s.name}" is "${mine.label}" here and "${s.label}" in @slot ${slotHere}: write it once, in @slot.`)
+                else if (mine.label === null) mine.label = s.label
+            }
+            if (own.length > MAX_ELEMENT_STATES) problems.push(`${where}: ${MAX_ELEMENT_STATES} states an element at most (with @slot ${slotHere}'s).`)
+        }
+        const named = a[LABEL] ?? (a[SLOT] ?? a[FRAME] ?? a[LAYER] ?? null)
+        const onWords = named ? named.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()) : null
+        const inside = [...around.filter(s => !own.some(o => o.name === s.name)), ...own.map(s => ({ ...s, on: onWords }))]
+        const statesHere = [...own.map(s => ({ ...s, on: null })), ...around.filter(s => !own.some(o => o.name === s.name))]
 
         const tag = { where }
-        // A slot (an image or a frame)
-        const isFrame = FRAME in a
-        if (SLOT in a && isFrame) problems.push(`${where}: ${SLOT} and ${FRAME} on one element: it is one or the other.`)
-        const slotName = isFrame ? a[FRAME] : a[SLOT]
+        // NEW (T3): one of GEM Shell's controls
+        if (CONTROL in a) {
+            const k = a[CONTROL]
+            if (!CONTROL_KINDS.includes(k)) problems.push(`${where}: ${CONTROL}="${k}": one of ${CONTROL_KINDS.join(', ')}.`)
+            for (const other of [SLOT, FRAME, LAYER, KIND, DECOR, SIZE, SLICE])
+                if (other in a) problems.push(`${where}: ${CONTROL} and ${other} on one element: a GEM Shell control, or a slot of your own (${SLOT} with ${KIND}).`)
+            if (CONTROL_KINDS.includes(k)) tag.slot = { name: `gem-${k}`, kind: 'image', label: label(a[LABEL], where, problems), min: null, max: null, slice: null, control: k, as: k, layer: false, decor: false, states: statesHere, interactive: true }
+        }
+        // A slot (an image or a frame; NEW T3: or a layer)
+        const isFrame = FRAME in a, isLayer = LAYER in a
+        if ([SLOT in a, isFrame, isLayer].filter(Boolean).length > 1) problems.push(`${where}: ${SLOT}, ${FRAME} and ${LAYER}: one of them on an element.`)
+        const slotName = CONTROL in a ? undefined : isFrame ? a[FRAME] : isLayer ? a[LAYER] : a[SLOT]
         if (slotName !== undefined) {
-            if (!SKIN_NAME.test(slotName)) problems.push(`${where}: "${slotName}" isn't a skin name ([a-z][a-z0-9-], 40 at most).`)
+            if (!SLOT_NAME.test(slotName)) problems.push(`${where}: "${slotName}" isn't a skin name ([a-z][a-z0-9-], 40 at most; a sub-slot <slot>.<name>).`)   // CHANGED (2026-12-01): a sub-slot
+            else if (slotName.startsWith('gem-')) problems.push(`${where}: "${slotName}": the gem- prefix is GEM Shell's (its controls: ${CONTROL}).`)
+            if (KIND in a && !CONTROL_KINDS.includes(a[KIND])) problems.push(`${where}: ${KIND}="${a[KIND]}": one of ${CONTROL_KINDS.join(', ')}.`)
+            if ((KIND in a || DECOR in a) && (isFrame || isLayer)) problems.push(`${where}: ${KIND} and ${DECOR} go with ${SLOT}.`)
+            if (DECOR in a && a[DECOR] !== '' && a[DECOR] !== 'true') problems.push(`${where}: ${DECOR} takes no value (or "true").`)
             const size = a[SIZE] !== undefined ? parseSize(a[SIZE], where, problems) : null
             const slice = a[SLICE] !== undefined ? parseSlice(a[SLICE], where, problems) : null
             if (slice && !isFrame) problems.push(`${where}: ${SLICE} is a frame's (${FRAME}).`)
             tag.slot = {
                 name: slotName, kind: isFrame ? 'frame' : 'image', label: label(a[LABEL], where, problems),
                 min: size?.min ?? null, max: size?.max ?? null, slice: isFrame ? slice : null,
+                // NEW (T3)
+                control: null, as: KIND in a && CONTROL_KINDS.includes(a[KIND]) ? a[KIND] : null, layer: isLayer, decor: isLayer || DECOR in a,
+                states: statesHere, interactive: actedOn(node),   // NEW (G3)
+                shownWith: shownWith ?? null,   // NEW (R2)
             }
-        } else {
-            for (const k of [SIZE, SLICE, LABEL]) if (k in a) problems.push(`${where}: ${k} without ${SLOT} or ${FRAME}.`)
+        } else if (!(CONTROL in a)) {
+            // CHANGED (G3): a label names an element declaring states too
+            for (const k of [SIZE, SLICE, KIND, DECOR]) if (k in a) problems.push(`${where}: ${k} without ${SLOT} or ${FRAME}.`)
+            if (LABEL in a) { if (!(STATES in a)) problems.push(`${where}: ${LABEL} without ${SLOT}, ${FRAME} or ${STATES}.`); else label(a[LABEL], where, problems) }
         }
-        // A variant's option
-        if (VARIANT in a || OPTION in a) {
-            const name = a[VARIANT], option = a[OPTION]
-            if (name === undefined) problems.push(`${where}: ${OPTION} without ${VARIANT}.`)
-            else if (option === undefined) problems.push(`${where}: ${VARIANT} without ${OPTION} (which version this element is).`)
-            else {
-                if (!SKIN_NAME.test(name)) problems.push(`${where}: "${name}" isn't a skin name ([a-z][a-z0-9-], 40 at most).`)
-                if (!SKIN_NAME.test(option)) problems.push(`${where}: "${option}" isn't a skin name ([a-z][a-z0-9-], 40 at most).`)
-                tag.variant = { name, option, label: label(a[VARIANT_LABEL], where, problems) }
-            }
-        } else if (VARIANT_LABEL in a) problems.push(`${where}: ${VARIANT_LABEL} without ${VARIANT}.`)
-        if (tag.slot || tag.variant) tags.push(tag)
+        // REMOVED (R2): a variant's option tags. A variant is declared in <style skin> (@variant) and rendered with v-if
+        // on useGemContext().variant.<name> (GEM Shell's choice): the option not chosen isn't in the DOM
+        for (const k of [VARIANT, OPTION, VARIANT_LABEL]) if (k in a)
+            problems.push(`${where}: ${k} is gone: declare the variant in <style skin> (@variant <name> "<Label>": <option> "<Label>", ...) and render its options with v-if on useGemContext().variant.<name>.`)
+        if (tag.slot) tags.push(tag)
+        return inside
     }
 
-    walk(ast)
+    walk(ast, [], null)
     return { tags, problems }
+}
+
+/** NEW (G3): data-gem-skin-states="<name>[=<label>], ...": [{ name, label }]. */
+function parseStates(text, where, problems) {
+    const out = []
+    for (const part of text.split(',').map(s => s.trim()).filter(Boolean)) {
+        const eq = part.indexOf('=')
+        const name = (eq < 0 ? part : part.slice(0, eq)).trim(), text = eq < 0 ? undefined : part.slice(eq + 1).trim()
+        if (!SKIN_NAME.test(name)) { problems.push(`${where}: ${STATES}: "${name}" isn't a state name ([a-z][a-z0-9-], 40 at most).`); continue }
+        if (BUILT_IN_STATES.includes(name)) { problems.push(`${where}: ${STATES}: "${name}" is a built-in state (${BUILT_IN_STATES.join(', ')}): GEM Shell follows it already.`); continue }
+        if (out.some(s => s.name === name)) { problems.push(`${where}: ${STATES}: "${name}" is written twice.`); continue }
+        out.push({ name, label: label(text, where, problems) })
+    }
+    if (!out.length && !problems.length) problems.push(`${where}: ${STATES} names no state: "<name>[=<label>], ...".`)
+    if (out.length > MAX_ELEMENT_STATES) problems.push(`${where}: ${STATES}: ${MAX_ELEMENT_STATES} states an element at most.`)
+    return out
 }
 
 function parseSize(text, where, problems) {
@@ -319,8 +464,12 @@ export function customizeOf(entryFile, root = process.cwd()) {
  * there's no tag. Throws a SkinTagError listing every problem.
  * CHANGED (W5-2): and <pointSkins> (pointSkinsOf: the consumed points' skin names), as "points".
  */
-export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), problems: [] }) {
-    const problems = [...pointSkins.problems], slots = new Map(), variants = new Map()
+/** CHANGED (R2): <declared>, the variants the <style skin> blocks declare (tools/skin-blocks.mjs: name -> { label, options: [{ id, label }], where }). */
+/** CHANGED (2026-12-01): <declaredSlots>, the blocks' @slot: one never tagged stops the build (a name mistyped). */
+/** CHANGED (2026-12-02): <declaredValues>, the blocks' @values (yes / no values are every slot's states too; `values`). */
+export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), problems: [] }, declared = new Map(), declaredSlots = new Map(), declaredValues = new Map()) {
+    const problems = [...pointSkins.problems], slots = new Map()
+    const variants = new Map([...declared].map(([n, v]) => [n, { label: v.label, options: v.options.map(o => o.id), labels: Object.fromEntries(v.options.map(o => [o.id, o.label])), where: v.where }]))
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     for (const id of ids) {
         const found = tagsById.get(id)
@@ -329,9 +478,16 @@ export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), prob
         for (const t of found.tags) {
             if (t.slot) {
                 const s = t.slot, had = slots.get(s.name)
-                if (!had) slots.set(s.name, { ...s, where: t.where })
+                if (!had) slots.set(s.name, { ...s, states: [...(s.states ?? [])], where: t.where })   // CHANGED (G3): its own list
                 else {
+                    // NEW (R2): shown with one option only when every place it's written is
+                    if (JSON.stringify(had.shownWith ?? null) !== JSON.stringify(s.shownWith ?? null)) had.shownWith = null
                     if (had.kind !== s.kind) problems.push(`${t.where}: "${s.name}" is ${article(s.kind)} here, ${article(had.kind)} at ${had.where}.`)
+                    // NEW (G3): the states of every place it's written, its own first; acted on anywhere: acted on
+                    for (const st of s.states ?? []) if (!had.states.some(x => x.name === st.name)) had.states.push(st)
+                    had.interactive ||= !!s.interactive
+                    // NEW (T3): a layer, a decoration and a control's kind are the slot's, the same everywhere
+                    for (const k of ['layer', 'decor', 'as']) if ((had[k] ?? null) !== (s[k] ?? null) && !(k === 'decor' && s.layer)) problems.push(`${t.where}: "${s.name}"'s ${k === 'as' ? KIND : k === 'layer' ? LAYER : DECOR} differs from ${had.where}'s: the same on every element of one slot.`)
                     for (const k of ['label', 'min', 'max', 'slice']) {
                         if (s[k] === null) continue
                         if (had[k] === null) had[k] = s[k]
@@ -339,19 +495,47 @@ export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), prob
                     }
                 }
             }
-            if (t.variant) {
-                const v = t.variant, had = variants.get(v.name)
-                if (!had) variants.set(v.name, { label: v.label, options: [v.option], where: t.where })
-                else {
-                    if (!had.options.includes(v.option)) had.options.push(v.option)
-                    if (v.label !== null) {
-                        if (had.label === null) had.label = v.label
-                        else if (had.label !== v.label) problems.push(`${t.where}: variant "${v.name}"'s label differs from ${had.where}'s.`)
-                    }
-                }
-            }
+
         }
     }
+    // NEW (2026-12-01): the sub-slots: each takes its parent's kind, control likeness, states and acted-on; a parent no
+    // element carries is declared from its sub-slots (its label from @slot, else its name in words)
+    for (const [name, s] of [...slots]) {
+        const p = parentOf(name)
+        if (!p) continue
+        let parent = slots.get(p)
+        if (!parent) {
+            const d = declaredSlots.get(p)
+            parent = { ...s, label: d?.label ?? null, states: [...(s.states ?? [])], shownWith: s.shownWith ?? null, where: s.where, implied: true }
+            slots.set(p, parent)
+            continue
+        }
+        if (parent.implied) {   // several sub-slots: what any of them is, the parent is
+            for (const st of s.states ?? []) if (!parent.states.some(x => x.name === st.name)) parent.states.push(st)
+            parent.interactive ||= !!s.interactive
+            if (JSON.stringify(parent.shownWith ?? null) !== JSON.stringify(s.shownWith ?? null)) parent.shownWith = null
+            continue
+        }
+        if (parent.kind !== s.kind) problems.push(`${s.where}: "${name}" is ${article(s.kind)}, its parent "${p}" ${article(parent.kind)} (${parent.where}).`)
+        for (const k of ['layer', 'as']) if ((parent[k] ?? null) !== (s[k] ?? null) && s[k]) problems.push(`${s.where}: "${name}"'s ${k === 'as' ? KIND : LAYER} differs from its parent "${p}"'s: a sub-slot is its parent's kind.`)
+    }
+    for (const [name, s] of slots) {
+        const p = parentOf(name)
+        if (!p) continue
+        const parent = slots.get(p)
+        s.as = parent.as; s.layer = parent.layer; s.decor = parent.decor || s.decor; s.control = parent.control
+        s.interactive = !!(s.interactive || parent.interactive)
+        const states = [...(parent.states ?? [])]
+        for (const st of s.states ?? []) if (!states.some(x => x.name === st.name)) states.push(st)
+        s.states = states
+    }
+    // NEW (2026-12-01): a slot declared (@slot) that no element carries (a sub-slot's parent is carried by it)
+    for (const [name, d] of declaredSlots) if (!slots.has(name)) problems.push(`${d.where}: @slot ${name}: no element is tagged ${SLOT}="${name}" (nor ${FRAME}, ${LAYER}).`)
+    const layers = [...slots.values()].filter(s => s.layer).length   // NEW (T3)
+    // NEW (G3): the widget's own states, 16 names at most
+    const stateNames = new Set([...slots.values()].flatMap(s => (s.states ?? []).map(x => x.name)))
+    if (stateNames.size > MAX_WIDGET_STATES) problems.push(`${stateNames.size} states of your own (${STATES}: ${[...stateNames].join(', ')}): ${MAX_WIDGET_STATES} at most.`)
+    if (layers > MAX_LAYERS) problems.push(`${layers} layer slots (${LAYER}): ${MAX_LAYERS} at most.`)
     const pointSlots = [...pointSkins.points.values()].reduce((n, m) => n + m.size, 0)
     if (slots.size + pointSlots > MAX_SLOTS) problems.push(`${slots.size + pointSlots} skin slots (${pointSlots} of them points'): ${MAX_SLOTS} at most.`)
     if (variants.size > MAX_VARIANTS) problems.push(`${variants.size} variants: ${MAX_VARIANTS} at most.`)
@@ -371,11 +555,38 @@ export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), prob
         if (s.min !== null) o.min = s.min
         if (s.max !== null) o.max = s.max
         if (s.slice !== null) o.slice = s.slice
+        // NEW (T3): only when set (a slot without them is as before)
+        if (s.control) o.control = s.control
+        if (s.as) o.as = s.as
+        if (s.layer) o.layer = true
+        if (s.decor && !s.layer) o.decor = true
+        // NEW (G3)
+        if (s.states?.length) o.states = s.states.map(x => { const st = { name: x.name }; if (x.label) st.label = x.label; if (x.on) st.on = x.on; return st })
+        if (s.interactive) o.interactive = true
+        // NEW (R2): the variant option it's shown with (v-if on the context's variant): { variant, is }
+        const w = s.shownWith
+        if (w && variants.has(w.variant)) {
+            const opts = variants.get(w.variant).options
+            const is = w.is ?? (opts.length === 2 ? opts.find(o => o !== w.not) : undefined)
+            if (is && opts.includes(is)) o.when = { variant: w.variant, is }
+        }
         return o
     }
     const out = { v: 1, slots: {}, variants: {} }
     for (const [name, s] of slots) out.slots[name] = slotOut(s)
-    for (const [name, v] of variants) out.variants[name] = v.label !== null ? { label: v.label, options: v.options } : { options: v.options }
+    // NEW (2026-12-02): the values the widget exposes; a yes / no one is a state of every slot (set on the widget's
+    // root or an element around it: v-gem-values), unless the slot declares one of that name itself
+    if (declaredValues.size) {
+        out.values = {}
+        for (const [name, v] of declaredValues) out.values[name] = { label: v.label, kind: v.kind, min: v.min, max: v.max }
+        for (const o of Object.values(out.slots)) for (const [name, v] of declaredValues) {
+            if (v.kind !== 'yes-no' || (o.states ?? []).some(s => s.name === name)) continue
+            if ((o.states?.length ?? 0) >= MAX_ELEMENT_STATES) { problems.push(`@values ${name}: a slot has ${MAX_ELEMENT_STATES} states at most.`); continue }
+            ;(o.states ??= []).push({ name, label: v.label, on: 'the widget' })
+        }
+        if (problems.length) throw new SkinTagError(`the skin tags (README, "Skins"):\n  ${problems.join('\n  ')}`)
+    }
+    for (const [name, v] of variants) out.variants[name] = { label: v.label, options: v.options, labels: v.labels }   // CHANGED (R2): declared, with its options' labels
     // NEW (W5-2): only when there are some (a line without them is as before)
     if (pointSkins.points.size) {
         out.points = {}
@@ -404,7 +615,7 @@ export function writeManifestLine(file, manifest) {
  * The plugin: reads each .vue file's tags as it's loaded; .manifest(): the last build's (null: no tags).
  * CHANGED (W5-2): <entry> (the widget's entry.ts): its consumed points' skin names, read again on every bundle.
  */
-export function skinManifest({ root = process.cwd(), entry = null } = {}) {
+export function skinManifest({ root = process.cwd(), entry = null, declared = () => undefined, slots = () => undefined, values = () => undefined } = {}) {   // CHANGED (2026-12-02): values, the @values   // CHANGED (R2): declared, the <style skin> blocks' variants; (2026-12-01) slots, their @slot
     const tagsById = new Map()
     let manifest = null
     return {
@@ -414,13 +625,13 @@ export function skinManifest({ root = process.cwd(), entry = null } = {}) {
         buildStart() { manifest = null },
         transform(code, id) {
             if (id.includes('\0') || id.includes('?') || !id.endsWith('.vue')) return null
-            tagsById.set(id, skinTagsOf(code, id, root))
+            tagsById.set(id, skinTagsOf(code, id, root, slots() ?? new Map()))   // CHANGED (2026-12-01): the @slot
             return null
         },
         generateBundle(_options, bundle) {
             const ids = []
             for (const out of Object.values(bundle)) if (out.type === 'chunk') ids.push(...out.moduleIds)
-            try { manifest = manifestOf(tagsById, ids, entry ? pointSkinsOf(entry, root) : undefined) }
+            try { manifest = manifestOf(tagsById, ids, entry ? pointSkinsOf(entry, root) : undefined, declared() ?? new Map(), slots() ?? new Map(), values() ?? new Map()) }
             catch (e) { this.error(e instanceof SkinTagError ? e.message : String(e?.message ?? e)) }
         },
         manifest: () => manifest,

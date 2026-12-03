@@ -1,0 +1,155 @@
+/* Skin: Departure lounge
+   Author: GEM
+
+   The Clock 0.11.5's split-flap renderer, rebuilt as a plain GEM Shell skin (claude/plan-2026-12-01-proof-skins.md, P4).
+   The widget only gives a cell per character (digit-cell, holding digit); everything here is the skin's: the board, the
+   cards and their hinges, the label, and the flap: when a digit changes, the old card's top half falls over the hinge
+   (:changed, content: was, -gem-clip) and the new one shows under it. Lengths in em follow the digits' size.
+   Font: DejaVu Sans Condensed (Bitstream Vera licence, DejaVu changes public domain; carried). */
+
+@variant face digital;
+
+@font-face {
+    font-family: "DejaVu Sans Condensed";
+    src: url(skin-assets/DejaVuSansCondensed.ttf) format("truetype");
+    -gem-license: "Bitstream Vera License (DejaVu)";
+    -gem-license-url: "https://dejavu-fonts.github.io/License.html";
+}
+
+/* ── The clock's colours (0.11.5's departure lounge set) ── */
+:root {
+    --my-face-bg: linear-gradient(145deg, #6b4938 0%, #261b17 72%);
+    --my-panel: #171514;
+    --my-text: #f4ead8;
+    --my-secondary: #b7a388;
+    --my-highlight: #d8b36c;
+    --my-edge: #d2b18455;
+    --my-digit: #eee9dc;
+    --my-glow: #00000000;
+    --my-paper: #e4d4b8;
+    --my-ink: #332b25;
+    --my-rule: #725f4b55;
+    --my-mark: #9a3f32;
+    --my-today: #d7bd88;
+    --my-corners: 0.4;
+}
+
+/* ── The panel: grained wood, a dark inner frame ── */
+panel {
+    background-image: repeating-linear-gradient(92deg, #ffffff08 0px, #ffffff08 1px, #ffffff00 1px, #ffffff00 9px), linear-gradient(135deg, #51372b 0%, #1d1714 68%);
+    background-color: #1d1714;
+    border-color: #d2b18455;
+    box-shadow: inset 0 0 0 5px #17110e99, inset 0 1px 0 #f5d8ab44, 0 16px 34px #00000099;
+}
+/* Its maker's line, centred under the board */
+panel::after {
+    content: "GEM · ELECTROMECHANICAL";
+    -gem-anchor: bottom;
+    width: 80%;
+    height: 10px;
+    -gem-offset: 0 -3px;
+    color: #b7a388;
+    font-family: monospace;
+    font-weight: 700;
+    letter-spacing: 2px;
+    -gem-text-size: 70%;
+    text-align: center;
+}
+
+/* ── The row: the cards' font ── */
+digits {
+    color: var(--my-digit);
+    font-family: "DejaVu Sans Condensed";
+    font-weight: 400;
+    letter-spacing: normal;
+    -gem-text-size: 76%;
+    text-shadow: 0 2px 2px #000000;
+}
+/* The board the cards hang in: black, darker at its middle */
+digits::before {
+    content: "";
+    top: -0.16em;
+    right: -0.12em;
+    bottom: -0.16em;
+    left: -0.12em;
+    z-index: -1;
+    background-image: linear-gradient(180deg, #050505 0%, #181716 48%, #050505 52%, #0a0908 100%);
+    border: 1px solid #050504;
+    border-radius: 3px;
+    box-shadow: inset 0 0 16px #000000, 0 1px 0 #c8aa8055;
+}
+
+/* ── A card per digit, all one width; a colon or a dot stands between them on the board ── */
+digit-cell {
+    min-width: 0.78em;
+    text-align: center;
+}
+digit-cell:colon { min-width: 0.3em; }
+digit-cell:dot { min-width: 0.3em; }
+/* The card: two halves with a gap between them, a sheen on top */
+digit-cell::before {
+    content: "";
+    top: -0.08em;
+    right: 0.05em;
+    bottom: -0.08em;
+    left: 0.05em;
+    z-index: -1;
+    background-image: linear-gradient(180deg, #ffffff11 0%, #ffffff00 38%, #00000033 52%, #00000000 62%),
+        linear-gradient(180deg, #2c2a27 0%, #232120 49%, #0d0c0b 49%, #0d0c0b 51%, #22201d 51%, #1a1917 100%);
+    border: 1px solid #44403b;
+    border-radius: 4px;
+    box-shadow: inset 0 1px 0 #77746b55, inset 0 -1px 0 #000000, 0 3px 6px #000000bb;
+}
+/* Its hinge across the middle, the pins at its sides */
+digit-cell::after {
+    content: "";
+    -gem-anchor: center;
+    width: 0.74em;
+    height: 0.08em;
+    background-image: linear-gradient(90deg, #050505 0%, #050505 5%, #05050500 5%, #05050500 95%, #050505 95%, #050505 100%),
+        linear-gradient(180deg, #00000000 30%, #0a0a09 30%, #0a0a09 60%, #55514b88 60%, #55514b88 75%, #00000000 75%);
+}
+digit-cell:colon::before { content: none; }
+digit-cell:colon::after { content: none; }
+digit-cell:dot::before { content: none; }
+digit-cell:dot::after { content: none; }
+
+/* ── The flap: when a digit changes, the old card's top half falls over the hinge and the new digit shows under it;
+   the old bottom half stays until the falling top is edge-on, then the new one is there ── */
+digit { perspective: 320px; }
+@keyframes flap-fall {
+    0%        { rotate: x 0deg; opacity: 100%; }
+    49%       { rotate: x -88deg; opacity: 100%; }
+    50%, 100% { rotate: x -90deg; opacity: 0%; }
+}
+@keyframes flap-hold {
+    0%, 49%   { opacity: 100%; }
+    50%, 100% { opacity: 0%; }
+}
+digit:changed::before {
+    content: was;
+    -gem-clip: top;
+    -gem-anchor: center;
+    width: 0.68em;
+    height: 1.16em;
+    background-image: linear-gradient(180deg, #ffffff11 0%, #ffffff00 38%, #00000033 52%, #00000000 62%),
+        linear-gradient(180deg, #2c2a27 0%, #232120 49%, #0d0c0b 49%, #0d0c0b 51%, #22201d 51%, #1a1917 100%);
+    border-radius: 4px;
+    animation: flap-fall 380ms ease-in forwards;
+}
+digit:changed::after {
+    content: was;
+    -gem-clip: bottom;
+    -gem-anchor: center;
+    width: 0.68em;
+    height: 1.16em;
+    background-image: linear-gradient(180deg, #ffffff11 0%, #ffffff00 38%, #00000033 52%, #00000000 62%),
+        linear-gradient(180deg, #2c2a27 0%, #232120 49%, #0d0c0b 49%, #0d0c0b 51%, #22201d 51%, #1a1917 100%);
+    border-radius: 4px;
+    animation: flap-hold 380ms linear forwards;
+}
+
+/* A small clock (the toolbar's row too): no label, it would cover the time */
+@size s {
+    panel::after { content: none; }
+}

@@ -1,4 +1,4 @@
-import { createApp, h } from 'vue'
+import { createApp, h, readonly } from 'vue'
 import Widget from '../Widget.vue'
 import { setPreviewDrives, type DriveSnapshot, type DriveStats, type WidgetSdk } from './widgets-shim'
 
@@ -52,7 +52,6 @@ const sdk: WidgetSdk = {
   navigate: async () => ({ ok: true }),
   onHostChange: () => () => {},
   lifecycle: () => ({ keepInterval: () => () => {}, onResume: () => () => {} }),
-  settings: () => ({ values: { colorByUsage: params.get('color') !== 'off' } }),
 }
 
 function tooltipText(value: string | { content?: string; detail?: string } | undefined): string {
@@ -74,4 +73,12 @@ createApp({
     updated(el, binding) { el.title = tooltipText(binding.value) },
   })
   .provide('widgetSdk', sdk)
+  // 0.10.0: GEM Shell's context, as WidgetHost gives it (?color=off: the variant "Bar colours" One colour)
+  .provide('gemContext', readonly({
+    size: width < 240 || height < 240 ? 's' : width >= 360 && height >= 360 ? 'l' : 'm',
+    shape: width / height >= 7 / 5 ? 'wide' : width / height <= 5 / 7 ? 'tall' : 'square',
+    place: context,
+    variant: { bars: params.get('color') === 'off' ? 'one-colour' : 'by-space-used' },
+    box: { width, height },
+  }))
   .mount('#widget')

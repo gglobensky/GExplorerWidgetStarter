@@ -23,6 +23,9 @@
 //                                                    :root, html or body (the build doesn't scope them: they
 //                                                    change the whole of GEM Shell). Listed as 'page-wide'
 //                                                    (a preview/ folder, a page of its own, excepted).
+//   NEW (2026-12-01): a skin is left out (a .vue file's <style skin> blocks, *.skin.css files): it is the skin language,
+//                    not CSS: GEM Shell scopes it to the widget (its :root is the widget's own colours) and draws its
+//                    lengths and corners at the Appearance sizes and Roundness itself.
 //   widgets.skip.json (in the folder it runs from, if there): the widgets it lists are skipped (widgets/<name>).
 //
 // Exit code 1 when something is found (0 with --warn). No dependencies.
@@ -85,12 +88,18 @@ const hasPx = v => /(?:^|[^\w.])(?!0+(?:\.0+)?px)\d+(?:\.\d+)?px/.test(withoutVa
 const found = []
 for (const root of roots) {
     for (const f of files(root)) {
+        if (/\.skin\.css$/i.test(f)) continue   // NEW (2026-12-01): a skin file (above)
         const cssFile = extname(f) === '.css'
         const inPreview = /[\\/]preview[\\/]/.test(f)
         const lines = readFileSync(f, 'utf8').split(/\r?\n/)
         let inStyle = false
         let inOk = false
+        let inSkin = false   // NEW (2026-12-01): a <style skin> block (above)
         lines.forEach((line, i) => {
+            if (extname(f) === '.vue') {
+                if (/^\s*<style\b[^>]*\bskin\b/.test(line)) { inSkin = true; return }
+                if (inSkin) { if (/<\/style>/.test(line)) inSkin = false; return }
+            }
             if (/px-ok:begin/.test(line)) { inOk = true; return }
             if (inOk) { if (/px-ok:end/.test(line)) inOk = false; return }
             // --code-only: a .vue file's <style> blocks are the build's to adapt

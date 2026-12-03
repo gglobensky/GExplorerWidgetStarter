@@ -112,6 +112,18 @@ const currentCondition = computed(() =>
 const scene = computed(() =>
   report.value?.current.isDay === false ? "night" : currentCondition.value.kind,
 );
+/**
+ * 2.0.0 (2026-12-01): the sky behind the widget (the "Weather backdrop" setting), drawn by its skin.
+ * CHANGED (2.1.0, the skin API's new words): the widget's root says the weather now and whether it's night, two states
+ * at once ("rain night"): every slot inside can follow them (the sky, the text). Its skin darkens any weather at night
+ * by itself, and draws a clear or partly cloudy night as a look of its own (a pair: sky:sun:night). Unknown: none.
+ */
+const night = computed(() => report.value?.current.isDay === false);
+const weatherState = computed(() => {
+  const kind = currentCondition.value.kind;
+  if (!report.value || kind === "unknown") return undefined;
+  return night.value ? `${kind} night` : kind;
+});
 const updated = computed(() =>
   report.value
     ? new Intl.DateTimeFormat(locale, {
@@ -149,11 +161,7 @@ const {
   pageRatio: 1,
   minPageStep: 48,
 });
-const hostStyle = computed(() => ({
-  "--weather-base": props.theme?.bg || "var(--gex-widget-bg, #19222e)",   // 1.5.2: GEM Shell's public colours
-  "--weather-fg": props.theme?.fg || "var(--gex-fg, #edf3fa)",
-  "--weather-border": props.theme?.border || "var(--gex-border, #526477)",
-}));
+// 2.0.0 (2026-12-01): its colours are its skin's (@colours weather, below: --my-*); the theme prop's are gone
 const provider = createOpenMeteo(async (url) => {
   if (!sdk?.networkFetch)
     throw new Error(
@@ -502,9 +510,17 @@ onBeforeUnmount(() => {
       'is-flipping': !!flip || !!viewFlip,
     }"
     :data-scene="scene"
-    :style="hostStyle"
+    data-gem-skin="panel"
+    :data-gem-state="weatherState"
     aria-label="Weather"
   >
+    <!-- 2.0.0 (2026-12-01): the sky, its skin's: its far and near layers (sky's ::before and ::after), what falls or
+         shines (sky-fx), the lightning (sky-flash). 2.1.0: they follow the root's states (the weather, the night) -->
+    <div v-if="atmosphere" class="sky" aria-hidden="true">
+      <i class="sky-back" data-gem-skin-layer="sky" aria-hidden="true" />
+      <i class="sky-fx" data-gem-skin-layer="sky-fx" aria-hidden="true" />
+      <i class="sky-flash" data-gem-skin-layer="sky-flash" aria-hidden="true" />
+    </div>
     <!-- The strip: one grid row high, or the toolbar (1.3.0) -->
     <div v-if="strip" class="strip" :class="{ tiny: stripTiny }">
       <div
@@ -661,6 +677,7 @@ onBeforeUnmount(() => {
         <div class="current">
           <button
             class="temperature"
+            data-gem-skin="temperature"
             type="button"
             v-gex-tooltip="currentTip"
             :aria-label="`${temp(report?.current.temperature)}${unit}. ${currentTip.detail}`"
@@ -721,6 +738,7 @@ onBeforeUnmount(() => {
         </div>
         <div
           class="forecast-body"
+          data-gem-skin="forecast-panel"
           :class="flip"
           :style="{
             '--flip-out': `${90 * direction}deg`,
@@ -750,6 +768,7 @@ onBeforeUnmount(() => {
                 :key="day.date"
                 type="button"
                 class="day"
+                data-gem-skin="day"
                 v-gex-tooltip="dayTip(day)"
                 :aria-pressed="selected === index"
                 :aria-label="`${dayTip(day).content}. ${dayTip(day).detail}`"
@@ -793,3 +812,99 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped src="./weather.css"></style>
+
+<style skin>
+/* 2.0.0 (2026-12-01): Weather's look, what a skin changes: its colours, and the sky behind it (the "Weather backdrop"
+   setting). Its layout and sizes stay in weather.css. The sky's pictures: skin-assets/, made by
+   skin-assets/weather-scenes.py (each repeats exactly: moved by one period on a loop, no seam). */
+@colours weather "Weather" at(.weather) glass {
+    base "Background": fill var(--gex-widget-bg);
+    text "Text": theme(fg) on(base);
+    muted "Secondary text": theme(muted) on(base);
+    panel "Panels": theme(surface3);
+    edge "Edges": decor theme(border) on(base);
+    sun "Sun icon": decor #dca632 on(base);
+    cloud "Cloud icon": decor #77a5c2 on(base);
+    rain "Rain icon": decor #429bd0 on(base);
+}
+
+/* Its slots, and its states: the weather now and the night, on the widget's root (every slot inside follows them) */
+@slot panel "Weather" states(sun "Clear", partly "Partly cloudy", cloud "Overcast", fog "Fog", rain "Rain", snow "Snow", storm "Thunderstorm", night "Night");
+@slot temperature "Temperature";
+@slot forecast-panel "Forecast panel";
+@slot day "Forecast day";
+@slot sky "Sky";
+@slot sky-fx "Sun, rain and snow";
+@slot sky-flash "Lightning";
+
+/* The text reads on any sky */
+panel { text-shadow: 0 1px 3px #00000080; }
+temperature { font-variant-numeric: tabular-nums; }
+
+/* ── The sky: the moves (one period each: no seam) ── */
+@keyframes drift { from { translate: 0 0; } to { translate: -512px 0; } }
+@keyframes rain-far { from { translate: 0 0; } to { translate: -54px 300px; } }
+@keyframes rain-near { from { translate: 0 0; } to { translate: -79px 360px; } }
+@keyframes snow-far { from { translate: 0 0; } to { translate: 0 320px; } }
+@keyframes snow-near { from { translate: 0 0; } to { translate: 0 400px; } }
+@keyframes rays { from { rotate: 0deg; } to { rotate: 30deg; } }   /* one ray's turn (12 rays): a loop without a jump */
+@keyframes twinkle { 0%, 100% { opacity: 100%; } 40% { opacity: 70%; } 55% { opacity: 95%; } 80% { opacity: 75%; } }
+@keyframes flash { 0%, 84%, 87%, 89.5%, 100% { opacity: 0%; } 85% { opacity: 75%; } 86% { opacity: 20%; } 88% { opacity: 45%; } }
+
+/* Clear: a blue sky, the sun's glow in the corner, its rays turning slowly */
+sky:sun { background-image: radial-gradient(ellipse at 88% 0%, #fff3c8aa 0%, #ffd57a55 18%, #ffd57a00 45%), linear-gradient(180deg, #3d7fc2 0%, #6aa9de 60%, #9cc8ea 100%); }
+sky-fx:sun::before { content: ""; top: -360px; right: -360px; bottom: auto; left: auto; width: 720px; height: 720px; background-image: url(skin-assets/weather-sun-rays.png); animation: rays 20s linear infinite; }
+
+/* Partly cloudy: the sun, white clouds drifting (two layers, two speeds) */
+sky:partly { background-image: radial-gradient(ellipse at 88% 0%, #fff3c899 0%, #ffd57a44 18%, #ffd57a00 45%), linear-gradient(180deg, #4a83bd 0%, #74a8d6 70%, #9dc4e4 100%); }
+sky:partly::before { content: ""; top: -80px; left: 0; right: auto; bottom: auto; width: 2048px; height: 260px; background-image: url(skin-assets/weather-clouds-far.png); opacity: 55%; animation: drift 90s linear infinite; }
+sky:partly::after { content: ""; top: -110px; left: 0; right: auto; bottom: auto; width: 2048px; height: 320px; background-image: url(skin-assets/weather-clouds-near.png); opacity: 80%; animation: drift 50s linear infinite; }
+sky-fx:partly::before { content: ""; top: -360px; right: -360px; bottom: auto; left: auto; width: 720px; height: 720px; background-image: url(skin-assets/weather-sun-rays.png); opacity: 60%; animation: rays 20s linear infinite; }
+
+/* Overcast: grey, low clouds */
+sky:cloud { background-image: linear-gradient(180deg, #5e6f82 0%, #7d8d9e 60%, #95a3b1 100%); }
+sky:cloud::before { content: ""; top: -30px; left: 0; right: auto; bottom: auto; width: 2048px; height: 260px; background-image: url(skin-assets/weather-clouds-far-grey.png); filter: brightness(130%); animation: drift 90s linear infinite; }
+sky:cloud::after { content: ""; top: -40px; left: 0; right: auto; bottom: auto; width: 2048px; height: 320px; background-image: url(skin-assets/weather-clouds-near-grey.png); filter: brightness(120%); animation: drift 50s linear infinite; }
+
+/* Fog: two banks drifting apart */
+sky:fog { background-image: linear-gradient(180deg, #7f8c97 0%, #a3adb5 100%); }
+sky:fog::before { content: ""; top: -20px; left: 0; right: auto; bottom: auto; width: 2048px; height: 300px; background-image: url(skin-assets/weather-fog.png); opacity: 75%; animation: drift 100s linear infinite; }
+sky:fog::after { content: ""; top: 40px; left: 0; right: auto; bottom: auto; width: 2048px; height: 300px; background-image: url(skin-assets/weather-fog.png); opacity: 55%; animation: drift 60s linear infinite reverse; }
+
+/* Rain: grey clouds, rain falling in two depths */
+sky:rain { background-image: linear-gradient(180deg, #3c4a5c 0%, #56667a 70%, #6b7a8c 100%); }
+sky:rain::before { content: ""; top: -30px; left: 0; right: auto; bottom: auto; width: 2048px; height: 260px; background-image: url(skin-assets/weather-clouds-far-grey.png); animation: drift 80s linear infinite; }
+sky:rain::after { content: ""; top: -40px; left: 0; right: auto; bottom: auto; width: 2048px; height: 320px; background-image: url(skin-assets/weather-clouds-near-grey.png); filter: brightness(90%); animation: drift 45s linear infinite; }
+sky-fx:rain::before { content: ""; top: -300px; left: 0; right: auto; bottom: auto; width: 1280px; height: 600px; background-image: url(skin-assets/weather-rain-far.png); opacity: 60%; animation: rain-far 1100ms linear infinite; }
+sky-fx:rain::after { content: ""; top: -360px; left: 0; right: auto; bottom: auto; width: 1280px; height: 720px; background-image: url(skin-assets/weather-rain-near.png); opacity: 75%; animation: rain-near 700ms linear infinite; }
+
+/* Thunderstorm: dark clouds, rain, and now and then a soft flash */
+sky:storm { background-image: linear-gradient(180deg, #1f2733 0%, #323d4c 70%, #3f4a59 100%); }
+sky:storm::before { content: ""; top: -30px; left: 0; right: auto; bottom: auto; width: 2048px; height: 260px; background-image: url(skin-assets/weather-clouds-far-grey.png); filter: brightness(60%); animation: drift 70s linear infinite; }
+sky:storm::after { content: ""; top: -40px; left: 0; right: auto; bottom: auto; width: 2048px; height: 320px; background-image: url(skin-assets/weather-clouds-near-grey.png); filter: brightness(50%); animation: drift 40s linear infinite; }
+sky-fx:storm::before { content: ""; top: -300px; left: 0; right: auto; bottom: auto; width: 1280px; height: 600px; background-image: url(skin-assets/weather-rain-far.png); opacity: 60%; animation: rain-far 1000ms linear infinite; }
+sky-fx:storm::after { content: ""; top: -360px; left: 0; right: auto; bottom: auto; width: 1280px; height: 720px; background-image: url(skin-assets/weather-rain-near.png); opacity: 80%; animation: rain-near 650ms linear infinite; }
+sky-flash:storm::before { content: ""; inset: 0; background-image: radial-gradient(ellipse at 30% 10%, #f4f8ff 0%, #d4e2ffaa 40%, #c8d8ff00 85%); opacity: 0%; animation: flash 9s linear infinite; }
+
+/* Snow: soft white clouds, flakes falling in two depths */
+sky:snow { background-image: linear-gradient(180deg, #8195a8 0%, #a7b6c4 70%, #c4cfd9 100%); }
+sky:snow::before { content: ""; top: -30px; left: 0; right: auto; bottom: auto; width: 2048px; height: 260px; background-image: url(skin-assets/weather-clouds-far.png); filter: brightness(95%); animation: drift 110s linear infinite; }
+sky:snow::after { content: ""; top: -40px; left: 0; right: auto; bottom: auto; width: 2048px; height: 320px; background-image: url(skin-assets/weather-clouds-near.png); filter: brightness(90%); opacity: 70%; animation: drift 70s linear infinite; }
+sky-fx:snow::before { content: ""; top: -320px; left: 0; right: auto; bottom: auto; width: 1280px; height: 640px; background-image: url(skin-assets/weather-snow-far.png); opacity: 80%; animation: snow-far 14s linear infinite; }
+sky-fx:snow::after { content: ""; top: -400px; left: 0; right: auto; bottom: auto; width: 1280px; height: 800px; background-image: url(skin-assets/weather-snow-near.png); animation: snow-near 9s linear infinite; }
+
+/* The night darkens any weather by itself, a navy wash over its sky (the rain and snow, a layer above, stay bright) */
+sky:night { filter: brightness(60%); -gem-tint: #0b1640b3; }
+
+/* A clear night is a look of its own (a pair: sun and night together): deep blue, stars twinkling, a few faint clouds */
+sky:sun:night { filter: brightness(100%); background-image: radial-gradient(ellipse at 80% 8%, #dfe6ff33 0%, #dfe6ff00 30%), linear-gradient(180deg, #0b1430 0%, #16244a 65%, #24345e 100%); }
+sky:sun:night::before { content: ""; top: 0; left: 0; right: auto; bottom: auto; width: 1280px; height: 360px; background-image: url(skin-assets/weather-stars.png); animation: twinkle 6s ease-in-out infinite; }
+sky:sun:night::after { content: ""; top: -110px; left: 0; right: auto; bottom: auto; width: 2048px; height: 320px; background-image: url(skin-assets/weather-clouds-near-grey.png); opacity: 30%; filter: brightness(60%); animation: drift 70s linear infinite; }
+sky-fx:sun:night::before { content: none; }
+
+/* A partly cloudy night (back since 2.1.0): the stars, and more clouds passing */
+sky:partly:night { filter: brightness(100%); background-image: radial-gradient(ellipse at 80% 8%, #dfe6ff22 0%, #dfe6ff00 30%), linear-gradient(180deg, #0d1733 0%, #19274d 65%, #27375f 100%); }
+sky:partly:night::before { content: ""; top: 0; left: 0; right: auto; bottom: auto; width: 1280px; height: 360px; background-image: url(skin-assets/weather-stars.png); opacity: 80%; animation: twinkle 6s ease-in-out infinite; }
+sky:partly:night::after { content: ""; top: -110px; left: 0; right: auto; bottom: auto; width: 2048px; height: 320px; background-image: url(skin-assets/weather-clouds-near-grey.png); opacity: 50%; filter: brightness(60%); animation: drift 60s linear infinite; }
+sky-fx:partly:night::before { content: none; }
+</style>

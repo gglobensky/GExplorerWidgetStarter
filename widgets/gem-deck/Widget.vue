@@ -10,6 +10,7 @@ import ExpandedLayout from './ExpandedLayout.vue'
 
 import {
     FileRefData,
+    useGemContext,
     type WidgetSdk,
     type WidgetMenuItemMessage,
 } from 'gexplorer/widgets'
@@ -52,9 +53,9 @@ const expandedLayoutRef = ref<InstanceType<typeof ExpandedLayout> | null>(null)
 
 // Bound to this instance by the host (sandbox C3b): no id passed.
 const sdk = inject<WidgetSdk>('widgetSdk')
-if (!sdk?.messaging) throw new Error('[local-player] widgetSdk.messaging is not available')
+if (!sdk?.messaging) throw new Error('[gem-deck] widgetSdk.messaging is not available')
 const { send, on, cleanup } = sdk.messaging()
-if (!sdk.ui) throw new Error('[local-player] widgetSdk.ui is not available')
+if (!sdk.ui) throw new Error('[gem-deck] widgetSdk.ui is not available')
 // Snackbars through this instance's ui(): the host shows the widget's name with them.
 const ui = sdk.ui()
 // The drop helper of this widget's SDK: it says which widget receives (the free
@@ -78,7 +79,7 @@ watch(() => state.queue.value.length, n => {
 })
 
 // ===== HEADER STATUS =====
-// The sidebar's header shows the song: "Local Player · Song" ("Paused · Song").
+// The sidebar's header shows the song: "GEM Deck · Song" ("Paused · Song").
 // Kept up to date by the music element's own events (bound once per element), so it
 // goes on while no view is mounted: collapsed in the sidebar, the job playing on.
 function bindHeaderStatus() {
@@ -119,7 +120,7 @@ const stopWhenPending = jobs.whenPending('playback', p => {
 })
 
 async function resumeAt(index: number, position: number, playing: boolean) {
-    console.log('[local-player] resuming', { index, track: state.queue.value[index]?.name, position, playing })
+    console.log('[gem-deck] resuming', { index, track: state.queue.value[index]?.name, position, playing })
     await play(index)
     if (position > 1) await seekWhenReady(position)
     if (!playing) pause()
@@ -140,7 +141,7 @@ function seekWhenReady(position: number): Promise<void> {
             if (timer) clearTimeout(timer)
             if (el.src === src) {
                 try { el.currentTime = position } catch { /* not seekable */ }
-                console.log('[local-player] resumed at', { asked: position, now: el.currentTime, ready: el.readyState })
+                console.log('[gem-deck] resumed at', { asked: position, now: el.currentTime, ready: el.readyState })
             }
             resolve()
         }
@@ -206,9 +207,9 @@ watch(() => props.placement?.resizePhase, (phase) => {
 })
 // ---------------------------------------------------------------------------
 
-const hostContext = computed<'grid' | 'sidebar' | 'embedded'>(() =>
-    props.placement?.context ?? props.context ?? 'sidebar'
-)
+// 1.3.0 (2026-12-02): GEM Shell's context (the widget contract); the old hostContext was unused
+const gem = useGemContext()
+void gem
 
 const hostLayout = computed<string>(() =>
     // Priority order:
@@ -420,10 +421,21 @@ function prev() {
     state.playlists.prev(state.sel, state.music).then(afterRackMove)
 }
 
-function seek(e: Event) {
-    if (!state.duration.value) return
-    const v = parseFloat((e.target as HTMLInputElement).value)
-    state.music.currentTime = v * state.duration.value
+/**
+ * 1.4.0 (2026-12-02): the values GEM Deck exposes to skins (the <style skin> block's @values; v-gem-values on its
+ * root): whether it plays, how far the track has played, the volume, the speed. A skin turns reels with them.
+ */
+const skinValues = computed(() => ({
+    playing: !!state.isPlaying.value,
+    progress: state.duration.value ? Math.min(1, Math.max(0, state.currentTime.value / state.duration.value)) : 0,
+    volume: Number(state.volume.value ?? 0),
+    speed: Number(state.playbackRate.value ?? 1),
+}))
+
+/** 1.3.0: a fraction of the track (Timeline.vue), was the range input's event. */
+function seek(fraction: number) {
+    if (!state.duration.value || !Number.isFinite(fraction)) return
+    state.music.currentTime = Math.min(1, Math.max(0, fraction)) * state.duration.value
 }
 
 function adjustSpeed(delta: number) {
@@ -509,7 +521,7 @@ async function handleDrop(payload: any) {
     try {
         refs = await resolveDropRefs(payload)
     } catch (err: any) {
-        console.warn('[local-player] drop not resolved:', err)
+        console.warn('[gem-deck] drop not resolved:', err)
         ui.snack({
             id: 'drop',
             dedupe: 'replace',
@@ -600,7 +612,7 @@ function hydrateFromHandle() {
 let resizeObserver: ResizeObserver | null = null
 
 onMounted(async () => {
-    console.log('[local-player] mounted with sourceId:', props.sourceId)
+    console.log('[gem-deck] mounted with sourceId:', props.sourceId)
     state.music.addEventListener('play', onMediaPlay)
     state.music.addEventListener('pause', onMediaPause)
     state.music.addEventListener('timeupdate', onTimeUpdate)
@@ -649,9 +661,9 @@ onMounted(async () => {
 
 
 async function onWidgetAction(msg: any) {
-    console.log('[local-player] handler fired, sourceId:', props.sourceId)
+    console.log('[gem-deck] handler fired, sourceId:', props.sourceId)
     if (msg.topic !== 'widget:action') return
-    console.log('[local-player] widget:action received', msg.payload)
+    console.log('[gem-deck] widget:action received', msg.payload)
 
     const { actionId, tokens, args } = msg.payload
     // The selection's audio files and playlists (the host filtered it by the actions'
@@ -702,7 +714,7 @@ async function onMenuItem(m: WidgetMenuItemMessage) {
         case 'open': await playlist.openPlaylistViaDialog(); break
         case 'save': await playlist.savePlaylist(); break
         case 'clear': await playlist.confirmClearQueue(); break
-        default: console.warn('[local-player] unknown menu item', m.itemId)
+        default: console.warn('[gem-deck] unknown menu item', m.itemId)
     }
 }
 
@@ -739,6 +751,7 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
     ref="widgetRootEl"
     v-gex-drop="'queue'"
     class="widget-root"
+    v-gem-values="skinValues"
     @contextmenu="onPlayerMenu"
     :style="{ '--widget-w': (containerWidth || hostWidth) + 'px' }"
   >
@@ -821,4 +834,130 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
   height: 100%;
   min-height: 0;
 }
+</style>
+
+<style skin>
+/* GEM Deck's look, what a skin changes (1.3.0, 2026-12-02): its colours (the theme's), the panel, buttons, the
+   timeline (band, line, played part, needle), the queue (its name bar, rows, the playing one, the drag marks) and the
+   small layout's strip. Today's look as its default skin; layout stays in the layouts' CSS. A skin may make it a
+   cassette deck, and the small layout a radio. */
+@colours deck "GEM Deck" at(.player-root, .compact) glass {
+    base "Background": fill theme(surface2);
+    field "Bars and strips": fill theme(bg) on(base);
+    raised "Buttons, hovered": fill theme(surface3) on(base);
+    text "Text": theme(fg) on(base);
+    edge "Lines": decor theme(border) on(base);
+    accent "Highlight": control theme(accent) on(base);
+}
+
+/* 1.4.0: the values it exposes (set on its root: v-gem-values); a skin uses them as states (:playing) or with from() */
+@values deck "GEM Deck" {
+    playing "Playing": yes/no;
+    progress "Track played": 0 to 1;
+    volume "Volume": 0 to 1;
+    speed "Playback speed": 0.25 to 3;
+}
+
+/* Its slots */
+@slot panel "Player" states(drop-target "A drop goes here", pressing "A row pressed");
+@slot panel.compact "Player (small)";
+@slot button "Buttons" states(on "Turned on", loading "Loading");
+@slot button.play "Play / pause";
+@slot button.previous "Previous track";
+@slot button.next "Next track";
+@slot button.speed "Speed";
+@slot button.shuffle "Shuffle";
+@slot button.repeat "Repeat";
+@slot button.volume "Volume";
+@slot button.add "Add files (small)";
+@slot icon-button "Small buttons";
+@slot icon-button.remove "Remove from the queue";
+@slot time "Times";
+@slot band "Timeline" states(dragging "Being dragged");
+@slot band-track "Timeline's line";
+@slot band-fill "Timeline, played";
+@slot needle "Timeline's needle";
+@slot queue-head "Queue name bar";
+@slot row "Queue rows" states(current "Playing", missing "Can't be played", dragged "Being moved");
+@slot row.head "Queue column titles";
+@slot row-title "Track names";
+@slot row-number "Track numbers";
+@slot row-length "Track lengths";
+@slot strip "Title strip (small)";
+@slot note "Empty queue";
+
+@keyframes deck-pulse { 0% { opacity: 100%; } 50% { opacity: 60%; } 100% { opacity: 100%; } }
+@keyframes deck-in { 0% { opacity: 0; } 100% { opacity: 100%; } }
+@keyframes deck-out { 0% { opacity: 100%; } 100% { opacity: 0; } }
+
+/* ── The panel ── */
+panel { border-color: var(--my-edge); border-radius: 8px; }
+panel:drop-target { border-color: var(--my-accent); border-style: dashed; }
+panel.compact { border-color: #00000000; border-radius: 0; }
+
+/* ── Buttons ── */
+button {
+    background-color: var(--my-base);
+    border: 1px solid var(--my-edge);
+    border-radius: 6px;
+    color: var(--my-text);
+    transition: 120ms ease;
+}
+button:hover { background-color: var(--my-raised); border-color: var(--my-accent); }
+button:disabled { opacity: 50%; }
+button:on { color: var(--my-accent); }
+button.play { border-color: var(--my-accent); box-shadow: inset 0 0 0 1px var(--my-accent); }
+button.play:on { color: var(--my-text); }
+button.play:loading { animation: deck-pulse 600ms ease-in-out infinite; }
+icon-button {
+    background-color: var(--my-base);
+    border: 1px solid var(--my-edge);
+    border-radius: 4px;
+    color: var(--my-text);
+    transition: 120ms ease;
+}
+icon-button:hover { background-color: var(--my-raised); border-color: var(--my-accent); }
+
+/* ── The timeline ── */
+time { opacity: 80%; }
+band:focus-visible { outline: 2px solid var(--my-accent); outline-offset: 2px; }
+band-track { background-color: mix(var(--my-text) 25%, transparent); border-radius: 2px; }
+band-fill { background-color: var(--my-accent); border-radius: 2px; }
+needle { background-color: var(--my-accent); border-radius: 50%; box-shadow: 0 0 0 2px var(--my-base); transition: 120ms ease; }
+needle:hover { scale: 115%; }
+
+/* ── The queue ── */
+queue-head { background-color: var(--my-field); border: 1px solid var(--my-edge); border-radius: 6px; transition: 120ms ease; }
+queue-head:hover { background-color: var(--my-raised); }
+row {
+    background-color: var(--my-base);
+    box-shadow: inset 0 1px 0 mix(var(--my-text) 5%, transparent);
+    transition: 120ms ease;
+    -gem-glide: 160ms ease-out;
+}
+row.head { box-shadow: none; }
+row:selected::after {   /* a ring inside its edge (the playing row's mark is ::before) */
+    content: ""; top: 0; right: 0; bottom: 0; left: 0;
+    border: 2px solid var(--my-accent);
+}
+row:current {
+    background-image: linear-gradient(90deg, mix(var(--my-accent) 10%, transparent), #00000000 60%);
+    box-shadow: inset 0 0 0 1px mix(var(--my-accent) 28%, transparent);
+}
+row:current::before {
+    content: ""; top: 0; right: auto; bottom: 0; left: 0; width: 3px;
+    background-color: var(--my-accent); border-radius: 2px;
+}
+row:missing { opacity: 70%; }
+row:dragged { box-shadow: 0 10px 28px #00000047, inset 0 0 0 2px var(--my-accent); }
+row:pressing:hover { background-color: mix(var(--my-accent) 12%, transparent); box-shadow: inset 0 0 0 1px var(--my-accent); }
+row:arrived { animation: deck-in 200ms ease-out; }
+row:leaving { animation: deck-out 150ms ease-in forwards; }
+row-title:current { font-weight: 600; color: mix(var(--my-accent) 25%, var(--my-text)); }
+row-number { opacity: 60%; }
+row-length { opacity: 80%; }
+
+/* ── The small layout ── */
+strip { background-color: var(--my-field); border: 1px solid var(--my-edge); border-radius: 6px; }
+note { opacity: 85%; }
 </style>

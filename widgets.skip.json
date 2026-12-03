@@ -11,5 +11,8 @@
   ],
   "paused": [
     "gexchange"
+  ],
+  "renamed": [
+    "local-player"
   ]
 }

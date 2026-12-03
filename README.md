@@ -66,7 +66,8 @@ Then build GEM Shell in Release: it ships everything in `public/runtime-widgets`
 ## Adding a widget
 
 Create `widgets/<type>/entry.ts` with `id: '<type>'` (lowercase letters, digits and dashes) and
-copy a `tsconfig.json` from another widget. `npm run build -- <type>` finds it.
+copy a `tsconfig.json` from another widget. `npm run build -- <type>` finds it. A whole small widget to start
+from (entry.ts, a component, its look): [Writing a widget's look](#writing-a-widgets-look).
 
 ## Places
 
@@ -628,10 +629,12 @@ contexts: {
 - A hub is a grid of cells whose size follows the window and the user's rows and columns. Your pixels are turned into
   cells when the user **adds** you or **resizes** you in Edit Layout, rounded **up** (never short of your minimum).
   Saved layouts are in cells and never move by themselves: a smaller window later, or more rows, can still make your
-  box smaller than your minimum. Plan a compact layout (container queries) or let content scroll (`<gex-scroll-area>`).
+  box smaller than your minimum. Plan a compact layout (`useGemContext().size` and `.shape`) or let content scroll
+  (`<gex-scroll-area>`).
 - A minimum larger than the whole hub gets the whole hub.
 - `{ cols, rows }` (cells) still works but is deprecated; both given, the stricter wins.
-- Your real box: `placement.size.width / height` (px), with `cols / rows`.
+- Your real box: `useGemContext().box` (px at 100 % text; [Writing a widget's look](#writing-a-widgets-look)), and
+  `placement.size` (`width / height`, `cols / rows`).
 
 ## Several permissions in one question
 
@@ -861,105 +864,474 @@ backgrounds" (now Appearance ▸ General ▸ Hubs & grid), and per hub in Edit L
 
 (GEM Corkboard fades its cork this way; its bar and notes stay.)
 
-## Colours the user can change (`customize`)
+## Writing a widget's look
 
-GEM Shell 2026-11-18. Declare the colours of your widget the user may change. Appearance lists them under your
-widget's name, and the user can also click them on screen (☰ ▸ Customize a part…). They're part of the **theme**: every
-copy of your widget follows, a theme someone shares carries them, and switching theme switches them. One copy can also
-have its own colours (Edit Layout ▸ ⋮ ▸ Personalize this copy…).
+GEM Shell 2026-11-30 (the widget contract: GEM Shell's `claude/widget-contract-refactor-design.md`). A widget is a
+plain Vue component. GEM Shell tells it where it is (`useGemContext()`), and its look sits in its own `.vue` files,
+in a `<style skin>` block beside `<style scoped>`. That block is the widget's **default skin**: what it wears when the
+user chooses no skin, and what every other skin is drawn over. There is no `skin.css` and no `customize` in
+`entry.ts` any more (a widget that still has them stops the build and says where they go).
+
+A whole widget, to start from:
 
 ```ts
-// entry.ts (types: WidgetCustomizeGroup, WidgetCustomizeValue)
-customize: [
-  { id: 'usage', label: 'Usage bar', values: [
-      { name: 'usage-fill',  label: 'Fill',  designed: 'accent', textOn: 'usage-track', kind: 'decor' },
-      { name: 'usage-track', label: 'Track', designed: 'surface3' },
-  ] },
-],
+// widgets/gauge/entry.ts
+import Widget from './Widget.vue'
+export default {
+  api: '1.0', id: 'gauge', version: '0.1.0', license: 'PolyForm-Noncommercial-1.0.0',
+  Component: Widget,
+  sizes: { s: { below: { width: 160, height: 120 } }, l: { from: { width: 400, height: 260 } } },   // optional
+  contexts: { grid: { minSize: { width: 120, height: 90 }, defaultSize: { width: 240, height: 160 } } },
+}
+```
+
+```vue
+<!-- widgets/gauge/Widget.vue -->
+<script setup lang="ts">
+import { useGemContext } from 'gexplorer/widgets'
+const ctx = useGemContext()
+const value = 72
+</script>
+
+<template>
+  <section class="gauge" :class="`shape-${ctx.shape}`">
+    <div v-if="ctx.variant.style === 'ring'" class="ring" data-gem-skin="ring">{{ value }}%</div>
+    <div v-else class="bar" data-gem-part="meter"><div class="fill" :style="{ width: `${value}%` }" /></div>
+    <span v-if="ctx.size !== 's'" class="caption" data-gem-skin="caption">Disk</span>
+  </section>
+</template>
+
+<style scoped>
+/* structure: layout, sizes, text sizes, what your code needs */
+.gauge { display: grid; place-items: center; gap: 6px; height: 100%; padding: 8px; box-sizing: border-box; }
+.shape-wide .gauge { grid-auto-flow: column; }
+.ring { width: min(80cqw, 80cqh); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; font-size: 18px; }
+.bar { width: 100%; height: 8px; border-radius: 99px; background: var(--my-track); overflow: hidden; }
+.fill { height: 100%; background: var(--my-fill); }
+.caption { font-size: 12px; }
+</style>
+
+<style skin>
+/* what a skin may change */
+@variant style "Style": bar "Bar", ring "Ring";
+
+@colours meter "Meter" at(.gauge) glass {
+    face "Background": fill var(--gex-widget-bg);
+    fill "Fill": decor theme(accent) on(track) when(style bar);
+    track "Track": theme(surface3);
+    ink "Text": theme(fg) on(face);
+}
+
+ring { background-color: theme(surface2); border: 4px solid theme(border); color: var(--my-ink); }
+ring:hover { filter: brightness(110%); }
+caption { color: theme(muted); letter-spacing: 1px; text-transform: uppercase; }
+</style>
+```
+
+### Where you are: `useGemContext()`
+
+```ts
+import { useGemContext } from 'gexplorer/widgets'
+const ctx = useGemContext()
+// ctx.size     's' | 'm' | 'l'        your size class (below)
+// ctx.shape    'wide' | 'tall' | 'square'   wide from 7:5, tall from 5:7
+// ctx.place    'grid' | 'sidebar' | 'toolbar' | 'embedded' | 'dialog' | 'window'
+// ctx.variant  { style: 'ring', ... }   the option of each variant your skin chose (each declared one has a value)
+// ctx.box      { width, height }        your box at 100 % text
+```
+
+- **GEM Shell is the one source of truth.** It's reactive (a resize, a skin change, the Skins page's stage update it),
+  and the same values are on your host for CSS and skins: `[data-gem-size="s"]`, `[data-gem-shape="wide"]`,
+  `[data-gem-context="toolbar"]`, `[data-gem-variant-style="ring"]`. Read the context rather than measuring yourself,
+  and don't write `data-gem-size` on your own elements.
+- **`sizes`** in `entry.ts` (optional; px at 100 % text): S when either side is below `s.below`, L when both reach
+  `l.from`, else M. Leave a class out for GEM Shell's (S under 240 px on a side, L from 360 px on both).
+- **Your other decisions stay your own code** on `ctx.box` (the Clock's calendar page from 150 x 72, Drives' card
+  densities). They are behaviour, not size classes.
+- **`ctx.shape`** replaces container queries on your own container for the big layout choices (face beside the
+  information, or above it).
+
+### Variants: choices rendered with `v-if`
+
+```html
+<AnalogFace v-if="ctx.variant.face === 'analog'" />
+<DigitalFace v-else />
+```
+
+- **Declare it** in a `<style skin>` block: `@variant face "Face": digital "Digital", analog "Analog";` (2-8 options;
+  labels in quotes; the first is the default, shown when no skin chooses).
+- **Render only the chosen option.** GEM Shell hides nothing: the option not chosen isn't in the page, so what's shared
+  (a date) is written once.
+- **The build reads which slots sit under which option** from `v-if` / `v-else-if` on `<x>.variant.<name> ===
+  '<option>'` (or `!==`), and from a `v-else` after one. The Skins page greys a slot whose option isn't on the stage
+  ("not on the stage: shown with Face: Analog").
+- `data-gem-skin-variant`, `-option` and `-variant-label` are gone (the build says so).
+
+### Tags: what a skin can reach
+
+`data-gem-skin="<name>"` on an element makes it a **slot**: your skin rules name it, and a skin can give it a picture,
+colours, borders, text looks.
+
+| Tag | What |
+|---|---|
+| `data-gem-skin="<name>"` | an **image slot** |
+| `data-gem-skin-frame="<name>"` | a **frame**: a 9-slice picture (corners kept, edges stretched), for buttons and panels |
+| `data-gem-skin-size="<min>-<max>"` | the size it shows at, in CSS px (or `"<max>"`; none: 16-512). A skin's picture is kept at twice max, and refused under min |
+| `data-gem-skin-slice="<n>"` or `"<t> <r> <b> <l>"` | a frame's default slice, in your own picture's pixels |
+| `data-gem-skin-label="<text>"` | its name on the Skins page (none: its name in words, "hand-hour" → "Hand hour"). Better: once, in `@slot` (below) |
+| `data-gem-control="<kind>"` | one of **GEM Shell's controls**: `button`, `button-primary`, `field`, `select`, `check`, `switch`, `tab`, `link`. All your elements of one kind are one slot, `gem-<kind>`, drawn in GEM Shell's own look first. Not with `data-gem-skin` on the same element |
+| `data-gem-skin-kind="<kind>"` | on `data-gem-skin`: your own slot, edited like that control (and given its states) |
+| `data-gem-skin-layer="<name>"` | an **empty element you place for art** (`aria-hidden="true"`, nothing inside): never takes the pointer, its opacity down to 0 %. 16 a widget |
+| `data-gem-skin-decor` | on `data-gem-skin`: a non-interactive slot (a ghost digit): its opacity may go to 0 % |
+| `data-gem-skin-states="<name>[=<label>], …"` | the states an element can be in (below) |
+| `data-gem-part="<group>"` | the elements of a colour group, for ☰ ▸ Customize a part… (or `at()` on the group) |
+| `:data-gem-key="<id>"` | (2026-12-02) **who an element is**, from your data (as Vue's `:key`, usually beside it): a skin's `:arrived`, `:leaving` and `-gem-glide` follow it (below, Motion). It counts for the slots at or inside it |
+
+- **Names**: `[a-z][a-z0-9-]`, 40 characters at most; 64 slots and 16 variants a widget. `gem-` is GEM Shell's.
+- **A sub-slot, `<slot>.<name>`** (2026-12-01): one element of a slot with a look of its own, `data-gem-skin="icon-button.record"`.
+  It is its parent's look with its own changes on top, state by state and field by field, so a skin's change to
+  `icon-button` reaches every record button except where `icon-button.record` says otherwise. It takes its parent's
+  kind, states and whether a user acts on it; one level only; the parent needn't be tagged itself. Use it instead of
+  keeping a colour in your scoped CSS (a skin rule always wins there).
+- **The same name in several places** is one slot. Written differently (another kind, size, slice or label), the build
+  stops and says where.
+- **Write the values as they are.** A bound one (`:data-gem-skin="name"`) stops the build. Elements made by `v-for` all
+  take the slot's look.
+- **Whether a user acts on it** is read from the element (a button, a link, a field, a role, a `tabindex`, a click
+  handler): a skin can't hide those.
+- **Built-in states** need nothing: `:hover`, `:active`, `:disabled` (and `aria-disabled="true"`), focused
+  (`:focus-visible`), selected (`aria-selected`, `aria-pressed`, `aria-current`), checked (`:checked`,
+  `aria-checked`). Being accessible is how you get them.
+- **A decoration follows its button** (2026-12-02): a `data-gem-skin-decor` slot (or a layer) is hovered and pressed
+  with the nearest element around it a user acts on (a button, a link, a tab…), so `star:hover` brightens the star
+  while its favorite is under the pointer.
+
+### The look block: `<style skin>`
+
+One block per `.vue` file at most, plain (no `scoped`, `module` or `lang`). The build collects every file's block
+into your default skin (`default.gemskin`, beside `index.js`), and takes the blocks out of the components: they are
+GEM Shell's to draw, not the browser's. A block starts a line (`<style skin>` at the start of a line), as Vue's blocks
+are written.
+
+**What goes where, one rule:** what a skin may change (paint, borders, shadows, effects, text looks, decorations)
+goes in the skin block; layout, sizes and text sizes go in your scoped CSS (Appearance's text size and roundness
+always reach them). The skin block's selectors are **your slot names**, not your classes.
+
+**If the skin can't say something, ask for it.** Don't keep paint in your scoped CSS, or a second element, to get
+around the skin language: tell GEM Shell's maintainers what you couldn't say. The language grows from those requests
+(sub-slots, `@slot`, your own colours, tints and pairs all came from converting GEM Shell's own widgets).
+
+#### Your slots, declared once: `@slot`
+
+```css
+@slot tool-button "Toolbar button" states(open "Details open");
+@slot icon-button "Small buttons" states(on "Turned on");
+@slot icon-button.record "Record button";
+```
+
+Each slot's label and the states it can be in (your own, below), written once: its elements carry only
+`data-gem-skin="tool-button"` and the binding of the state it's in now, `:data-gem-state="open ? 'open' : undefined"`.
+As if written on each of its tags: the states reach the slots inside it too. A tag may still say them, the same, or
+the build stops; a slot declared and never tagged stops it too (a name mistyped). Elements around slots that aren't
+slots (a card holding several) keep `data-gem-skin-states` on themselves.
+
+**One binding per state.** The state an element is in is `:data-gem-state`, nothing else: your scoped CSS reads
+`[data-gem-state~="open"]`, not a second `:class="{ open }"`.
+
+#### Colours the user can change: `@colours`
+
+```css
+@colours <group> "<Label>" [at(<selector>, ...)] [glass | glass(<colour>)] [when(<variant> <option>)] {
+    <name> "<Label>": [fill | control | decor] theme(<key>) | var(--gex-...) | #rrggbb [on(<colour>)] [when(<variant> <option>)];
+    <name> "<Label>": ratio of(radius) <number>;
+}
+```
+
+- Each colour is `var(--my-<name>)` everywhere in your widget (scoped CSS and skin rules). GEM Shell always sets it on
+  your host: no fallback needed. `--my-` is reserved for this.
+- **The designed value**: a palette key, `theme(surface2)` (`bg`, `surface1`-`surface3`, `sunken`, `fg`, `muted`,
+  `border`, `accent`, `onAccent`, `danger`, `success`, `warning`, `info`, `cat1`-`cat6`), or a `--gex-` variable
+  (`var(--gex-widget-bg)`). Your widget follows every theme by itself. Or (2026-12-01) **a colour of your own**,
+  `#rrggbb`: the same in every theme (a brass gauge's, a graph's series); a theme or the user may still change it.
+- **A colour from data** (2026-12-01), `<name> "<Label>": data;`: one your widget gives per element, from its data (a
+  page's colour its user picked): set it on the element, `:style="{ '--my-page': page.color }"`, and your skin rules
+  use it like any other (`page:current { border-color: mix(var(--my-page) 60%, transparent); }`). It isn't in
+  Customize (neither the user nor a theme sets it); a skin restyles the elements, each keeps its own colour.
+- **The kind** joins the readability check (Appearance's Fix, Surprise me): `fill` (may be a gradient: use it as a
+  `background`), `control`, `decor`; none: text, the strictest. **`on(<colour>)`** is what it's read on.
+- **Corners**: `corners "Corners": ratio of(radius) 0.875;` is a ratio of GEM Shell's radius (Roundness): 0 square, 1
+  GEM Shell's own, up to 4. GEM Shell gives it as a length: `border-radius: var(--my-corners)`.
+- **`at()`**: the group's elements (Customize a part… finds them), as `data-gem-part="<group>"` does.
+- **`glass`**: the group's elements can turn to glass over a wallpaper when the theme makes widgets glass (tinted with
+  `--gex-surface`); `glass(<colour>)` tints it with that colour. A skin or the user can keep it solid (Skins page ▸
+  Colours ▸ Can be glass).
+- **`when(<variant> <option>)`**: the colour counts only while that option shows (greyed otherwise on the Skins page
+  and Appearance). On a group, for all its colours; on a colour, for that one. Without it, the build reads it from
+  your skin rules: a colour whose every use is in slots under one option counts with that option. Say it yourself when
+  the colour is used in scoped CSS under a `v-if` (Drives' bar fills).
+- **Who sets it**, the most specific last: as you designed it < the skin the widget wears < the theme's change < a
+  copy's own skin < the copy's own colours.
+- **Keep names across versions.** Themes and skins store colours by them.
+- 20 groups, 40 colours a group.
+
+#### Slot rules
+
+```css
+tile {                                   /* a slot, its normal state */
+    background-color: theme(surface2);
+    background-image: linear-gradient(to bottom, #ffffff14, #ffffff00);   /* layers over the fill (up to 3) */
+    border: 1px solid theme(border);
+    border-radius: 8px;                  /* px: follows Roundness; % (50%): a shape, kept */
+    box-shadow: 0 2px 6px #0000004d;     /* up to 4, inset too */
+    transition: 120ms ease-out;
+}
+tile:hover { background-color: theme(surface3); border-color: mix(theme(accent) 55%, theme(border)); }
+tile:active { translate: 0 1px; box-shadow: none; }
+dial {
+    background-image: url(skin-assets/dial.png), radial-gradient(circle at 50% 40%, #fff3, #fff0 70%);
+    background-size: cover;              /* contain (default) | cover | 100% 100% | <w>px <h>px with repeat */
+    -gem-fill-opacity: 80%;              /* the picture, layers and fill, not the children */
+    -gem-bare: true;                     /* your own border and shadow go */
+}
+panel { border-image: url(skin-assets/panel.png) 25% fill / 8px; }   /* a frame */
+:root { --my-glow: theme(accent); }      /* a skin's own choice of one of your colours */
+@opaque calendar;                        /* groups kept out of the theme's widget glass */
+```
+
+- **A state is drawn over the normal one, as in CSS**: it changes what it sets. `background-image` in a state is its
+  picture and layers both (`none`: gone), `box-shadow: none` takes the shadows away, `filter` in a state is its own.
+- **Per state**: `background-image`, `background-color`, `border-image`, `border`, `border-<side>`, `border-width`,
+  `border-style`, `border-color` (one, or four), `border-radius` (its whole syntax) and `border-<corner>-radius`,
+  `box-shadow`, `filter` (`brightness()`, `blur()`, `drop-shadow(0 0 <size>px <colour>)`), `outline`,
+  `outline-offset`, `opacity`, `scale`, `translate`.
+- **The slot's own (its normal state)**: `background-size`, `background-repeat`, `background-position`, `transition`
+  (one for all, or one per property), `transform-origin`, `perspective`, `transform-style`, `backface-visibility`,
+  `-gem-fill-opacity`, `-gem-bare`, a frame's slice and edge.
+- **Tint** (2026-12-01), `-gem-tint: <colour>` in a state: a colour laid over the fill (and its picture and layers)
+  without replacing it, so it **blends with every other state**: a hover written as a tint shows over an open, a
+  recording or a selected look, with no rule for each pair (as a game blends walking and shooting). Write hover and
+  press as tints: `tool-button:hover { -gem-tint: mix(var(--my-text) 9%, transparent); }`. Tints stack; brightness
+  and opacity blend too. A slot with a tint takes its pictures from its skin (its normal state's).
+- **Two states together** (2026-12-01), `<slot>:<a>:<b>`, one of them your own: a look for the overlap only, drawn
+  after every single state, when the overlap isn't a blend: Weather's clear night (`sky:sun:night`) is a starry sky,
+  not the sunny one darkened. Most overlaps need none (the two blend, above).
+- **Colours**: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `theme(<key>)`, `--gex-` colours, your own `var(--my-<name>)`
+  (in a slot's rule; a `fill` may be a gradient, drawn whole when it's the slot's only fill), `mix(<a> <n>%, <b>)` (or
+  `color-mix(in srgb, …)`; two colours; `transparent` as one of them: the other at <n> % opacity, a hover's tint
+  over whatever is under it), and `none` for a fill.
+- **Gradients**: `linear-gradient(<angle>deg | to <side>, …)`, `radial-gradient([circle | ellipse] [at <x>% <y>%],
+  …)`, their `repeating-` forms; stops in % or px (one unit per gradient).
+- **Lengths are px at 100 %**: GEM Shell scales them with Appearance.
+- **Pictures**: png or jpg, files of your widget's folder (`skin-assets/` by convention), 32 MB at most with fonts.
+- **Not yet**: the `background` shorthand. (Motion, turns and transitions per property: below.)
+
+#### Text, decorations, controls and fonts
+
+```css
+@font-face {                             /* a font your skin carries (4 at most, 2 MB each) */
+    font-family: "Nixie One";
+    src: url(skin-assets/nixie-one.woff2) format("woff2");
+    /* -gem-license: "SIL OFL 1.1"; -gem-license-url: "https://openfontlicense.org/";   when the font says none */
+}
+digit {
+    font-family: "Nixie One";            /* or theme(font), theme(font-mono), serif, monospace, ui-rounded */
+    color: var(--my-glow);
+    text-shadow: 0 0 4px var(--my-glow); /* up to 4 */
+    font-variant-numeric: tabular-nums;
+    -gem-condense: 64%;                  /* squeezed across */
+    -gem-text-size: 90%;                 /* on top of your size: see below */
+}
+digit::before {                          /* a decoration: a box with a slot's look (two a slot) */
+    content: "";
+    inset: 6% 12% auto 12%; height: 30%;
+    background-image: linear-gradient(to bottom, #ffffff40, #ffffff00);
+    z-index: -1;                         /* behind the slot's content */
+}
+panel::after { content: "GEM"; width: 60px; height: 12px; -gem-anchor: bottom; -gem-offset: 0 -4px; }
+gem-button { border-radius: 2px; text-transform: uppercase; }   /* GEM Shell's controls */
+gem-field::placeholder { color: theme(muted); }
+```
+
+- **Text, per state**: `color`, `font-family`, `font-weight` (100-900), `font-style`, `letter-spacing` (-2 to 12 px),
+  `text-transform`, `font-variant-caps`, `font-variant-numeric`, `text-decoration`, `-webkit-text-stroke` (0-2 px),
+  `text-shadow`, `caret-color`, `::placeholder { color }`, `-gem-condense` (50-100 %), `-gem-text-size` (70-150 %).
+- **Reuse the theme's fonts for most text**; a skin's own font is for what is its character (a nixie digit).
+- **`font-size`, `font` and `line-height` stay yours.** `-gem-text-size` works where your CSS lets it: multiply your
+  size by `var(--gem-text-size, 1)`.
+- **Decorations** (`::before`, `::after`): their place (`top`, `right`, `bottom`, `left`, `inset`, `width`, `height`,
+  or `-gem-anchor` with a size and `-gem-offset`), `rotate`, `z-index`, `content` (40 characters, or `""`), and a
+  slot's look. A skin's replaces your own `::before` / `::after` on that slot whole.
+- **Lengths that follow the text** (GEM Shell 2026-12-01): a decoration's place may be in `em`, the text's size where
+  it's drawn (`top: -0.12em`, `width: 0.07em`, `-gem-offset: 0 -0.22em`): a tube drawn around a digit grows with the
+  digit, where px would stay put. `text-align` (left, center, right) aligns a slot's or a decoration's text.
+- **A cell's width**: `min-width` (px or em) gives a slot a least width, in the normal state, `:selected`, `:checked`
+  or one of your states (`digit-cell { min-width: 0.78em; text-align: center; }` `digit-cell:colon { min-width: 0.42em; }`).
+  It counts where the slot is a box: make an inline one `display: inline-block` in your CSS (it looks the same).
+- **Controls** (`gem-<kind>`): GEM Shell's look first; your `gem-button` rule replaces GEM Shell's button whole (write
+  what you keep too).
+- **Fonts need a licence**: `-gem-license` (with `-gem-license-url`, `-gem-copyright`), else what the font declares
+  (SIL OFL, Apache 2.0, Ubuntu, CC0, MIT recognised), else a text beside it (`<name>.LICENSE.txt`, `LICENSE.txt`,
+  `OFL.txt`). A font that forbids embedding stops the build.
+
+#### Your own states, hiding, sizes and places
+
+```html
+<article data-gem-skin="timer-card" :data-gem-state="timer.status">   <!-- @slot timer-card "Timer card" states(ringing "Ringing", paused); -->
+  <span data-gem-skin="digits">…</span>
+</article>
 ```
 
 ```css
-.bar          { background: var(--my-usage-track); }
-.bar > .fill  { background: var(--my-usage-fill); }
+timer-card:ringing { border-color: theme(danger); box-shadow: 0 0 12px theme(danger); }
+digits:ringing { color: theme(danger); }        /* a state of an element around the slot: the same */
+label:paused { display: none; }                 /* hidden in that state */
+
+@size s {                                       /* the changes at size S (ctx.size), over the rest */
+    label { display: none; }
+    digits { -gem-text-size: 80%; }
+    @variant face digital;                      /* a skin's choice at that size: ctx.variant follows */
+}
+@context toolbar {                              /* sidebar, toolbar or window (ctx.place) */
+    timer-card { background-color: mix(theme(surface2) 70%, theme(bg)); }
+    :root { --my-glow: theme(accent); }
+}
+```
+
+- **Your states**: declared on a slot with `@slot … states(…)`, or with `data-gem-skin-states` (written as is) on
+  an element around slots. `:data-gem-state` (bound) holds the ones it's in now, separated by spaces ("rain night":
+  two at once). 16 an element (was 8), 16 a widget, never a built-in state's name. A label names it on the Skins page.
+- **The order** (later wins): Normal, `:selected`, `:checked`, your states, `:hover`, `:active`, `:focus-visible`,
+  `:disabled`.
+- **`display: none`** hides a slot, **`display: revert`** shows it again: in Normal, `:selected`, `:checked` and your
+  own states, on a slot a user doesn't act on.
+- **`@size s|m|l`** and **`@context sidebar|toolbar|window`** hold slot rules, `:root` colours and `@variant`
+  choices for that size or place (a place's win over a size's). The size is GEM Shell's `ctx.size`, from your
+  `sizes`. There, `panel::after { content: none; }` takes the skin's decoration away for that size or place (a label
+  that would cover the time in a toolbar row).
+
+#### Motion (GEM Shell 2026-11-30)
+
+```css
+@keyframes flicker {
+    0%, 100% { opacity: 100%; filter: brightness(100%); }
+    50%      { opacity: 70%; filter: brightness(130%); }
+}
+@keyframes fall { from { rotate: x 0deg; } to { rotate: x -90deg; } }
+
+tube { animation: flicker 3.2s steps(1) infinite; }               /* a loop */
+timer-card:ringing { animation: pulse 900ms ease-in-out infinite alternate; }   /* while a state lasts */
+tile:hover { rotate: 2deg; }                                       /* a turn: rotate, never transform */
+tile { transition: background-color 120ms, translate 200ms ease-out 40ms; }   /* one per property */
+cell { perspective: 400px; transform-origin: center bottom; transform-style: preserve-3d; backface-visibility: hidden; }
+
+digit:changed { animation: bump 160ms ease-out; }                  /* when the value it shows changes */
+digit:changed::before {                                            /* the old value's top half, falling */
+    content: was; -gem-clip: top; inset: 0; background-color: theme(surface2);
+    animation: fall 180ms ease-in forwards;
+}
+```
+
+- **`@keyframes`** (16 a skin, 8 frames each: `from`, `to`, `<n>%`): a frame animates `opacity`, `filter`,
+  `translate`, `rotate`, `scale`, `background-color`, `background-position`, `border-color`, `box-shadow`, `color`,
+  `text-shadow`, `letter-spacing`. GEM Shell renames them per skin and widget: names never meet another skin's.
+- **`animation`** in any slot's or decoration's rule, any state: `<name> <duration> [<easing>] [<delay>] [<count> |
+  infinite] [<direction>] [<fill>]`, 2 a rule. In the normal state it plays when the element appears (or loops); in a
+  state, while the state lasts. Easings: `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `steps(<n>)`,
+  `cubic-bezier(…)`.
+- **`:changed`**, a moment: when what a slot shows changes (its text, or `:data-gem-value="…"` when it isn't text),
+  GEM Shell plays its `:changed` rule once (restarting it if the value changes again). The slot itself takes an
+  `animation` only, never infinite; its decorations are drawn in full, and `content: was` shows the value before.
+  `-gem-clip: top | bottom | left | right` keeps half of a decoration: one covering the slot lines up with the slot's
+  own text. Slots inside a changed slot can use `:changed` too. **Your widget writes nothing for it**: it shows its
+  values; the skin animates their changes.
+- **`:arrived` and `:leaving`** (2026-12-02), moments too: GEM Shell plays `:arrived` when an element appears whose
+  **key** your copy hasn't shown before (an item added), and `:leaving` when a keyed element goes (an item removed). The
+  key is the nearest `:data-gem-key` at or above the slot: put it once on the row, beside Vue's `:key`, and every slot
+  inside it arrives and leaves with it. Never on the first draw (the first keys a copy shows), nor when the same keys
+  come back (a re-render, a variant, another place). A leaving element is a **copy** GEM Shell leaves where it stood
+  (not clickable, a second at most) while your data is already gone: your widget waits for nothing. As `:changed`: an
+  `animation` on the slot (never infinite), decorations in full; they may fade to and from 0 %.
+- **`-gem-glide: <ms> [<easing>] | none`** (2026-12-02), the slot's own: when items are added, removed or reordered,
+  its elements slide from where they were to their new place instead of jumping (a resize never glides). Put it on the
+  row (the keyed element): what it holds moves with it. `none` turns off a glide the skin under it set.
+
+```css
+row { -gem-glide: 180ms ease-out; }
+row:leaving { animation: fade-out 160ms ease-in forwards; }
+star:arrived { animation: pop 280ms ease-out; }
 ```
 
 ```html
-<div class="bar" data-gem-part="usage"><div class="fill"></div></div>
+<li v-for="f in favorites" :key="f.id" :data-gem-key="f.id" data-gem-skin="row">
+  <button data-gem-skin="pill"><span data-gem-skin="star">★</span>{{ f.label }}</button>
+</li>
 ```
+- **Values your widget exposes** (2026-12-02): declare them once in a `<style skin>` block, hand them to GEM Shell
+  with one binding, and a skin plugs them in.
 
-- **`designed`**: a palette colour (`bg`, `surface1`, `surface2`, `surface3`, `sunken`, `fg`, `muted`, `border`,
-  `accent`, `onAccent`, `danger`, `success`, `warning`, `info`, `cat1`…`cat6`) or one of GEM Shell's variables
-  (`'--btn-bg'`). Your widget follows every theme by itself.
-- **`var(--my-<name>)` needs no fallback**: GEM Shell always sets it on your host. `--my-` is reserved for this.
-- **`textOn` and `kind`** join the readability check (Appearance's Fix, Surprise me): what the colour is read on
-  (another value's name or a palette key), and how strict to be (`text` is the strictest; `fill`, `control`, `decor`).
-- **A `fill` may be a gradient** (GEM Shell 2026-11-29): a theme or a skin may give a value of kind `fill` a linear or
-  radial gradient, so use it as a `background` (not a `background-color`). The other kinds are colours only.
-- **Corners: `kind: 'ratio'`** (GEM Shell 2026-11-29). Not a colour: a ratio of GEM Shell's radius (Appearance's
-  Roundness), so a skin can make your corners squarer or rounder while they still follow the user's setting:
-  `{ name: 'corners', label: 'Corners', kind: 'ratio', of: 'radius', designed: 1 }` (1: GEM Shell's own radius; 0:
-  square; up to 4), then `border-radius: var(--my-corners)`.
-- **Skins carry colours too** (GEM Shell 2026-11-29): a widget skin may set any of your values. The order, the most
-  specific last: as you designed it < the skin the widget wears < the theme's own change < a copy's own skin < the
-  copy's own colours.
-- **Mark the group's elements** with `data-gem-part="<group id>"` (or list CSS selectors in `marks`), so Customize a
-  part… finds them. A *part* is an area whose colours Appearance changes. It's never skinned or made glass (that's a
-  surface, below).
-- **Keep names and ids across versions.** Themes store the user's colours by them: a renamed value loses them, and a
-  theme made for your widget stops reaching it.
-- A bad entry is left out, with a console warning naming it.
-
-### Settings beside the colours
-
-A group may show some of your own settings (a toggle, a choice or a number from entry.ts `settings`) at its top, and a
-value may be used only while a setting says so:
-
-```ts
-customize: [
-  { id: 'usage', label: 'Usage bar', settings: ['colorByUsage'], values: [
-      { name: 'usage-fill',   label: 'Fill (one colour)', designed: 'accent', enabledWhen: { key: 'colorByUsage', truthy: false } },
-      { name: 'usage-normal', label: 'Plenty left',       designed: 'success', enabledWhen: { key: 'colorByUsage', truthy: true } },
-  ] },
-],
-```
-
-- **A setting shown here is about the look, so it's the theme's.** Each theme has its own value, and switching theme
-  switches it. Settings leaves it out ("This widget has appearance settings", with a button to Appearance).
-  `sdk.settings()` gives you the theme's value like any other. Only put settings here that change how your widget
-  looks, never what it does.
-- **`enabledWhen`** has the shape of a setting's `showWhen` (`equals`, `in` or `truthy`), and its key must be one of
-  the group's `settings`. While it doesn't hold, Appearance greys the value and says why, and the readability check,
-  inspect mode and Surprise me leave it out.
-
-## Surfaces: glass, skins later (`surface`)
-
-GEM Shell 2026-11-20. Over a wallpaper, GEM Shell's chrome can turn to glass. Your widget's own surfaces can too: say so
-on a `customize` group, and mark the elements whose background takes it.
-
-```ts
-customize: [
-  { id: 'tiles', label: 'Tiles', surface: '--my-tile-bg', values: [
-      { name: 'tile-bg', label: 'Tile', designed: 'surface1' },
-  ] },
-],
+```css
+@values deck "GEM Deck" {
+    playing "Playing": yes/no;          /* a yes / no value is a state too: reel:playing */
+    progress "Track played": 0 to 1;    /* a number in its range */
+}
+reel { animation: spin from(speed, 4s, 1s) linear infinite; -gem-play: paused; }
+reel:playing { -gem-play: running; }                  /* stops where it is on Pause, goes on from there */
+reel.left { scale: from(progress, 100%, 55%); }       /* 100 % at its low end, 55 % at its high end */
+knob { rotate: from(volume, -135deg, 135deg); }
 ```
 
 ```html
-<div class="tile" data-gem-surface="tiles">…</div>
+<div v-gem-values="{ playing, progress, volume, speed }"> … </div>
 ```
 
-- **`surface: true`** tints the glass with `--gex-surface`. **`surface: '--my-<name>'`** (one of the group's values)
-  tints it with that colour, as the user set it.
-- **Only elements marked `data-gem-surface="<group id>"`** inside your widget take the finish. A group's parts and
-  marks stay colour only.
-- **It turns to glass only over a picture**: the window's, or the hub's own behind the grid. Elsewhere it's as you
-  designed it. The user can switch it off per group, in Appearance, for the theme.
-- **Only what's under your widget shows through.** If the widget's Backgrounds opacity (`--gex-widget-bg-opacity`) is
-  100 %, your own background shows there.
-- **Skins are tagged apart** (GEM Shell 2026-11-26): see [Skins](#skins-pictures-a-theme-can-put-in-your-widget). A
-  surface marked here takes the glass only.
+  `v-gem-values` (on your root, or any element: it counts for what's inside it) sets each number as `--my-<name>` and
+  adds or takes away each yes / no one in `data-gem-state` (your own `:data-gem-state` on the same element keeps
+  working). `from(<value>, <a>, <b>)` goes in a slot's `opacity`, `scale`, `rotate` (in its plane), each of
+  `translate`'s x and y, and an animation's duration and delay; both ends stay within that property's range, and a
+  value outside its declared range is held at the end. Not in a keyframe, not on a decoration yet. `-gem-play:
+  paused | running` in any state. On the Skins page each of those fields has "⚙ From a value", and Motion has
+  "Animations here" (paused / going).
+- **Turns and 3D:** `rotate: <n>deg | x <n>deg | y <n>deg` (±180°); the slot's own `transform-origin`, `perspective`
+  (100-2000 px), `transform-style: preserve-3d`, `backface-visibility: hidden`. `transform` stays your widget's: a
+  skin's turn adds to it (the Clock's hands keep turning).
+- **Ranges:** a slot a user acts on keeps its states' ranges (move ±8 px, scale 95-105 %, opacity 30 % up), frames
+  included; a decoration, a layer or a decor slot moves ±64 px, scales 50-150 % and fades to 0 %.
+- **Quiet:** a hidden view runs none. Skins move whatever Windows' reduced-motion setting says, as widgets' own
+  animations do (GEM Shell 2026-12-01); a GEM Shell switch may come later.
+- **Your widget never depends on motion:** it must be right with no animation at all.
 
-The theme's glass, if you draw glass of your own:
+#### Mistakes, limits, watch mode
+
+- **A mistake stops the build** with its file and line (`widgets/clock/ClockFace.vue:71: …`): an unknown slot,
+  colour, group, variant or option, a property a skin doesn't read, a value out of range, a colour declared twice.
+- **The limits are GEM Shell's**, in `tools/skin-limits.json` (a copy of GEM Shell's
+  `GExplorer/Defaults/skin-limits.json`: bring it over with the typings). Borders 0-8 px, corners 0-256 px or 0-50 %,
+  4 shadows, 3 layers, move ±8 px, blur 0-8 px, transition 0-400 ms, brightness 50-150 %, opacity 30-100 %, scale
+  95-105 %, outline 1-4 px, glow 1-16 px, gradients of 2-6 stops.
+- **No block anywhere**: no default skin; your widget looks as its scoped CSS draws it. A default skin needs a slot or
+  a variant.
+- **Watch mode** rebuilds when a block or a picture in `skin-assets/` changes.
+
+### Skin names for the parts other widgets draw for you
+
+A part another widget draws for a point you consume (Weather's moon phase in the clock: `sdk.parts()`) is that
+widget's code, so you declare its skin names **on the point**, in `entry.ts`; every provider tags its elements with
+them (`data-gem-point-skin="tile"`), and your skins dress them, whoever drew them:
+
+```ts
+consumes: [{ point: 'gem.clock.contribution', multiple: true,
+             skin: { tile: { kind: 'frame', label: 'Contribution', slice: 6 },
+                     ring: { kind: 'image', label: 'Ring', size: '16-96' } } }]
+```
+
+- `kind` `'image'` (the default) or `'frame'`; `label`, `size` and `slice` as the tags'. Written as is (the build reads
+  `entry.ts` without running it). 8 points with skin names, 16 names each, 64 slots in all with your own.
+- **Providing** a part for someone else's point: tag your elements `data-gem-point-skin="<name>"` with the point's
+  names; your own skin never reaches your parts.
+
+### Glass you draw yourself
+
+The theme's glass, for a surface of your own that isn't a colour group:
 
 | Variable | What |
 |---|---|
@@ -967,146 +1339,6 @@ The theme's glass, if you draw glass of your own:
 | `--gex-glass-frost` | the blur of what's behind (`backdrop-filter: blur(var(--gex-glass-frost))`) |
 | `--gex-glass-glare` | the soft highlight across the top (an image: `background-image`) |
 | `--gex-glass-edge` | the thin bright line inside the top edge (a colour) |
-
-## Skins: pictures a theme can put in your widget
-
-GEM Shell 2026-11-26 (building: W2; GEM Shell shows them from W3). Tag the elements a skin may change; you write
-nothing else. The build reads the tags and writes them as the first line of `index.js` (the identity hash covers it).
-GEM Shell's Skins page then lists your widget, and a theme can give those places pictures.
-
-```html
-<div class="dial" data-gem-skin="dial" data-gem-skin-size="64-330" data-gem-skin-label="Dial">…</div>
-<button class="btn" data-gem-skin-frame="button" data-gem-skin-slice="8">Start</button>
-
-<!-- a variant: render every version; GEM Shell shows the one the skin picks -->
-<div data-gem-skin-variant="face" data-gem-skin-option="analog" data-gem-skin-variant-label="Face">…</div>
-<div data-gem-skin-variant="face" data-gem-skin-option="digital">…</div>
-```
-
-| Tag | What |
-|---|---|
-| `data-gem-skin="<name>"` | an **image slot**: a skin can give this element a picture |
-| `data-gem-skin-frame="<name>"` | a **frame**: a 9-slice picture (corners kept, edges stretched), for buttons and panels |
-| `data-gem-skin-size="<min>-<max>"` | the size it shows at, in CSS px (or `"<max>"`; none: 16-512). A skin's picture is kept at twice max, and refused under min |
-| `data-gem-skin-slice="<n>"` or `"<t> <r> <b> <l>"` | a frame's default slice, in your own picture's pixels |
-| `data-gem-skin-label="<text>"` | its name in the Skins page (none: its name, in words) |
-| `data-gem-skin-variant="<name>"` + `data-gem-skin-option="<option>"` | one version of a variant (2-8 per variant) |
-| `data-gem-skin-variant-label="<text>"` | the variant's name in the Skins page |
-
-- **Names**: `[a-z][a-z0-9-]`, 40 characters at most. 64 slots and 16 variants a widget.
-- **The same name in several places** is one slot (every element tagged with it gets the picture). Written differently
-  (another kind, size, slice or label), the build stops and says where.
-- **Write the values as they are.** A bound one (`:data-gem-skin="name"`) stops the build: GEM Shell can only follow
-  what the build read. Elements made by `v-for` all take the slot's picture.
-- **Variants:** render every version (not `v-if`); GEM Shell hides the others. The first written is your own, shown
-  when no skin picks one.
-- **States** (hover, pressed, disabled) need nothing: a skin can give a slot a picture per state, and GEM Shell follows
-  `:hover`, `:active` and `:disabled`.
-- **No tag, no line**: a widget without tags has nothing to skin.
-- **GEM Forge** (building in GEM Shell) writes the same line: to come.
-
-### Skin names for the parts other widgets draw for you
-
-GEM Shell 2026-11-28 (W5-2: the build and GEM Shell read them; skins dress them from W5-3). A part another widget draws
-for a point you consume (Weather's moon phase in the clock: `sdk.parts()`) is that widget's code, not yours, so you
-can't tag it. You declare its skin names **on the point**, in `entry.ts`, with a slot's fields; every provider of the
-point tags its elements with them (`data-gem-point-skin="tile"`), and your skins dress them, whoever drew them:
-
-```ts
-consumes: [{ point: 'gem.clock.complication', multiple: true,
-             skin: { tile: { kind: 'frame', label: 'Complication', slice: 6 },
-                     ring: { kind: 'image', label: 'Ring', size: '16-96' } } }]
-```
-
-- `kind` `'image'` (the default) or `'frame'`; `label`, `size` (`'<min>-<max>'` or `'<max>'`) and `slice` (one number,
-  four, or `'<t> <r> <b> <l>'`) as the tags'.
-- **Written as is.** The build reads `entry.ts` without running it: a value from a variable, a spread or a computed
-  one stops the build and says where (the point too, on an entry with skin names).
-- 8 points with skin names, 16 names each, and 64 slots in all with your own tags.
-- They go in the manifest's `points` (`{"<point>":{"slots":{…}}}`): GEM Shell's Skins page will list them under your
-  widget (W5-4).
-- **Providing** a part for someone else's point: tag your elements `data-gem-point-skin="<name>"` with the point's
-  names (the consumer's entry.ts says them); your own skin never reaches your parts.
-
-## Default skin: your widget's look as a skin (`skin.css`)
-
-GEM Shell 2026-11-29 (DS3: the build writes it; GEM Shell wears it since DS2; B3: a slot and its states). Your
-widget's **default skin** is the skin it wears when the user chooses none, and every other skin is drawn over it (a
-slot a skin names replaces your slot's look; what it leaves out stays yours). You write it as CSS, in
-`widgets/<type>/skin.css`, beside your component; the build compiles it into `default.gemskin`, next to `index.js`, and
-installs both.
-
-**What goes where:** your component's CSS keeps the structure (position, size, layout, gaps, overflow, what your code
-needs: a dial's centre for its hands) and **text sizes and spacing** (Appearance always reaches them). What a skin may
-change goes in `skin.css`: backgrounds, borders, corners, shadows, effects, and how they change on hover and press.
-The selectors are **your slot names** (the tags above), not your classes:
-
-```css
-/* Your colours (entry.ts customize), as your default skin designs them */
-:root {
-    --my-face-bg: linear-gradient(145deg, theme(surface2), theme(sunken) 72%);   /* a 'fill' value: a gradient */
-    --my-accent: var(--gex-accent);      /* follows the theme */
-    --my-corners: 0.88;                  /* a 'ratio' value: times the theme's roundness */
-}
-@variant face digital;                   /* the version shown (a variant your tags declare) */
-@opaque calendar;                        /* groups kept out of the theme's widget glass */
-
-tile {                                   /* an image slot (data-gem-skin="tile"), its normal state */
-    background-color: theme(surface2);                                  /* the fill */
-    background-image: linear-gradient(to bottom, #ffffff14, #ffffff00); /* layers over the fill (up to 3) */
-    border: 1px solid theme(border);
-    border-radius: 8px;                  /* px: follows Roundness; % (50%): a shape, kept */
-    box-shadow: 0 2px 6px #0000004d;     /* up to 4, inset too */
-    transition: 120ms ease-out;          /* everything that changes between states, eased */
-}
-tile:hover {                             /* :hover, :active, :disabled: drawn over the normal state */
-    background-color: theme(surface3);
-    border-color: mix(theme(accent) 55%, theme(border));
-    filter: brightness(110%) drop-shadow(0 0 4px theme(accent));   /* drop-shadow: the glow */
-}
-tile:active { translate: 0 1px; box-shadow: none; }
-
-dial {
-    background-image: url(skin-assets/dial.png), radial-gradient(circle at 50% 40%, #fff3, #fff0 70%);   /* picture first */
-    background-size: cover;              /* contain (default) | cover | 100% 100% | <w>px <h>px with repeat: a tile */
-    -gem-fill-opacity: 80%;              /* the picture, layers and fill, not the children */
-    -gem-bare: true;                     /* your own border and shadow go */
-}
-dial:hover { background-image: url(skin-assets/dial-lit.png); outline: 2px solid theme(accent); outline-offset: 1px; }
-panel { border-image: url(skin-assets/panel.png) 25% fill / 8px; }   /* a frame (data-gem-skin-frame="panel") */
-```
-
-- **A state is drawn over the normal one, as in CSS**: it changes what it sets. `background-image` in a state is its
-  picture and layers both (`none`: the normal state's gone), `box-shadow: none` takes the shadows away, and `filter` in
-  a state is its own brightness, blur and glow.
-- **Per state**: `background-image`, `background-color`, `border-image` (a frame's picture), `border`,
-  `border-<side>`, `border-width`, `border-style` (one for the four sides), `border-color` (one, or four),
-  `border-radius` (its whole syntax, `/` for ellipses) and `border-<corner>-radius`, `box-shadow`, `filter`
-  (`brightness()`, `blur()`, `drop-shadow(0 0 <size>px <colour>)`), `outline`, `outline-offset`, `opacity`, `scale`,
-  `translate`.
-- **The slot's own (its normal state)**: `background-size`, `background-repeat`, `background-position`, `transition`
-  (one), `-gem-fill-opacity`, `-gem-bare`, a frame's slice and edge.
-- **Colours**: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `theme(<key>)` (`bg surface1 surface2 surface3 sunken fg muted
-  border accent onAccent danger success warning info cat1`-`cat6`), the `--gex-` colours you know (`var(--gex-accent)`),
-  **your own values** in a slot's rule (`var(--my-dial)`: the slot follows your Dial colour, whatever a skin or the user
-  makes it; a value of kind `'fill'` may be a gradient, drawn whole when it's the slot's only fill; not in `:root`),
-  `mix(<a> <n>%, <b>)` (or `color-mix(in srgb, <a> <n>%, <b>)`; two colours, not mixes), and `none` for a fill.
-- **Gradients**: `linear-gradient(<angle>deg | to <side>, …)`, `radial-gradient([circle | ellipse] [at <x>% <y>%], …)`,
-  and their `repeating-` forms; a stop's place in % or px (one unit per gradient; may be left out in %).
-- **Lengths are px at 100 %**: GEM Shell scales them with Appearance.
-- **Pictures**: png or jpg, files of your widget's folder (`skin-assets/` by convention), 32 MB at most in all.
-- **The limits are GEM Shell's**, in `tools/skin-limits.json` (a copy of GEM Shell's `GExplorer/Defaults/skin-limits.json`:
-  bring it over with the typings). Today: borders 0-8 px, corners 0-256 px or 0-50 %, 4 shadows, 3 layers, move ±8 px,
-  blur 0-8 px, transition 0-400 ms, brightness 50-150 %, opacity 30-100 %, scale 95-105 %, outline 1-4 px, glow
-  1-16 px, gradients of 2-6 stops.
-- **Not yet**: `transform` (your widget's own: a hand's turn), a transition per property or with a delay, a state
-  taking away the normal state's outline or glow (give it a value), the `background` shorthand.
-- **A mistake stops the build** with its line (`widgets/clock/skin.css:12: a slot has 4 shadows at most.`): an unknown
-  slot, value, group, variant or option, a property a skin doesn't read, a value out of range.
-- **No `skin.css`**: no default skin; your widget looks as its CSS draws it, as before. A default skin needs at least
-  one tag (a slot or a variant).
-- **Watch mode** rebuilds when `skin.css` or a picture in `skin-assets/` changes.
-- **GEM Forge** (building in GEM Shell) will have a Look tab for it: to come.
 
 ## Code colours (`--gex-code-*`)
 

@@ -63,6 +63,30 @@ narrow.
   and **⚑ Mark**; the card's Stop ends it (what was recorded is kept). Finished while you were away: the card asks
   for your attention until you save it.
 
+## Its look (skins, v1.3)
+
+GEM Shell skins dress GEM Monitor (the widget contract; the starter's README, "Writing a widget's look"). Its `<style skin>`
+block (Widget.vue) is its default skin, and it looks as it always did:
+
+- **Colours** (Customize): `@colours monitor` (background, cards and tiles, text, lines, highlight, the frozen list),
+  `graphs` (memory, graphics card, disks, network, very busy) and `gauge` (the brass, the dial, the ticks, the red zone,
+  the needle). The graphs' and the gauge's are its own colours (`#hex`: the same in every theme). monitor.css reads them
+  as `--gm-*`.
+- **Slots** (`@slot`, the Skins page): `panel` (the details), `bar`, `card`, `tile` (state `dragging`), `table-head`,
+  `banner`, `rec-bar` (`recording`, `done`), `measure` (a graph's measured stretch), `core` and `core-fill` (`warm`,
+  `hot`), `tool-button` (`open`), `icon-button` (`on`) and its sub-slots `icon-button.record`, `.stop`, `.freeze`,
+  `.clock` (`done`), `button`, `field`, `menu`, `menu-item` (`pointed`), `page` (`current`) and `page-dot` (`filled`):
+  the tile pages' buttons, each in its page's colour (`page "A page's colour": data;`, a colour from data: the button
+  sets `--my-page`, skin rules use it).
+- **Tooltips** are GEM Shell's (`v-gex-tooltip`), never the browser's `title`: a figure that changes each second
+  changes in the open tooltip, it doesn't flash.
+- **Hover is a tint** (`-gem-tint`): it blends with every other state (an open toolbar button stays open under the
+  pointer).
+- **Each state is bound once** (`:data-gem-state`); monitor.css reads `[data-gem-state~="dragging"]`.
+
+The details wear the skin in a popover or a pinned window too. The recording's card in the operations tray keeps the
+colours as designed.
+
 ## Permissions
 
 - **Performance:** the computer's numbers. **Processes:** the programs' names and use. Asked together, the first time.

@@ -1,5 +1,5 @@
 {
-  "_about": "GEM Shell's widget skin limits, in one place (claude/skin-abilities-box-design.md 8). Read by Backend/Core/SkinLimits.cs (the cleaning: beyond a limit is dropped) and the frontend (the drawing, the editors' ranges: themes:widgetskins:manifests sends them); the widget starter keeps a copy (tools/skin-limits.json, the compiler's messages), synced with the typings. Ranges are [min, max], lengths in px at 100 %.",
+  "_about": "GEM Shell's widget skin limits, in one place (claude/skin-abilities-box-design.md 8). Read by Backend/Core/SkinLimits.cs (the cleaning: beyond a limit is dropped) and the frontend (the drawing, the editors' ranges: themes:widgetskins:manifests sends them); the widget starter keeps a copy (tools/skin-limits.json, the compiler's messages), synced with the typings. Ranges are [min, max], lengths in px at 100 %. CHANGED (2026-11-29, Session O, T1; claude/skin-abilities-text-design.md): text, deco, fonts, state.decorOpacity. CHANGED (2026-11-30, Session O, G1; claude/skin-abilities-states-design.md): state.custom (a widget's own states a slot may style, the widget's 16 at most) and state.customPerElement (16 an element declares; 8 until 2026-12-01). CHANGED (2026-11-30, Session O, F1; claude/skin-abilities-motion-design.md): motion (keyframes, animations, rotate, 3D, transitions by property; translateFree / scaleFree: a decoration's, a layer's and a decor slot's range, the frontend keeps the others to state.translate / state.scale). CHANGED (2026-12-01, P3; claude/shell-changes-2026-12-01-proof-skins-p3.md): lengths in em (deco.insetEm: a decoration's insets and offset, deco.sizeEm: its size; slot.minWidth / minWidthEm: a slot's least width, a cell's). CHANGED (2026-12-01, P5; claude/shell-changes-2026-12-01-proof-skins-p5.md): motion.translateFree to 512 px (a picture moving its whole period: Matrix wake's rain), deco.size to 2048 px (a picture as wide as a large panel).",
   "v": 1,
   "look": {
     "stops": [
@@ -39,6 +39,14 @@
     "transitionMs": [
       0,
       400
+    ],
+    "minWidth": [
+      0,
+      1024
+    ],
+    "minWidthEm": [
+      0,
+      16
     ]
   },
   "state": {
@@ -105,6 +113,127 @@
     "scale": [
       95,
       105
+    ],
+    "decorOpacity": [
+      0,
+      100
+    ],
+    "custom": 16,
+    "customPerElement": 16
+  },
+  "text": {
+    "weight": [
+      100,
+      900
+    ],
+    "size": [
+      70,
+      150
+    ],
+    "condense": [
+      50,
+      100
+    ],
+    "spacing": [
+      -2,
+      12
+    ],
+    "stroke": [
+      0,
+      2
+    ],
+    "shadows": 4,
+    "shadow": {
+      "x": [
+        -32,
+        32
+      ],
+      "y": [
+        -32,
+        32
+      ],
+      "blur": [
+        0,
+        48
+      ]
+    }
+  },
+  "deco": {
+    "inset": [
+      -512,
+      512
+    ],
+    "insetPercent": [
+      -100,
+      200
+    ],
+    "size": [
+      0,
+      2048
+    ],
+    "sizePercent": [
+      0,
+      400
+    ],
+    "offset": [
+      -512,
+      512
+    ],
+    "rotate": [
+      -180,
+      180
+    ],
+    "content": 40,
+    "insetEm": [
+      -16,
+      16
+    ],
+    "sizeEm": [
+      0,
+      16
+    ]
+  },
+  "fonts": {
+    "count": 4,
+    "bytes": 2097152,
+    "sfntBytes": 16777216
+  },
+  "motion": {
+    "ms": [
+      50,
+      300000
+    ],
+    "delay": [
+      0,
+      10000
+    ],
+    "count": [
+      1,
+      10
+    ],
+    "steps": [
+      1,
+      60
+    ],
+    "frames": 8,
+    "keyframes": 16,
+    "animations": 2,
+    "transitions": 6,
+    "rotate": [
+      -180,
+      180
+    ],
+    "perspective": [
+      100,
+      2000
+    ],
+    "translateFree": [
+      -512,
+      512
+    ],
+    "scaleFree": [
+      50,
+      150
     ]
   }
 }

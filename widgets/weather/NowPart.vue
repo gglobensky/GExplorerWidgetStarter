@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
-// NEW (1.7.0, 2026-11-28): the temperature now as a part for another widget (entry.ts provides 'gem.clock.complication',
-// id 'now'): the clock's complication beside its dial. GEM Shell draws it over the clock's box from Weather's own code,
+// NEW (1.7.0, 2026-11-28): the temperature now as a part for another widget (entry.ts provides 'gem.clock.contribution',
+// id 'now'): the clock's contribution beside its dial. GEM Shell draws it over the clock's box from Weather's own code,
 // running AS WEATHER: its own Network grant (the forecast), Geolocation ("Detect my location"), settings (the units,
 // how often it refreshes) and data.
 //   - ITS OWN LOCATION, kept in its own data (sdk.instanceData(): this part's owner, the same after a restart), chosen

@@ -5,6 +5,7 @@ import type { GexScrollAreaRef, TooltipOptions } from 'gexplorer/widgets'
 import type { Track } from './usePlayerState'
 import { reasonText } from './usePlaylist'
 import { useVolumePopover } from './useVolumePopover'
+import Timeline from './Timeline.vue'   // 1.3.0: the timeline drawn from the widget's own elements
 
 /**
  * A track's tooltip: its name, then its length (the playing one: the element's); a greyed
@@ -59,7 +60,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'seek', event: Event): void
+  (e: 'seek', fraction: number): void   // 1.3.0: 0-1 (Timeline.vue)
   (e: 'adjust-speed', delta: number): void
   (e: 'toggle-shuffle'): void
   (e: 'toggle-repeat'): void
@@ -139,6 +140,16 @@ function onPointerUp() {
   isPressing.value = false
 }
 
+/** 1.3.0: a row's states (the skin draws them): the one playing, one that can't play, the one being moved. */
+function rowState(t: Track): string | undefined {
+  const s = [
+    t.id === props.queue[props.currentIndex]?.id ? 'current' : '',
+    t.missing ? 'missing' : '',
+    props.sortableState.isDragging && props.sortableState.draggingId === t.id ? 'dragged' : '',
+  ].filter(Boolean).join(' ')
+  return s || undefined
+}
+
 const onRowClick = (index: number, event: MouseEvent) => {
   if ((event.target as HTMLElement).closest('.icon-btn')) return
   const track = props.displayQueue[index]
@@ -163,9 +174,13 @@ defineExpose({ controlsEl, queueEl })
 </script>
 
 <template>
+  <!-- 1.3.0 (2026-12-02): the widget contract; its look is Widget.vue's <style skin> block (its default skin): this
+       file's CSS is structure only. The panel's states: a drop goes here, a row pressed (a drag may start). -->
   <div
     class="player-root"
-    :class="[layoutClass, { 'drag-over': isDropActive, dragging: sortableState.isDragging, pressing: isPressing }]"
+    data-gem-skin="panel"
+    :data-gem-state="[isDropActive ? 'drop-target' : '', isPressing ? 'pressing' : ''].filter(Boolean).join(' ') || undefined"
+    :class="[layoutClass, { dragging: sortableState.isDragging }]"
     @pointerdown="onPointerDown"
   >
     <!-- Controls -->
@@ -179,6 +194,7 @@ defineExpose({ controlsEl, queueEl })
         <div class="transport-group">
           <button
             class="btn transport-btn narrow"
+            data-gem-skin="button.previous"
             type="button"
             :disabled="!canPrev"
             v-gex-command="'previous-track'"
@@ -187,7 +203,8 @@ defineExpose({ controlsEl, queueEl })
           </button>
           <button
             class="btn transport-btn primary"
-            :class="{ loading: isLoading }"
+            data-gem-skin="button.play"
+            :data-gem-state="[isLoading ? 'loading' : '', isPlaying ? 'on' : ''].filter(Boolean).join(' ') || undefined"
             type="button"
             :disabled="!hasTracks"
             v-gex-command="{ id: 'play-pause', ...playTooltip }"
@@ -196,6 +213,7 @@ defineExpose({ controlsEl, queueEl })
           </button>
           <button
             class="btn transport-btn narrow"
+            data-gem-skin="button.next"
             type="button"
             :disabled="!canNext"
             v-gex-command="'next-track'"
@@ -210,6 +228,7 @@ defineExpose({ controlsEl, queueEl })
         <button
           v-if="layoutClass !== 'micro'"
           class="btn narrow"
+          data-gem-skin="button.speed"
           type="button"
           v-gex-tooltip="{ content: 'Playback speed', detail: 'Left-click to increase · Right-click to decrease' }"
           @click="emit('adjust-speed', 0.1)"
@@ -221,7 +240,8 @@ defineExpose({ controlsEl, queueEl })
         <!-- Shuffle -->
         <button
           class="btn narrow"
-          :class="{ active: shuffle }"
+          data-gem-skin="button.shuffle"
+          :data-gem-state="shuffle ? 'on' : undefined"
           type="button"
           v-gex-tooltip="{ content: shuffle ? 'Shuffle: On' : 'Shuffle: Off', detail: 'Randomises playback order' }"
           @click="emit('toggle-shuffle')"
@@ -232,7 +252,8 @@ defineExpose({ controlsEl, queueEl })
         <!-- Repeat -->
         <button
           class="btn narrow"
-          :class="{ active: repeat !== 'off' }"
+          data-gem-skin="button.repeat"
+          :data-gem-state="repeat !== 'off' ? 'on' : undefined"
           type="button"
           v-gex-tooltip="{ content: repeat === 'off' ? 'Repeat: Off' : repeat === 'all' ? 'Repeat: All' : 'Repeat: One', detail: 'Click to cycle: Off → All → One' }"
           @click="emit('toggle-repeat')"
@@ -243,7 +264,8 @@ defineExpose({ controlsEl, queueEl })
         <!-- Volume (with popover) -->
         <button
           class="btn vol-btn narrow"
-          :class="{ active: volPop.open.value }"
+          data-gem-skin="button.volume"
+          :data-gem-state="volPop.open.value ? 'on' : undefined"
           type="button"
           :aria-expanded="volPop.open.value ? 'true' : 'false'"
           v-gex-tooltip="{ content: `Volume: ${Math.round(volume * 100)}%`, detail: 'Click to open volume slider' }"
@@ -256,29 +278,21 @@ defineExpose({ controlsEl, queueEl })
 
       <!-- Row 2: Seek bar + time -->
       <div class="row-2 timeline">
-        <span v-if="layoutClass !== 'micro'" class="mono time-label">{{ fmtTime(currentTime) }}</span>
-        
+        <span v-if="layoutClass !== 'micro'" class="mono time-label" data-gem-skin="time">{{ fmtTime(currentTime) }}</span>
+
+        <!-- 1.3.0: the widget's own timeline (Timeline.vue: a skin can reshape it), was a range input -->
         <div class="seek-wrap">
-          <input
-            class="seek"
-            type="range"
-            min="0"
-            max="1"
-            step="0.001"
-            v-gex-tooltip="seekTooltip"
-            :value="duration ? currentTime / duration : 0"
-            :disabled="!hasTracks || !duration"
-            @input="emit('seek', $event)"
-          />
+          <Timeline :current-time="currentTime" :duration="duration" :disabled="!hasTracks || !duration"
+                    :tooltip="seekTooltip" @seek="f => emit('seek', f)" />
         </div>
-        
-        <span v-if="layoutClass === 'wide'" class="mono time-label">-{{ fmtTime(Math.max(0, (duration || 0) - currentTime)) }}</span>
+
+        <span v-if="layoutClass === 'wide'" class="mono time-label" data-gem-skin="time">-{{ fmtTime(Math.max(0, (duration || 0) - currentTime)) }}</span>
       </div>
     </div>
 
     <!-- Queue head (2026-10-09): the shared fold header — double-click folds / unfolds the
          list, ✎ renames; a long name scrolls instead of pushing anything out. -->
-    <div v-if="queue.length" ref="queueHeadEl" class="queue-head" data-rename-row>
+    <div v-if="queue.length" ref="queueHeadEl" class="queue-head" data-gem-skin="queue-head" data-rename-row>
       <gex-fold-header
         :label="queueName"
         :status="String(queue.length)"
@@ -287,7 +301,7 @@ defineExpose({ controlsEl, queueEl })
         @update:folded="emit('toggle-queue')"
       >
         <template #actions>
-          <button class="icon-btn qh-edit" type="button" v-gex-tooltip="'Rename the playlist'" @click.stop="onBeginRename">✎</button>
+          <button class="icon-btn qh-edit" data-gem-skin="icon-button" type="button" v-gex-tooltip="'Rename the playlist'" @click.stop="onBeginRename">✎</button>
         </template>
       </gex-fold-header>
     </div>
@@ -295,11 +309,11 @@ defineExpose({ controlsEl, queueEl })
     <!-- Under the head: 🗑 on the left, ➕ 💾 on the right -->
     <div v-if="queue.length" class="queue-tools">
       <div class="qt-side qt-left">
-        <button class="icon-btn" type="button" v-gex-tooltip="'Clear the queue'" @click="emit('clear-queue')">🗑</button>
+        <button class="icon-btn" data-gem-skin="icon-button" type="button" v-gex-tooltip="'Clear the queue'" @click="emit('clear-queue')">🗑</button>
       </div>
       <div class="qt-side qt-right">
-        <button class="icon-btn" type="button" v-gex-tooltip="{ content: 'Add to the queue', detail: 'Audio files and playlists' }" @click.stop.prevent="emit('click-pick')">➕</button>
-        <button class="icon-btn" type="button" v-gex-tooltip="{ content: 'Save playlist to file', detail: 'M3U8: opens in other players too' }" @click="emit('save-playlist')">💾</button>
+        <button class="icon-btn" data-gem-skin="icon-button" type="button" v-gex-tooltip="{ content: 'Add to the queue', detail: 'Audio files and playlists' }" @click.stop.prevent="emit('click-pick')">➕</button>
+        <button class="icon-btn" data-gem-skin="icon-button" type="button" v-gex-tooltip="{ content: 'Save playlist to file', detail: 'M3U8: opens in other players too' }" @click="emit('save-playlist')">💾</button>
       </div>
     </div>
 
@@ -311,30 +325,31 @@ defineExpose({ controlsEl, queueEl })
     :min-rows="2"
     >
     <template #head>
-        <div class="row header">
+        <div class="row header" data-gem-skin="row.head">
             <span>#</span><span>Title</span><span class="dur">Length</span><span class="act"></span>
         </div>
     </template>
 
+    <!-- 1.3.0: a row's identity (data-gem-key: GEM Shell slides the others when one comes, goes or moves), its
+         states (current, missing, dragged; selected is aria-selected) -->
     <div
         v-for="(t, i) in displayQueue"
         :key="t.id"
         :data-track-id="t.id"
+        :data-gem-key="t.id"
         class="row item"
-        :class="{
-        skipped: t.missing,
-        'is-dragging': sortableState.isDragging && sortableState.draggingId === t.id,
-        current: t.id === queue[currentIndex]?.id,
-        selected: t.id === queue[selectedIndex]?.id
-        }"
+        data-gem-skin="row"
+        role="option"
+        :aria-selected="t.id === queue[selectedIndex]?.id ? 'true' : 'false'"
+        :data-gem-state="rowState(t)"
         @dblclick="emit('row-dblclick', t)"
         @click="onRowClick(i, $event)"
         @contextmenu="emit('row-menu', t, $event)"
         @pointerdown="emit('start-row-drag', i, $event)"
     >
-        <span class="idx">{{ i + 1 }}</span>
+        <span class="idx" data-gem-skin="row-number" data-gem-skin-decor>{{ i + 1 }}</span>
 
-        <span class="title" v-gex-tooltip="rowTip(t)">
+        <span class="title" data-gem-skin="row-title" data-gem-skin-decor v-gex-tooltip="rowTip(t)">
         <template v-if="t.id === queue[currentIndex]?.id">
             <span
             :ref="(el) => setMarqueeBox(el as Element | null)"
@@ -358,6 +373,7 @@ defineExpose({ controlsEl, queueEl })
         <button
             v-if="['ultra', 'micro'].includes(layoutClass)"
             class="icon-btn row-x"
+            data-gem-skin="icon-button.remove"
             type="button"
             v-gex-tooltip="{ content: 'Remove from queue', detail: 'Or select it and press the key shown.', command: 'remove-track' }"
             @click.stop="emit('remove-at', i)"
@@ -366,7 +382,7 @@ defineExpose({ controlsEl, queueEl })
             ✕
         </button>
 
-        <span class="dur">
+        <span class="dur" data-gem-skin="row-length" data-gem-skin-decor>
           <!-- CHANGED (1.1.0): its own length (the playing one showed the element's: 0:00 before it loaded, and
                the next track's while the element moved on) -->
           {{
@@ -379,6 +395,7 @@ defineExpose({ controlsEl, queueEl })
         <span class="act">
         <button
             class="icon-btn"
+            data-gem-skin="icon-button.remove"
             type="button"
             v-gex-tooltip="'Remove from queue'"
             @click.stop="emit('remove-at', i)"
@@ -389,24 +406,21 @@ defineExpose({ controlsEl, queueEl })
     </div>
     </gex-scroll-area>
     <!-- Empty State -->
-    <div v-if="queue.length === 0" class="empty">
+    <div v-if="queue.length === 0" class="empty" data-gem-skin="note">
       <p>Drop audio files here or</p>
-      <button class="btn" type="button" @click.stop.prevent="emit('click-pick')">Add files…</button>
+      <button class="btn" data-gem-skin="button" type="button" @click.stop.prevent="emit('click-pick')">Add files…</button>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* FIXED (2026-11-14): these were on :root, which a widget's styles must never set: the build doesn't scope :root, so
-   --btn-h: 32px replaced GEM Shell's own button height everywhere while the player was loaded (and froze it at 32px).
-   They now live on the player's root, and follow Appearance ▸ Text size: --lp-px is one px at 100 % (the build turns
-   font sizes into this form by itself; heights and widths are the widget's to scale). --control-row-h was unused. */
+/* 1.3.0 (2026-12-02): structure only (layout, sizes, text sizes, what shows when). The look (fills, borders, hovers,
+   the playing row, the drag marks, the timeline) is the default skin's: Widget.vue's <style skin> block.
+   (2026-11-14: these variables live on the player's root, never :root; --lp-px is one px at 100 % text.) */
 
-/* in ExpandedLayout.vue <style scoped> */
 .empty {
-  margin: 8px auto 0;   /* instead of just 'auto' */
+  margin: 8px auto 0;
   text-align: center;
-  opacity: 0.85;
 }
 
 /* ====================== ROOT ====================== */
@@ -417,17 +431,17 @@ defineExpose({ controlsEl, queueEl })
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  background: var(--gex-surface, #222);
-  color: var(--gex-fg, #eee);
-  border: 1px solid var(--gex-border, #555);
-  border-radius: var(--radius-md, 8px);
+  background: var(--my-base);   /* glass-capable: its fill stays here (the theme may turn it to glass) */
+  color: var(--my-text);
+  border-style: solid;
+  border-width: 1px;
+  border-color: transparent;
   padding: var(--space-sm, 8px);
   box-sizing: border-box;
 }
-.player-root.drag-over { outline: 2px dashed var(--gex-accent, #4ea1ff); outline-offset: -2px; }
 .player-root.dragging, .player-root.dragging * { user-select: none; }
 
-/* ====================== CONTROLS (FLEX HARD LOCK) ====================== */
+/* ====================== CONTROLS ====================== */
 .controls {
   display: flex;
   flex-direction: column;
@@ -464,11 +478,10 @@ defineExpose({ controlsEl, queueEl })
   position: relative;
   flex: 1;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   min-width: 48px;
 }
-.seek { width: 100%; height: 4px; }
-.time-label { opacity: 0.8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.time-label { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Secondary buttons (speed, shuffle, repeat, volume); wide / medium: at the row's right end */
 .aux-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -487,7 +500,6 @@ defineExpose({ controlsEl, queueEl })
 .controls.ultra .aux-group,
 .controls.micro .aux-group { flex: 1 0 100%; justify-content: space-between; gap: 4px; }
 
-/* Layout tweaks (no height changes) */
 .controls.wide .row-2,
 .controls.medium .row-2 { justify-content: space-between; }
 .controls.narrow .row-1 { justify-content: space-between; }
@@ -497,56 +509,39 @@ defineExpose({ controlsEl, queueEl })
 .player-root.ultra .transport-group,
 .player-root.micro .transport-group { gap: 4px; }
 
-/* Buttons always same height; width may vary by layout */
+/* Buttons: one height; width by layout */
 .btn {
   font-family: inherit; font-size: inherit;   /* a <button> doesn't inherit the text size by itself (13.33px) */
   height: var(--btn-h);
   line-height: calc(var(--btn-h) - 2px);
   padding: 0 8px;
-  border-radius: var(--radius-sm, 6px);
-  border: 1px solid var(--gex-border, #555);
-  background: var(--gex-surface, #222);
-  color: var(--gex-fg, #eee);
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
-  transition: all 0.12s ease;
 }
-.player-root.ultra .btn, .player-root.micro .btn { height: var(--btn-h); }
-.btn:hover:not(:disabled) { background: var(--gex-surface-2, #333); border-color: var(--gex-accent, #4ea1ff); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn.primary { border-color: var(--gex-accent, #4ea1ff); box-shadow: 0 0 0 1px var(--gex-accent, #4ea1ff) inset; }
-.btn.active { color: var(--gex-accent, #4ea1ff); }
+.btn:disabled { cursor: not-allowed; }
 .btn.narrow { padding: 0 6px; }
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
-.btn.loading { animation: pulse 0.6s ease-in-out infinite; }
 
-/* Ultra/Micro compact widths for Add/Vol */
-.player-root.ultra .btn.add-left,
-.player-root.ultra .btn.add-right,
-.player-root.micro .btn.add-left,
-.player-root.micro .btn.add-right,
 .player-root.ultra .vol-btn,
 .player-root.micro .vol-btn {
   min-width: calc(var(--lp-px) * 26); width: calc(var(--lp-px) * 26); padding: 0; text-align: center;
 }
 
-/* ====================== QUEUE HEAD (gex-fold-header, restyled) ====================== */
+/* ====================== QUEUE HEAD (gex-fold-header: the skin paints the box around it) ====================== */
 .queue-head { margin-top: 8px; min-width: 0; }
 .queue-head .gex-fold-header {
   height: calc(var(--lp-px) * 28); padding: 0 4px 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0;
-  opacity: 1; border: 1px solid var(--gex-border, #555); border-radius: var(--radius-sm, 6px);
-  background: var(--gex-bg, #1a1a1a);
+  opacity: 1; border: 0; background: transparent;
 }
-.queue-head .gex-fold-header.folded { border-bottom-color: var(--gex-border, #555); }
-.queue-head .gex-fold-header:hover { background: var(--gex-surface-2, #333); }
-.icon-btn { width: calc(var(--lp-px) * 22); height: calc(var(--lp-px) * 22); border-radius: 4px;
-  font-family: inherit; font-size: inherit; border: 1px solid var(--gex-border, #555);
-  display: grid; place-items: center; background: var(--gex-surface, #222); color: var(--gex-fg, #eee);
-  cursor: pointer; transition: all 0.12s ease;
+.icon-btn { width: calc(var(--lp-px) * 22); height: calc(var(--lp-px) * 22);
+  font-family: inherit; font-size: inherit; border: 1px solid transparent; box-sizing: border-box;
+  display: grid; place-items: center; background: transparent; color: inherit; padding: 0;
+  cursor: pointer;
 }
-.icon-btn:hover { background: var(--gex-surface-2, #333); border-color: var(--gex-accent, #4ea1ff); }
 
 /* ====================== QUEUE TOOLS ====================== */
-/* 🗑 | ➕ 💾 under the head */
 .queue-tools {
   display: flex; justify-content: space-between; align-items: center;
   margin: 4px 0 6px; min-width: 0;
@@ -563,52 +558,28 @@ defineExpose({ controlsEl, queueEl })
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  border-top: none;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
-  background: var(--gex-surface, #222);
-  transition: border-color 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
 }
-.row.header {
-  background: var(--gex-surface, #222);
-  font-weight: 600; border-top: none; box-shadow: none;
-}
+.row.header { font-weight: 600; }
 .row.item { cursor: grab; position: relative; }
+.row.item:active { cursor: grabbing; }
+.row.item[data-gem-state~="dragged"] { z-index: 10; }
 
 /* ✕ over the title's end (ultra / micro: no ✕ column) */
 .row-x {
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
   opacity: 0; pointer-events: none; transition: opacity .12s ease;
-  box-shadow: -10px 0 10px var(--gex-surface, #222);
 }
 .row.item:hover .row-x,
-.row.item.selected .row-x { opacity: 1; pointer-events: auto; }
-.row.item:active { cursor: grabbing; }
-.row.item.selected { outline: 2px solid var(--gex-accent, #4ea1ff); outline-offset: -2px; }
-.row.item.current {
-  position: relative; background: linear-gradient(90deg, rgba(78,161,255,0.10), transparent 60%);
-  box-shadow: inset 0 0 0 1px rgba(78,161,255,0.28);
-}
-.row.item.current::before {
-  content: ""; position: absolute; inset: 0 auto 0 0; width: 3px;
-  background: var(--gex-accent, #4ea1ff); border-radius: 2px;
-}
-.row.item.current .title { font-weight: 600; color: #d9ecff; }
-.row.item.is-dragging { border: 2px solid var(--gex-accent, #4ea1ff); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); opacity: 1; z-index: 10; }
+.row.item[aria-selected="true"] .row-x { opacity: 1; pointer-events: auto; }
 
-/* "X" remove only on hover/selection */
+/* ✕ only on hover / selection (what shows when) */
 .row.item .act .icon-btn { opacity: 0; pointer-events: none; transition: opacity .12s ease; }
 .row.item:hover .act .icon-btn,
-.row.item.selected .act .icon-btn { opacity: 1; pointer-events: auto; }
+.row.item[aria-selected="true"] .act .icon-btn { opacity: 1; pointer-events: auto; }
 
-.player-root.pressing .row.item:hover { background: rgba(78, 161, 255, 0.12); outline: 1px solid var(--gex-accent, #4ea1ff); outline-offset: -1px; }
-
-.idx { opacity: 0.6; }
 .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; min-width: 0; }
-.dur { text-align: right; opacity: 0.8; }
+.dur { text-align: right; }
 .act { display: flex; justify-content: flex-end; }
-
-.row.skipped { opacity: 0.7; filter: grayscale(0.2); }
-.skip-tag { opacity: 0.75; font-style: normal; }
 
 /* Narrowest list: only Title */
 .player-root.ultra .queue-area .row,
@@ -628,12 +599,6 @@ defineExpose({ controlsEl, queueEl })
 .player-root.micro .queue-area .row.header .dur,
 .player-root.micro .queue-area .row.header .act { display: none; }
 
-/* Allow timeline to be narrower so nothing overflows */
-.player-root.ultra .timeline .seek,
-.player-root.micro .timeline .seek { min-width: 48px; }
-
-.add-left, .add-right { margin-right: auto; }
-
 /* ====================== MARQUEE ====================== */
 .marquee {
   position: relative; display: block; overflow: hidden;
@@ -651,6 +616,4 @@ defineExpose({ controlsEl, queueEl })
 .marquee:hover .marquee-track, .marquee:focus-within .marquee-track { animation-play-state: paused; }
 .marquee.suspend .marquee-track { animation: none !important; transform: translate3d(0,0,0) !important; }
 .marquee.run .marquee-track { animation-play-state: running !important; }
-
-
 </style>

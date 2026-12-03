@@ -16,11 +16,26 @@
 //
 // CHANGED (2026-11-29, Session N, B3): the ranges a skin may use are GEM Shell's, in tools/skin-limits.json (a copy of
 // GEM Shell's GExplorer/Defaults/skin-limits.json, brought over with the typings: README, "Default skin").
+//
+// NEW (2026-11-29, GEM Shell Session O, T3; claude/skin-abilities-text-design.md 2): A SKIN'S FONTS. skin.css's
+// @font-face names a font file of the widget's folder (skin-assets/ by convention): WOFF2, WOFF, TrueType or OpenType,
+// read by tools/font-facts.mjs as GEM Shell reads it (a font whose author forbids embedding stops the build), 2 MB each,
+// 4 at most, counted in the 32 MB. Its licence: -gem-license in the @font-face, else what the font declares (an open
+// licence recognised by name or address), else a licence text beside it (<name>.LICENSE.txt, LICENSE.txt or OFL.txt
+// in its folder). None: the build stops (a skin passes its fonts' licences on; GEM Shell shows them with the skin).
+// Packed as assets/<sha256>.<woff2|woff|ttf|otf>.
+//
+// CHANGED (2026-11-30, GEM Shell Session O, R2; claude/widget-contract-refactor-design.md 3.4): THE LOOK LIVES IN THE
+// COMPONENTS. The default skin is compiled from the widget's <style skin> blocks (tools/skin-blocks.mjs), each against
+// the manifest and the colours they declare, and put together: a slot, a colour or a variant's choice written in two
+// components stops the build (write each once). skin.css is gone (a widget that still has one is told to move it).
+// The pictures and fonts a block names are files of the widget's folder, as before.
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { compileSkinCss, SkinCssError } from './skin-css.mjs'
+import { fontFacts, knownLicense, FontError } from './font-facts.mjs'   // NEW (T3)
 
 export const SKIN_LIMITS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'skin-limits.json')
 let limitsRead = null
@@ -43,12 +58,32 @@ export class DefaultSkinError extends Error {}
  * pictures } . <manifest>: the built skin manifest (null: the widget tags nothing); <customize>: customizeOf(entry.ts);
  * <type>, <name>: the widget's. Throws a DefaultSkinError listing every problem.
  */
-export function buildDefaultSkin({ dir, type, name, manifest, customize, root = process.cwd() }) {
-    const cssFile = path.join(dir, SKIN_CSS)
-    if (!fs.existsSync(cssFile)) return null
-    const short = path.relative(root, cssFile).split(path.sep).join('/')
-    if (!manifest) throw new DefaultSkinError(`${short}: the widget tags nothing a skin can dress (data-gem-skin, data-gem-skin-frame, `
-        + 'data-gem-skin-variant): a default skin needs at least one (README, "Skins").')
+/**
+ * NEW (2026-12-01, Session O, P1; claude/plan-2026-12-01-proof-skins.md 3): a skin file of the widget's,
+ * widgets/<type>/skins/<file>.skin.css (the <style skin> language; its first comment may say "Skin: <name>" and
+ * "Author: <name>"), built as buildDefaultSkin builds the default one, with its own id (the file's name) and name.
+ * <defaultKeyframes>: the default skin's keyframes' names (a skin is drawn over the default: it may play them).
+ * { id, name, file (the zip's bytes), slots, ... }, or null for an empty file.
+ */
+export function buildSkinFile({ dir, type, file, manifest, customize, defaultKeyframes = [], root = process.cwd() }) {
+    const content = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+    const base = path.basename(file).replace(/\.skin\.css$/, '')
+    const id = base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
+    if (!id || id === 'default') throw new DefaultSkinError(`${path.relative(root, file)}: a skin file's name gives its id ([a-z0-9-], not "default").`)
+    const head = /^\s*\/\*([\s\S]*?)\*\//.exec(content)?.[1] ?? ''
+    const said = (k) => new RegExp(`^\\s*\\*?\\s*${k}:\\s*(.+?)\\s*$`, 'mi').exec(head)?.[1]
+    const name = (said('Skin') ?? base.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase())).slice(0, 60)
+    const built = buildDefaultSkin({ dir, type, name, manifest, customize, root, knownKeyframes: defaultKeyframes,
+        blocks: [{ file: path.relative(root, file).split(path.sep).join('/'), content, line: 1 }], id, author: said('Author') })
+    return built && { ...built, id, name }
+}
+
+/** CHANGED (P1): <id> and <author> (a skin file's: buildSkinFile), <knownKeyframes> (names it may play from elsewhere). */
+export function buildDefaultSkin({ dir, type, name, manifest, customize, blocks, root = process.cwd(), id = 'default', author = null, knownKeyframes = [] }) {
+    // CHANGED (R2): <blocks>, the components' <style skin> (skin-blocks.mjs); <customize>, their declarations
+    if (!blocks?.length) return null
+    if (!manifest) throw new DefaultSkinError(`${blocks[0].file}: the widget tags nothing a skin can dress (data-gem-skin, data-gem-skin-frame, `
+        + 'data-gem-control) and declares no variant: a <style skin> needs at least one (README, "Writing a widget\'s look").')
     if (customize.problems.length) throw new DefaultSkinError(customize.problems.join('\n'))
 
     const pictures = new Map()   // ref -> bytes
@@ -71,15 +106,53 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, root = 
         return ref
     }
 
-    let body
-    try {
-        body = compileSkinCss(fs.readFileSync(cssFile, 'utf8').replace(/^﻿/, ''), { file: short, manifest, customize, picture, limits: skinLimits() })
-    } catch (e) {
-        throw new DefaultSkinError(e instanceof SkinCssError ? e.message : String(e?.message ?? e))
+    // NEW (T3): a font of the widget's folder, as GEM Shell reads it, and what it says of its licence
+    const fontFile = (url) => {
+        if (/^[a-z]+:/i.test(url) || url.startsWith('/') || url.startsWith('\\')) throw new Error(`url(${url}): a font is a file of the widget's folder (skin-assets/…).`)
+        const file = path.resolve(dir, url)
+        const inside = path.relative(dir, file)
+        if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) throw new Error(`url(${url}): a font is a file of the widget's folder.`)
+        if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`url(${url}): no such file (${path.relative(root, file).split(path.sep).join('/')}).`)
+        const bytes = fs.readFileSync(file)
+        let facts
+        try { facts = fontFacts(bytes, skinLimits().fonts) }
+        catch (e) { throw new Error(`url(${url}) ${e instanceof FontError ? e.message : String(e?.message ?? e)}.`) }
+        const ref = `asset:${crypto.createHash('sha256').update(bytes).digest('hex')}.${facts.format}`
+        if (!pictures.has(ref)) {
+            total += bytes.length
+            if (total > MAX_PICTURE_BYTES) throw new Error(`the pictures and fonts come to more than ${MAX_PICTURE_BYTES / (1024 * 1024)} MB.`)
+            pictures.set(ref, bytes)
+        }
+        // Its licence: what the font says, else a licence text beside it
+        const folder = path.dirname(file), base = path.basename(file).replace(/\.[^.]+$/, '')
+        const textFile = [`${base}.LICENSE.txt`, 'LICENSE.txt', 'OFL.txt'].map(n => path.join(folder, n)).find(f => fs.existsSync(f))
+        const text = textFile ? fs.readFileSync(textFile, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim() : null
+        const name = knownLicense(facts.licenseDescription, facts.licenseUrl) ?? (text ? knownLicense(text, null) : null)
+            ?? facts.licenseDescription?.split('\n')[0].trim() ?? (text ? text.split('\n')[0].trim().slice(0, 120) : null)
+        return {
+            ref, family: facts.family,
+            license: { name, copyright: facts.copyright, url: facts.licenseUrl, text: text ?? (facts.licenseDescription && facts.licenseDescription.length > 120 ? facts.licenseDescription : null) },
+        }
     }
+
+    // CHANGED (R2): each block, then put together
+    let body = {}
+    const problems = []
+    // NEW (2026-11-30, F5): the keyframes every block declares (an animation in one component may play another's)
+    const keyframesOfWidget = new Set([...knownKeyframes, ...blocks.flatMap(b => [...b.content.matchAll(/@keyframes\s+([a-z][a-z0-9-]*)/g)].map(m => m[1]))])
+    for (const b of blocks) {
+        try {
+            const one = compileSkinCss(b.content, { file: b.file, lineOffset: b.line - 1, manifest, customize, picture, font: fontFile, limits: skinLimits(), keyframesElsewhere: keyframesOfWidget })
+            body = mergeBodies(body, one, b.file, problems)
+        } catch (e) {
+            if (e instanceof SkinCssError) problems.push(...e.problems)
+            else throw new DefaultSkinError(String(e?.message ?? e))
+        }
+    }
+    if (problems.length) throw new DefaultSkinError(problems.join('\n'))
     const json = {
         skin: { kind: 'gem.skin', family: 'gem-shell', schema: 1, targets: [type] },
-        id: 'default', version: 1, name: (name || type).slice(0, 60),
+        id, version: 1, name: (name || type).slice(0, 60), ...(author ? { author: String(author).slice(0, 60) } : {}),   // CHANGED (P1): a skin file's id and author
         ...body,
     }
     const entries = [...pictures.keys()].sort().map(ref => ({ name: `assets/${ref.slice('asset:'.length)}`, data: pictures.get(ref) }))
@@ -89,8 +162,43 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, root = 
         slots: Object.keys(body.slots ?? {}).length,
         colours: Object.keys(body.colours ?? {}).length,
         variants: Object.keys(body.variants ?? {}).length,
-        pictures: pictures.size,
+        pictures: [...pictures.keys()].filter(r => /\.(png|jpg)$/.test(r)).length,   // CHANGED (T3): its fonts apart
+        fonts: (body.fonts ?? []).length,   // NEW (T3)
     }
+}
+
+/**
+ * NEW (R2): <b> (a component's block) put with <a> (the blocks before it): its slots, colours and variant choices
+ * are its own (written twice: a problem), its opaque groups and fonts added, its overlays likewise key by key.
+ */
+function mergeBodies(a, b, file, problems) {
+    const out = { ...a }
+    const own = (key, from, into, where) => {
+        for (const [k, v] of Object.entries(from ?? {})) {
+            if (into[k] !== undefined) problems.push(`${file}: ${where} "${k}" is written in two components: write it once.`)
+            else into[k] = v
+        }
+    }
+    // CHANGED (2026-11-30, F5): and the keyframes (were dropped: a block's @keyframes never reached the default skin)
+    for (const key of ['slots', 'colours', 'variants', 'keyframes']) {
+        if (!b[key]) continue
+        out[key] = { ...(out[key] ?? {}) }
+        own(key, b[key], out[key], key === 'slots' ? 'the slot' : key === 'colours' ? 'the colour' : key === 'variants' ? 'the variant' : '@keyframes')
+    }
+    if (b.opaque) out.opaque = [...new Set([...(out.opaque ?? []), ...b.opaque])]
+    if (b.fonts) out.fonts = [...(out.fonts ?? []), ...b.fonts.filter(f => !(out.fonts ?? []).some(x => x.id === f.id))]
+    if (b.when) {
+        out.when = { ...(out.when ?? {}) }
+        for (const [k, o] of Object.entries(b.when)) {
+            const into = out.when[k] = { ...(out.when[k] ?? {}) }
+            for (const key of ['slots', 'colours', 'variants']) {
+                if (!o[key]) continue
+                into[key] = { ...(into[key] ?? {}) }
+                own(key, o[key], into[key], `${k}'s ${key === 'slots' ? 'slot' : key === 'colours' ? 'colour' : 'variant'}`)
+            }
+        }
+    }
+    return out
 }
 
 /** png or jpg by its first bytes; null otherwise. */

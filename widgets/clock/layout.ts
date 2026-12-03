@@ -10,9 +10,15 @@ export type ClockLayout = {
   timersPerPage: number
 }
 
-/** One source of truth for the widget's JS-driven responsive decisions. CSS still owns visual reflow. */
-export function clockLayout(width: number, height: number): ClockLayout {
-  const size: ClockSize = width < 170 || height < 110 ? 's' : width < 420 || height < 270 ? 'm' : 'l'
+/**
+ * 0.15.0 (2026-11-30): the clock's size classes, given to GEM Shell (entry.ts sizes): s when either side is below
+ * 170 x 110, l when both reach 420 x 270 (px at 100 % text). GEM Shell computes the size (useGemContext().size): the
+ * clock's JS, CSS and skins read that one.
+ */
+export const CLOCK_SIZES = { s: { below: { width: 170, height: 110 } }, l: { from: { width: 420, height: 270 } } }
+
+/** The clock's own decisions from its box and GEM Shell's size class (0.15.0: <size> given, no longer computed here). */
+export function clockLayout(width: number, height: number, size: ClockSize): ClockLayout {
   return {
     size,
     pages: {

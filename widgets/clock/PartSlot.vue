@@ -3,7 +3,7 @@ import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PartProvider, WidgetPartHandle, WidgetSdk } from 'gexplorer/widgets'
 
 /**
- * Where another widget's part shows in Clock (a complication, a calendar panel). GEM Shell draws it over this box from
+ * Where another widget's part shows in Clock (a contribution, a calendar panel). GEM Shell draws it over this box from
  * the provider's own code (sdk.parts().mount), running as the provider; it is never in Clock's own tree. When GEM
  * Shell can't show it, the reason is shown here instead. 0.11.4: mounted by its provides entry's id.
  */

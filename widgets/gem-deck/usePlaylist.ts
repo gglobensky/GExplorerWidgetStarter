@@ -86,8 +86,8 @@ export function usePlaylist(state: PlayerState, sourceId: string, playAt: (index
   ensureUnloadHook()
 
   const sdk = inject<WidgetSdk>('widgetSdk')
-  if (!sdk) throw new Error('[local-player] usePlaylist: widgetSdk is not provided')
-  if (!sdk.ui || !sdk.fileRefsToPlaylistItems) throw new Error('[local-player] usePlaylist: widgetSdk.ui / fileRefsToPlaylistItems missing')
+  if (!sdk) throw new Error('[gem-deck] usePlaylist: widgetSdk is not provided')
+  if (!sdk.ui || !sdk.fileRefsToPlaylistItems) throw new Error('[gem-deck] usePlaylist: widgetSdk.ui / fileRefsToPlaylistItems missing')
   const ui = sdk.ui()
   const { queue, currentIndex, queueName, isPlaying, music, playlists, sel } = state
 
@@ -116,7 +116,7 @@ export function usePlaylist(state: PlayerState, sourceId: string, playAt: (index
         for (const p of want) probed.add(p)
         let items: Array<{ path: string; durationMs?: number | null }>
         try { items = await sdk!.mediaInfo!(want) }
-        catch (err) { console.warn('[local-player] durations not read:', err); break }
+        catch (err) { console.warn('[gem-deck] durations not read:', err); break }
         const ms = new Map<string, number>()
         for (const it of items) if (it.durationMs && it.durationMs > 0) ms.set(it.path, it.durationMs)
         if (!ms.size) continue
@@ -143,7 +143,7 @@ export function usePlaylist(state: PlayerState, sourceId: string, playAt: (index
   async function tracksFor(entries: PlaylistEntry[]): Promise<{ tracks: Track[]; failed: number }> {
     const refs = entries.map(e => ({ kind: 'file', path: e.path, name: baseName(e.path), id: newTrackId(e.path) }))
     const failed = new Map<string, string>()
-    const items = await sdk!.fileRefsToPlaylistItems!(refs as unknown as FileRefData[], 'local-player', sourceId, {
+    const items = await sdk!.fileRefsToPlaylistItems!(refs as unknown as FileRefData[], 'gem-deck', sourceId, {
       onFailed: (ref: any, code: string) => { failed.set(ref.id, code) },
     })
     const byId = new Map(items.map(it => [it.id, it]))
@@ -220,7 +220,7 @@ export function usePlaylist(state: PlayerState, sourceId: string, playAt: (index
         try {
           text = (await sdk!.fsReadText!(p)).text
         } catch (err) {
-          console.warn('[local-player] playlist not read:', p, err)
+          console.warn('[gem-deck] playlist not read:', p, err)
           unreadable.push(`"${file}" (${reasonText(codeOf(err))})`)
           continue
         }
@@ -340,7 +340,7 @@ export function usePlaylist(state: PlayerState, sourceId: string, playAt: (index
       // .m3u: a byte order mark, so players that read .m3u in the system code page see UTF-8.
       await sdk!.fsWriteText!(path, text, { overwrite: true, bom: /\.m3u$/i.test(path) })
     } catch (err: any) {
-      console.warn('[local-player] playlist not saved:', path, err)
+      console.warn('[gem-deck] playlist not saved:', path, err)
       snack('save', `Could not save "${baseName(path)}": ${err?.message ?? err}`, 8000)
       return
     }

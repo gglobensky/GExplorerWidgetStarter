@@ -9,7 +9,7 @@
         <template v-if="state === 'recording'">
             <span class="gm-rec-dot"></span>
             <span class="gm-card-rec-text">Recording <b>{{ time }}</b> of {{ limit }}<span class="gm-card-rec-dim"> · {{ count }} samples{{ markers ? ` · ${markers} markers` : '' }}</span></span>
-            <button type="button" class="gm-card-rec-btn" title="Put a marker here (it shows on the report's graphs)" @click="rec?.mark()">⚑ Mark</button>
+            <button type="button" class="gm-card-rec-btn" v-gex-tooltip="'Put a marker here (it shows on the report\'s graphs)'" @click="rec?.mark()">⚑ Mark</button>
         </template>
         <span v-else-if="state === 'done'" class="gm-card-rec-text">Recorded <b>{{ time }}</b>: open GEM Monitor to save the report.</span>
         <span v-else class="gm-card-rec-text gm-card-rec-dim">Nothing is recording.</span>

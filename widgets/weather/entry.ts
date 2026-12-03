@@ -5,7 +5,7 @@ import NowPart from './NowPart.vue'
 export default {
   api: '1.0',
   id: 'weather',
-  version: '1.7.0',   // 1.7.0 (2026-11-28): the temperature now as a complication for GEM Clock (id 'now'): running as Weather (its network, settings and data), its own location chosen by clicking it. 1.6.1 (2026-11-28): the moon tile's text isn't selectable. 1.6.0 (2026-11-28): the moon phase as a complication for GEM Clock (provides 'gem.clock.complication', id 'moon': drawn by GEM Shell beside the clock's dial at size L, running as Weather; the date alone, no network). 1.5.2 (2026-11-14): layouts chosen as at 100 % text (no overflow at large text); GEM Shell's colours and font. 1.5.1: sizes follow Appearance (built with the Text size / Roundness step). 1.4.0 (2026-10-30): Detect my location (Geolocation); 1.5.0: settings in the control panel
+  version: '2.1.0',   // 2.1.0 (2026-12-01): written with the skin API's new words (GEM Shell's claude/skin-api-pain-points-design.md): the weather and the night are two states of its root (every slot inside follows them), the night darkens any weather by itself (a brightness and a navy tint), a clear and a partly cloudy night are looks of their own (pairs: the partly cloudy night is back), its icon colours its own (#hex), its slots declared once (@slot). 2.0.0 (2026-12-01): GEM Shell skins dress it (the widget contract): its colours are its skin's (@colours weather in Widget.vue; the build gives this definition its customize), and the backdrop is a living sky drawn by the skin (clouds drifting in two layers, rain, snow, fog, the sun's rays, stars, a soft lightning flash in a storm, night over any weather), its pictures in skin-assets/. 1.7.1 (2026-11-29): GEM Clock's point is gem.clock.contribution (was gem.clock.complication): the moon phase and the temperature now provided there. 1.7.0 (2026-11-28): the temperature now as a contribution for GEM Clock (id 'now'): running as Weather (its network, settings and data), its own location chosen by clicking it. 1.6.1 (2026-11-28): the moon tile's text isn't selectable. 1.6.0 (2026-11-28): the moon phase as a contribution for GEM Clock (provides 'gem.clock.contribution', id 'moon': drawn by GEM Shell beside the clock's dial at size L, running as Weather; the date alone, no network). 1.5.2 (2026-11-14): layouts chosen as at 100 % text (no overflow at large text); GEM Shell's colours and font. 1.5.1: sizes follow Appearance (built with the Text size / Roundness step). 1.4.0 (2026-10-30): Detect my location (Geolocation); 1.5.0: settings in the control panel
   license: 'PolyForm-Noncommercial-1.0.0',
   Component: Widget,
   
@@ -40,7 +40,7 @@ export default {
         slider: true, default: 15, hint: 'How often the forecast is fetched again while a Weather widget is open.' },
       { key: 'coloredIcons', type: 'toggle', label: 'Coloured icons', default: true },
       { key: 'atmosphere', type: 'toggle', label: 'Weather backdrop', default: true,
-        hint: 'Colours behind the widget that follow the weather and the time of day.' },
+        hint: 'A moving sky behind the widget that follows the weather and the time of day.' },
       { key: 'refreshNow', type: 'action', label: 'Refresh now', buttonLabel: 'Refresh every Weather widget',
         hint: 'Fetches the forecast again in every open Weather widget.' },
     ],
@@ -52,8 +52,8 @@ export default {
 
   // 1.6.0 (GEM Shell 2026-11-28, W5-1a): parts for other widgets' points, run as Weather (its own grants and data)
   provides: [
-    { point: 'gem.clock.complication', id: 'moon', component: MoonPart, label: 'Moon phase' },
-    { point: 'gem.clock.complication', id: 'now', component: NowPart, label: 'Temperature now' },
+    { point: 'gem.clock.contribution', id: 'moon', component: MoonPart, label: 'Moon phase' },
+    { point: 'gem.clock.contribution', id: 'now', component: NowPart, label: 'Temperature now' },
   ],
 
   capabilities: [

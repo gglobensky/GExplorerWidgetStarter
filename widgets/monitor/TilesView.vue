@@ -12,34 +12,35 @@
     <div class="gm-tiles" :class="{ arranging }" ref="rootEl">
         <!-- the bar, on top like the details' (its ☰ where their ▦ is: the two swap in place): the pages (when there
              are several, or while arranging), then the tools; never over a tile -->
-        <div v-if="store.st.state === 'ready'" class="gm-pages">
+        <div v-if="store.st.state === 'ready'" class="gm-pages" data-gem-skin="bar">
             <div v-if="showPages" class="gm-pages-list" role="radiogroup" aria-label="Pages" @keydown="pageKeys">
-                <button v-for="(pg, i) in pages" :key="pg.id" type="button" role="radio" class="gm-page"
-                        :class="{ on: pg.id === current.id, named: !!pg.name }" :aria-checked="pg.id === current.id"
-                        :tabindex="pg.id === current.id ? 0 : -1" :title="pageTitle(pg, i)" :aria-label="pageTitle(pg, i)"
-                        :style="{ '--pg': PAGE_COLORS[pg.color % PAGE_COLORS.length] }" @click="goPage(pg.id)">
-                    <span class="gm-page-dot"></span><span v-if="pg.name" class="gm-page-name">{{ pg.name }}</span>
+                <!-- 1.3.1: the page buttons are a skin's (page, page-dot), each in its own colour (--my-page: a colour from data) -->
+                <button v-for="(pg, i) in pages" :key="pg.id" type="button" role="radio" class="gm-page" data-gem-skin="page"
+                        :data-gem-state="pg.id === current.id ? 'current' : undefined" :aria-checked="pg.id === current.id"
+                        :tabindex="pg.id === current.id ? 0 : -1" v-gex-tooltip="pageTitle(pg, i)" :aria-label="pageTitle(pg, i)"
+                        :style="{ '--my-page': PAGE_COLORS[pg.color % PAGE_COLORS.length] }" @click="goPage(pg.id)">
+                    <span class="gm-page-dot" data-gem-skin="page-dot" data-gem-skin-decor :data-gem-state="pg.id === current.id ? 'filled' : undefined"></span><span v-if="pg.name" class="gm-page-name">{{ pg.name }}</span>
                 </button>
             </div>
             <template v-if="arranging">
                 <span class="gm-pages-sep"></span>
-                <button type="button" class="gm-ib gm-page-color" title="This page's colour" aria-label="This page's colour"
-                        :style="{ '--pg': PAGE_COLORS[current.color % PAGE_COLORS.length] }" @click="recolor"><span class="gm-page-dot"></span></button>
-                <input v-model="nameDraft" class="gm-input gm-page-input" maxlength="24" placeholder="Name (optional)"
+                <button type="button" class="gm-ib gm-page-color" data-gem-skin="icon-button" v-gex-tooltip="'This page\'s colour'" aria-label="This page's colour"
+                        :style="{ '--my-page': PAGE_COLORS[current.color % PAGE_COLORS.length] }" @click="recolor"><span class="gm-page-dot" data-gem-skin="page-dot" data-gem-skin-decor data-gem-state="filled"></span></button>
+                <input v-model="nameDraft" class="gm-input gm-page-input" data-gem-skin="field" maxlength="24" placeholder="Name (optional)"
                        aria-label="This page's name" @change="rename(nameDraft)" @keydown.enter="($event.target as HTMLInputElement).blur()"
                        @keydown.escape.stop="nameDraft = current.name; ($event.target as HTMLInputElement).blur()" />
-                <button v-if="pages.length > 1" type="button" class="gm-ib" title="Remove this page" aria-label="Remove this page" @click="removePage">🗑</button>
-                <button v-if="pages.length < MAX_PAGES" type="button" class="gm-ib" title="Add a page" aria-label="Add a page" @click="addPage">＋ Page</button>
+                <button v-if="pages.length > 1" type="button" class="gm-ib" data-gem-skin="icon-button" v-gex-tooltip="'Remove this page'" aria-label="Remove this page" @click="removePage">🗑</button>
+                <button v-if="pages.length < MAX_PAGES" type="button" class="gm-ib" data-gem-skin="icon-button" v-gex-tooltip="'Add a page'" aria-label="Add a page" @click="addPage">＋ Page</button>
             </template>
             <span class="gm-spacer"></span>
             <span class="gm-tiles-tools">
-                <button v-if="recorder && recorder.st.state !== 'idle'" type="button" class="gm-ib gm-tb-rec" :class="{ done: recorder.st.state === 'done' }"
-                        :title="recorder.st.state === 'recording' ? 'Recording (the details: stop, markers)' : 'A recording waits to be saved'"
+                <button v-if="recorder && recorder.st.state !== 'idle'" type="button" class="gm-ib gm-tb-rec" data-gem-skin="icon-button.clock" :data-gem-state="recorder.st.state === 'done' ? 'done' : undefined"
+                        v-gex-tooltip="recorder.st.state === 'recording' ? 'Recording (the details: stop, markers)' : 'A recording waits to be saved'"
                         @click="emit('details')"><span v-if="recorder.st.state === 'recording'" class="gm-rec-dot"></span>{{ recorder.st.state === 'recording' ? recClock : '💾' }}</button>
-                <button v-if="arranging" ref="addBtn" type="button" class="gm-ib" title="Tiles on this page" aria-label="Tiles on this page" @click="addTile">＋</button>
-                <button type="button" class="gm-ib" :class="{ on: arranging }" :title="arranging ? 'Done' : 'Arrange the tiles and pages'"
+                <button v-if="arranging" ref="addBtn" type="button" class="gm-ib" data-gem-skin="icon-button" v-gex-tooltip="'Tiles on this page'" aria-label="Tiles on this page" @click="addTile">＋</button>
+                <button type="button" class="gm-ib" data-gem-skin="icon-button" :data-gem-state="arranging ? 'on' : undefined" v-gex-tooltip="arranging ? 'Done' : 'Arrange the tiles and pages'"
                         :aria-label="arranging ? 'Done' : 'Arrange the tiles'" @click="arranging = !arranging">{{ arranging ? '✓' : '✎' }}</button>
-                <button type="button" class="gm-ib gm-corner" title="Details (tabs: overview, processes, GEM Shell)"
+                <button type="button" class="gm-ib gm-corner" data-gem-skin="icon-button" v-gex-tooltip="'Details (tabs: overview, processes, GEM Shell)'"
                         aria-label="Details" @click="arranging = false; emit('details')">☰</button>
             </span>
         </div>
@@ -47,24 +48,24 @@
         <div v-if="store.st.state !== 'ready'" class="gm-empty">
             <template v-if="store.st.state === 'declined'">
                 <p>GEM Monitor needs your permission to see this computer's resources.</p>
-                <button type="button" class="gm-btn" @click="store.retry()">Allow…</button>
+                <button type="button" class="gm-btn" data-gem-skin="button" @click="store.retry()">Allow…</button>
             </template>
             <p v-else-if="store.st.state === 'unavailable' || store.st.state === 'no-api'">{{ store.st.reason || 'Not available on this system yet.' }}</p>
             <span v-else class="gm-dim">Reading…</span>
         </div>
 
         <div v-else class="gm-tiles-grid" :style="gridStyle">
-            <div v-for="t in placed" :key="t.id" class="gm-tile" :class="['k-' + t.kind, { dragging: drag?.id === t.id }]"
+            <div v-for="t in placed" :key="t.id" class="gm-tile" :class="'k-' + t.kind" data-gem-skin="tile" :data-gem-state="drag?.id === t.id ? 'dragging' : undefined"
                  :style="cellStyle(t.rect)" @pointerdown="startMove($event, t.id)">
                 <!-- a gauge -->
                 <template v-if="t.kind === 'cpu' || t.kind === 'ram' || t.kind === 'gpu' || t.kind === 'self' || t.kind === 'follow'">
                     <Gauge :value="gaugeValue(t.kind)" :label="t.kind === 'follow' ? (followName().slice(0, 11) || 'Followed') : GAUGE_LABEL[t.kind]" :text="gaugeText(t.kind)" :size="gaugeSize(t.rect)" />
-                    <div v-if="t.rect.colSpan > 1 || t.rect.rowSpan > 1" class="gm-tile-sub" :title="tileSub(t.kind)">{{ tileSub(t.kind) }}</div>
+                    <div v-if="t.rect.colSpan > 1 || t.rect.rowSpan > 1" class="gm-tile-sub" v-gex-tooltip="tileSub(t.kind)">{{ tileSub(t.kind) }}</div>
                 </template>
                 <!-- a graph: its title and value, what it is behind it (the processor's name, the memory in use…) -->
                 <template v-else-if="isGraph(t.kind)">
                     <div class="gm-tile-head"><span>{{ GRAPH_TITLE[t.kind] }}</span><b>{{ graphText(t.kind, t.rect.colSpan < 2) }}</b></div>
-                    <div class="gm-tile-bg" :title="graphInfo(t.kind)">{{ graphInfo(t.kind) }}</div>
+                    <div class="gm-tile-bg" v-gex-tooltip="graphInfo(t.kind)">{{ graphInfo(t.kind) }}</div>
                     <Spark :values="graph(t.kind)[0]" :values2="graph(t.kind)[1]" :tick="tick" :max="graphMax(t.kind)" :color="graphColor(t.kind)" class="gm-tile-spark"
                            selectable :format="graphFormat(t.kind)" />
                 </template>
@@ -77,10 +78,10 @@
                 <template v-else-if="t.kind === 'top'">
                     <div class="gm-tile-head"><span>Busiest programs</span></div>
                     <div v-if="store.st.processesDenied" class="gm-tile-ask">
-                        <button type="button" class="gm-btn" @pointerdown.stop @click="store.retry(true)">Allow…</button>
+                        <button type="button" class="gm-btn" data-gem-skin="button" @pointerdown.stop @click="store.retry(true)">Allow…</button>
                     </div>
                     <ol v-else class="gm-top">
-                        <li v-for="p in topProcs(t.rect)" :key="p.pid" :title="`${p.name} (pid ${p.pid})`">
+                        <li v-for="p in topProcs(t.rect)" :key="p.pid" v-gex-tooltip="`${p.name} (pid ${p.pid})`">
                             <span class="gm-top-name">{{ p.name }}</span><b>{{ p.cpu.toFixed(1) }}%</b><span class="gm-dim">{{ bytes(p.priv, 0) }}</span>
                         </li>
                     </ol>
@@ -89,20 +90,20 @@
                 <template v-else-if="t.kind === 'gem'">
                     <div class="gm-tile-head"><span>GEM Shell's processes</span><b>{{ s?.self?.count ?? 0 }}</b></div>
                     <ol class="gm-top">
-                        <li v-for="p in gemProcs(t.rect)" :key="p.pid" :title="`${p.name} (pid ${p.pid})`">
+                        <li v-for="p in gemProcs(t.rect)" :key="p.pid" v-gex-tooltip="`${p.name} (pid ${p.pid})`">
                             <span class="gm-top-name">{{ p.name }}</span><b>{{ p.cpu.toFixed(1) }}%</b><span class="gm-dim">{{ bytes(p.priv, 0) }}</span>
                         </li>
                     </ol>
                 </template>
 
                 <template v-if="arranging">
-                    <button type="button" class="gm-tile-x" title="Remove this tile" aria-label="Remove this tile" @pointerdown.stop @click="remove(t.id)">×</button>
-                    <span class="gm-tile-grip" title="Resize" @pointerdown.stop="startResize($event, t.id)"></span>
+                    <button type="button" class="gm-tile-x" v-gex-tooltip="'Remove this tile'" aria-label="Remove this tile" @pointerdown.stop @click="remove(t.id)">×</button>
+                    <span class="gm-tile-grip" v-gex-tooltip="'Resize'" @pointerdown.stop="startResize($event, t.id)"></span>
                 </template>
             </div>
             <div v-if="!placed.length" class="gm-empty gm-tiles-none">
                 <p>No tiles on this page.</p>
-                <button v-if="pages.length === 1" type="button" class="gm-btn" @click="resetTiles">Put the usual ones back</button>
+                <button v-if="pages.length === 1" type="button" class="gm-btn" data-gem-skin="button" @click="resetTiles">Put the usual ones back</button>
                 <span v-else class="gm-dim">✎ then ＋ adds some.</span>
             </div>
         </div>
@@ -244,16 +245,35 @@ function clean(list: unknown): Tile[] {
     return out
 }
 
-/** Saved rects for another width: tiles wider than the columns shrink, those past the edge move to the first free spot. */
+/**
+ * Saved rects for another width: tiles wider than the columns shrink, those past the edge move to the first free spot.
+ * CHANGED (1.2.1, 2026-12-01): narrower than the layout was arranged for (fewer columns than it uses), a tile past the
+ * edge first shrinks where it is, when it keeps its usual width (a graph or a list: 2 columns; NEW_COLS); else it
+ * moves down. Then each tile stretches right into the free cells beside it, so no row is left half empty (was: the
+ * GEM Shell page at 3 columns showed its gauge alone, then the graph, then two lists side by side with a hole).
+ */
 function fit(list: Tile[], c: number): Tile[] {
     const kept: Tile[] = []
     const snapOf = () => gridSnapshot(kept.map(t => ({ id: t.id, rect: t.rect })))
+    const hits = (a: GridRect, b: GridRect) => a.col < b.col + b.colSpan && b.col < a.col + a.colSpan && a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan
+    const narrower = list.some(t => t.rect.col + t.rect.colSpan > c)
     for (const t of [...list].sort((a, b) => a.rect.row - b.rect.row || a.rect.col - b.rect.col)) {
         const colSpan = Math.min(t.rect.colSpan, c)
         let rect = { ...t.rect, colSpan }
-        const overlaps = kept.some(k => k.rect.col < rect.col + rect.colSpan && rect.col < k.rect.col + k.rect.colSpan && k.rect.row < rect.row + rect.rowSpan && rect.row < k.rect.row + k.rect.rowSpan)
-        if (rect.col + rect.colSpan > c || overlaps) rect = gridFirstFree(snapOf(), c, colSpan, rect.rowSpan, 0)
+        // 1.2.1: past the edge, shrunk in place when it keeps its usual width
+        const least = Math.min(colSpan, NEW_COLS[t.kind] ?? 1)
+        if (narrower && rect.col + rect.colSpan > c && c - rect.col >= least) rect = { ...rect, colSpan: c - rect.col }
+        if (rect.col + rect.colSpan > c || kept.some(k => hits(k.rect, rect))) rect = gridFirstFree(snapOf(), c, colSpan, rect.rowSpan, 0)
         kept.push({ ...t, rect })
+    }
+    if (!narrower) return kept
+    // 1.2.1: each tile, the rightmost first, takes the free columns on its right (on all of its rows)
+    for (const t of [...kept].sort((a, b) => b.rect.col - a.rect.col)) {
+        while (t.rect.col + t.rect.colSpan < c) {
+            const next: GridRect = { col: t.rect.col + t.rect.colSpan, row: t.rect.row, colSpan: 1, rowSpan: t.rect.rowSpan }
+            if (kept.some(k => k !== t && hits(k.rect, next))) break
+            t.rect = { ...t.rect, colSpan: t.rect.colSpan + 1 }
+        }
     }
     return kept
 }
@@ -318,7 +338,7 @@ function pageKeys(e: KeyboardEvent) {
     const i = pages.value.findIndex(p => p.id === current.value.id)
     const next = pages.value[(i + d + pages.value.length) % pages.value.length]
     goPage(next.id)
-    requestAnimationFrame(() => (rootEl.value?.querySelector('.gm-page.on') as HTMLElement | null)?.focus())
+    requestAnimationFrame(() => (rootEl.value?.querySelector('.gm-page[data-gem-state~="current"]') as HTMLElement | null)?.focus())
 }
 function addPage() {
     if (pages.value.length >= MAX_PAGES) return

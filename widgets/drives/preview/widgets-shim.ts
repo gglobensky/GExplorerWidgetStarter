@@ -1,3 +1,5 @@
+import { inject } from 'vue'
+
 export type DriveType = 'fixed' | 'removable' | 'floppy' | 'optical' | 'network' | 'ram' | 'unknown'
 export type DriveMedia = 'present' | 'none' | 'unknown'
 export type DriveRole = 'data' | 'system' | 'policy-hidden'
@@ -48,4 +50,16 @@ export function getDrives(): DriveSnapshot[] {
 // whole preview fail to load (only the page's header showed). Here it only says what it would do.
 export async function startRename(target: string | HTMLElement, _options?: unknown): Promise<void> {
   console.info('[preview] startRename:', typeof target === 'string' ? target : target.textContent?.trim())
+}
+
+// NEW (0.10.0, 2026-11-30): GEM Shell's context (useGemContext): main.ts provides it, as WidgetHost does
+export type GemContext = {
+  readonly size: 's' | 'm' | 'l'
+  readonly shape: 'wide' | 'tall' | 'square'
+  readonly place: 'grid' | 'sidebar' | 'toolbar' | 'embedded' | 'dialog' | 'window'
+  readonly variant: Readonly<Record<string, string>>
+  readonly box: { readonly width: number; readonly height: number }
+}
+export function useGemContext(): GemContext {
+  return inject<GemContext>('gemContext')!
 }

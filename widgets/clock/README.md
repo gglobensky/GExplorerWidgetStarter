@@ -1,5 +1,122 @@
 # GEM Clock
 
+## 0.17.3 — the toolbar and the sidebar (2026-12-01)
+
+- **Toolbar:** the time shows whole in a normal row. A small clock is its face alone across the row, its digits as tall
+  as the row lets them; the menu button sits beside it, centred. A wide digital face used to get a column as wide as the
+  page is tall (made for the round dial): 26 px in a toolbar row, so only the hour showed. Any wide digital face now
+  gets most of the width.
+- **Sidebar:** the clock shows. GEM Shell makes a sidebar row as tall as what's in it, and the clock (a size container)
+  has nothing in it, so it was 0 px tall; it now takes its height from its width (5:4).
+
+## 0.17.2 — Departure lounge (2026-12-01)
+
+GEM Shell's proof skins, P4: `digit` is an inline-block (it looks the same), so a skin's 3D turns reach its
+decorations (an inline element takes no transform nor perspective). **Departure lounge** (`skins/departure-lounge.skin.css`)
+is back as a skin: split-flap cards on a black board, and on a change the old card's top half falls over the hinge.
+It carries DejaVu Sans Condensed (`skin-assets/DejaVuSansCondensed.ttf`, Bitstream Vera licence).
+
+**Matrix wake** (`skins/matrix-wake.skin.css`, P5) is back too: three layers of falling code behind a dark glass plate,
+each at its own speed, and a changing digit lights up white. Its pictures (`skin-assets/matrix-rain-*.png`) are made by
+`skin-assets/matrix-rain.py` (Pillow, Noto Sans CJK's half-width katakana, SIL OFL 1.1).
+
+## 0.17.1 — the lower half across (2026-12-01)
+
+A large clock's zones and contributions now share the page's whole width, half each (they sat in its left part, the
+right empty); alone, or on a page under 420 px, one takes it all.
+
+## 0.17.0 — large, in halves (2026-12-01)
+
+Guillaume: on a large clock the face takes the **upper half**, as big as that half lets it be (the digital panel up to
+160 % of the page's height wide, its digits up to 160 px; the dial half the page's height). The **lower half** holds
+the date across, then the time zones and the contributions side by side (one column when the page is too narrow for
+two, or when there are no contributions). Every shape alike: a wide large clock no longer puts them beside the face,
+and a near-square one shows them too. Medium and small don't change. Every skin gets it (it's the widget's layout).
+
+## 0.16.1 — a digit cell is a box (2026-12-01)
+
+GEM Shell's proof skins, P3: `digit-cell` is an inline-block (it looks as before), so a skin can give it a least width
+(`min-width`, in em: it follows the digits' size) and centre its character (`text-align`): Nixie laboratory's tubes are
+all one width, a "1" in one as wide as a "0".
+
+## 0.16.0 — a cell per digit (2026-12-01)
+
+GEM Shell's proof skins (`claude/plan-2026-12-01-proof-skins.md`): the digital face's digits are a cell per character,
+for skins to draw each one (a nixie tube, a split-flap card) and animate a change.
+- **Slots:** `digit-cell` ("Digit cell", its states **Colon** and **Dot** on a separator) holding `digit` ("Digit").
+  `digits` stays their row. `digit:changed` plays when that character changes.
+- **Without a skin** they are inline: the face looks as before.
+- **Skin files:** `skins/*.skin.css` are built into `.gemskin` files beside them (the starter's build; Nixie laboratory
+  first).
+
+## 0.15.1 — a ringing timer pulses (2026-11-30)
+
+GEM Shell's skin motion (group 4, F5; `claude/skin-abilities-motion-design.md`):
+- **A timer card is a skin slot** (`timer-card`, "Timer card"), with its state **Ringing** (`data-gem-skin-states`,
+  `:data-gem-state` from the timer's status): skins can style a ringing timer.
+- **Its default skin pulses it:** the edge in the Ringing colour and a glow that breathes
+  (`@keyframes ring-pulse`, 900 ms back and forth). Under Windows' reduced motion the glow stops; the edge stays.
+  Its scoped CSS no longer draws the ringing look.
+
+## 0.15.0 — GEM Shell's widget contract (2026-11-30)
+
+GEM Shell's widget contract refactor, R3 (`claude/widget-contract-refactor-design.md`): the clock is written like a
+plain Vue component, and GEM Shell is the one source of truth for its size and variants.
+- **Size from GEM Shell:** entry.ts gives `sizes: CLOCK_SIZES` (layout.ts: S below 170 x 110, L from 420 x 270, px at
+  100 % text, as before). The widget reads `useGemContext().size`; `clockLayout(width, height, size)` no longer computes
+  it.
+- **Shape from GEM Shell:** the face-and-info layout follows `useGemContext().shape` (`shape-wide`, `shape-tall`,
+  `shape-square` classes) in place of container queries.
+- **Variants are `v-if`:** the analog and digital faces (`face`) and the calendar's binding rings (`rings`) are
+  rendered only when chosen; the other isn't in the page. No more `data-gem-variant` tags.
+- **The look is in the components:** `skin.css` and entry.ts's `customize` are gone. Each component's
+  `<style skin>` block declares its colours (`@colours`: Clock, Digital face, Analog face, Calendar) and variants
+  (`@variant`) and holds its default skin's rules. The face groups' colours apply only with their face
+  (`when(face digital)`, `when(face analog)`).
+- **One date** (`data-gem-skin="date"`) where there were two.
+- Skins made before 0.15.0 may lose what they set on parts that moved (the old date, the variant tags).
+
+## 0.14.0 — its buttons, fields and text in its default skin (2026-11-29)
+
+GEM Shell's group 2 of skin abilities (Session O: text, decorations, controls; `claude/skin-abilities-text-design.md`).
+
+- **Buttons and fields are GEM Shell's controls** (`data-gem-control`): `gem-button`, `gem-button-primary` (Start,
+  Start timer), `gem-field` (timer names and minutes), `gem-select` (the alarm sound, a time zone), `gem-check` (the
+  audible alarm: the browser's checkbox, GEM Shell's focus ring). Their look, hovers, focus and disabled states are the
+  default skin's, in the clock's colours (Panels, Edges, Text, Highlight, On highlight).
+- **The clock's own control slots:** the timer page's **page tabs** (New timer / Running: `aria-current="page"` is
+  their selected state, was the class `active`), the **quiet buttons** (Arrange, a timer's ×) and the **menu button**.
+- **Text in the skin:** the digits (the theme's code font, Digits and Glow colours), the stopwatch's digits and glow,
+  the page titles' and the date's serif, the time zones' colour and hover. The digits follow a skin's
+  `-gem-text-size` (`var(--gem-text-size, 1)` in their size).
+- **The stopwatch dial:** its fill, shadows, dashed ring (a decoration, `::before`) and crown are the skin's.
+- **Removed from the clock's CSS:** the buttons' and fields' borders, fills, corners, colours and hovers, the menu
+  button's hover, the time zones' hover, the stopwatch's paint.
+- **The figures use the theme's code font** (`theme(font-mono)`), not a font of their own: the clock's numbers are data
+  (Guillaume: widgets reuse the theme's fonts for most of their text).
+- **Kept in its CSS for now:** the face's and dial's fills (glass), the digital panel (size S), the analog and
+  stopwatch dials' borders (their width follows the dial's size), the hands' and pin's shapes, the compact minutes box
+  and bell (drawn by their labels), the timers' cards (their "ringing" is a state of the clock's own: the next group),
+  an analog readout's digits, the labels' small capitals.
+- A skin border keeps a control's outer size (`border-box`): the corner menu button and a timer's × are 2 px narrower
+  inside than before.
+
+## 0.13.0 — contributions, colours by role, its default skin (2026-11-29)
+
+- **Contributions** (were "complications"): other widgets' parts beside the dial come through `gem.clock.contribution`
+  (Weather 1.7.1 provides its moon phase and temperature there). `ContributionPicker.vue` arranges them; the
+  arrangement is saved as `view.contributions` (saved arrangements start over).
+- **Colours named by role:** Highlight (was Accent), Ringing (was Second accent), Secondary text (was Muted text), and a
+  new **On highlight** (the text on highlighted buttons: was written `#071117`). A skin's or the user's colours under
+  the old names start over. "Online" in the calendar bar is the theme's success colour.
+- **Each face's colours** are used only while the skin shows that face (`enabledWhen` on the variant `face`); the
+  dial's ticks and hands are checked for readability on the dial (`textOn: 'dial'`).
+- **Glass:** the face (Clock) and the dial (Analog face) can be glass when the theme makes widgets glass
+  (`surface`, `data-gem-surface`); a skin can keep them solid (Skins page ▸ Colours ▸ Can be glass).
+- **Its default skin** (`skin.css`) draws the hands' and pin's colours and shadows (following the hands' values) and
+  the dial's shadows. Kept in the clock's CSS for now: the face's and dial's fills (glass), the digital panel (it
+  changes at size S), the dial's border, the hands' and pin's shapes.
+
 ## 0.12.0 — dressed by GEM Shell's skins (2026-11-29)
 
 GEM Shell's `claude/clock-adaptation-design.md`. Clock no longer has a skin system of its own:
@@ -13,18 +130,18 @@ GEM Shell's `claude/clock-adaptation-design.md`. Clock no longer has a skin syst
 - **Skins** for it are GEM Shell skins (`skins/`: Grand Central, Quiet system; import them from Appearance ▸ Skins).
 - **Gone:** the timepiece skins (`skins.ts`, `useTimepieceSkins.ts`), Skin Studio, the skin menu, the nixie / matrix /
   flap renderers (they come back as skins in GEM Shell's skins' second pass), and the Read / Write capabilities only
-  those skin files used. The complications have one arrangement (it was per skin).
+  those skin files used. The contributions have one arrangement (it was per skin).
 
 ## 0.11.5 — Arrange in a popover (2026-11-28)
 
-The complications' Arrange opens in a GEM Shell popover below its button (`ComplicationPicker.vue`,
-`sdk.ui().openPopover`): drawn above everything and kept on screen. It used to hang under the complications inside
+The contributions' Arrange opens in a GEM Shell popover below its button (`ContributionPicker.vue`,
+`sdk.ui().openPopover`): drawn above everything and kept on screen. It used to hang under the contributions inside
 Clock's own box, which cut it off in a short place (a stack's header taking room, a low row). Its lists follow each
 change; a click elsewhere, Esc or Arrange again closes it.
 
-## 0.11.4 — complications from other widgets (2026-11-28)
+## 0.11.4 — contributions from other widgets (2026-11-28)
 
-At size L, complications another widget provides (`gem.clock.complication`) now draw beside the dial: GEM Shell draws
+At size L, contributions another widget provides (`gem.clock.contribution`) now draw beside the dial: GEM Shell draws
 each over its `PartSlot`, from the provider's own code, running as the provider (its own permissions and data). The
 first one is Weather's moon phase. A provider may give several for this point, one per `provides` entry `id`:
 `PartSlot` mounts with `sdk.parts().mount(el, point, type, id)`, and the arrangement is saved under
@@ -37,16 +154,16 @@ switch, and they scroll sideways when the clock is narrow. The skin's name stays
 
 ## 0.11.2 — other widgets' parts through GEM Shell (2026-11-15)
 
-- Clock's three points (`gem.clock.calendar-provider`, `gem.clock.calendar-panel`, `gem.clock.complication`, all
+- Clock's three points (`gem.clock.calendar-provider`, `gem.clock.calendar-panel`, `gem.clock.contribution`, all
   in `consumes`) are read with `sdk.parts().list(point)`: the providers and their static `props`. GEM Shell's older
   `useSlotProviders` (the provider's component drawn inside Clock with Clock's own SDK) is gone.
 - Calendar providers work as before: their `props.calendarContract` comes from the list, and their data still comes
   over scoped messaging under the provider's own identity.
-- Complications and calendar panels show in a `PartSlot` (`PartSlot.vue`): GEM Shell draws the provider's part over
+- Contributions and calendar panels show in a `PartSlot` (`PartSlot.vue`): GEM Shell draws the provider's part over
   that box from the provider's own code (`sdk.parts().mount`), never in Clock's tree. Widget points run as their
   provider, which GEM Shell doesn't show yet: the slot says so (`E_LATER`) instead of drawing anything.
 - The list is read when Clock mounts: a provider installed later shows after Clock reloads.
-- Saved complication layouts and the calendar choice keep their `type::point` keys.
+- Saved contribution layouts and the calendar choice keep their `type::point` keys.
 
 ## 0.10.0 — Alarm sounds and quick appointment entry
 
@@ -174,7 +291,7 @@ Clock, Calendar, Timers and Stopwatch tabs without requiring another window.
 ## 0.4.4 time centre
 
 - Four trusted face renderers: Quiet system digital, Grand Central analog, Nixie laboratory and Matrix wake.
-- The clock face now sizes against its own grid column, so its date, zones and complications never overlap it.
+- The clock face now sizes against its own grid column, so its date, zones and contributions never overlap it.
 - The Skins page is replaced by a skin submenu which switches immediately, loads `.gemskin` files, or opens the full
   skin manager. The top-right `…` button opens that Clock menu.
 - Views which cannot provide useful controls at the current size are disabled in that menu. Resizing an open view
@@ -208,7 +325,7 @@ Clock, Calendar, Timers and Stopwatch tabs without requiring another window.
 - `gem.clock.calendar-provider` is a versioned data-provider point; Clock's Control Panel setting chooses Clock
   storage, the latest installed provider, or one named provider and can merge Clock's marks into providers that advertise import support.
   The earlier `gem.clock.calendar-panel` remains as a compatible visual-panel option.
-- `gem.clock.complication` (multiple) lets other widgets contribute small components. Users can show, hide and order
+- `gem.clock.contribution` (multiple) lets other widgets contribute small components. Users can show, hide and order
   up to three, with a different arrangement saved for every clock face.
 - One global Clock owner prevents duplicate alarms while each placement still saves its own skin and current tab.
 

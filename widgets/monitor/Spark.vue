@@ -16,11 +16,11 @@
             <path v-if="values2" :d="line2Path" class="gm-line gm-line2" :style="{ stroke: color2 ?? color }" vector-effect="non-scaling-stroke" />
             <rect v-if="sel" class="gm-sel" :x="Math.min(sel.a, sel.b) * W" :width="Math.max(0.004, Math.abs(sel.b - sel.a)) * W" y="0" :height="H" />
         </svg>
-        <div v-if="sel?.stats" class="gm-sel-stats" :class="{ right: Math.min(sel.a, sel.b) > 0.5 }" @pointerdown.stop>
+        <div v-if="sel?.stats" class="gm-sel-stats" :class="{ right: Math.min(sel.a, sel.b) > 0.5 }" data-gem-skin="measure" @pointerdown.stop>
             <span>min <b>{{ show(sel.stats.min) }}</b></span><span>avg <b>{{ show(sel.stats.avg) }}</b></span>
-            <span>max <b>{{ show(sel.stats.max) }}</b></span><span title="95th percentile: what the busiest 5% of the moments reached">p95 <b>{{ show(sel.stats.p95) }}</b></span>
+            <span>max <b>{{ show(sel.stats.max) }}</b></span><span v-gex-tooltip="'95th percentile: what the busiest 5% of the moments reached'">p95 <b>{{ show(sel.stats.p95) }}</b></span>
             <span v-if="sel.stats.seconds" class="gm-dim">{{ sel.stats.seconds }}</span>
-            <button type="button" class="gm-sel-x" title="Clear" aria-label="Clear the selection" @click="sel = null">×</button>
+            <button type="button" class="gm-sel-x" v-gex-tooltip="'Clear'" aria-label="Clear the selection" @click="sel = null">×</button>
         </div>
     </div>
 </template>

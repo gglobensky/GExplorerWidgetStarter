@@ -1,23 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clockLayout } from '../layout.ts'
+import { clockLayout, CLOCK_SIZES } from '../layout.ts'
 import { resolveCalendarSelection } from '../calendarSelection.ts'
 
-test('responsive clock policy keeps every size decision at explicit boundaries', () => {
-  assert.equal(clockLayout(169, 300).size, 's')
-  assert.equal(clockLayout(170, 109).size, 's')
-  assert.equal(clockLayout(170, 110).size, 'm')
-  assert.equal(clockLayout(420, 270).size, 'l')
+// 0.15.0: GEM Shell computes the size class from CLOCK_SIZES (its widgets/gemContext.ts sizeClassOf): the same rule here
+const sizeOf = (w: number, h: number) => (w < CLOCK_SIZES.s.below.width || h < CLOCK_SIZES.s.below.height ? 's'
+  : w >= CLOCK_SIZES.l.from.width && h >= CLOCK_SIZES.l.from.height ? 'l' : 'm')
+const at = (w: number, h: number) => clockLayout(w, h, sizeOf(w, h))
 
-  assert.equal(clockLayout(149, 200).pages.calendar, false)
-  assert.equal(clockLayout(150, 72).pages.calendar, true)
-  assert.equal(clockLayout(249, 200).pages.timers, false)
-  assert.equal(clockLayout(250, 125).pages.timers, true)
-  assert.equal(clockLayout(380, 175).compactStyledTimer, true)
-  assert.equal(clockLayout(460, 330).richTimeTools, true)
-  assert.equal(clockLayout(500, 379).timersPerPage, 2)
-  assert.equal(clockLayout(500, 380).timersPerPage, 4)
-  assert.equal(clockLayout(500, 540).timersPerPage, 6)
+test('responsive clock policy keeps every size decision at explicit boundaries', () => {
+  assert.equal(sizeOf(169, 300), 's')
+  assert.equal(sizeOf(170, 109), 's')
+  assert.equal(sizeOf(170, 110), 'm')
+  assert.equal(sizeOf(420, 270), 'l')
+  assert.equal(at(420, 270).size, 'l')
+
+  assert.equal(at(149, 200).pages.calendar, false)
+  assert.equal(at(150, 72).pages.calendar, true)
+  assert.equal(at(249, 200).pages.timers, false)
+  assert.equal(at(250, 125).pages.timers, true)
+  assert.equal(at(380, 175).compactStyledTimer, true)
+  assert.equal(at(460, 330).richTimeTools, true)
+  assert.equal(at(500, 379).timersPerPage, 2)
+  assert.equal(at(500, 380).timersPerPage, 4)
+  assert.equal(at(500, 540).timersPerPage, 6)
 })
 
 test('calendar selection prefers the newest data provider and avoids duplicate panel providers', () => {

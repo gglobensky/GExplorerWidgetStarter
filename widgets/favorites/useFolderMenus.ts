@@ -40,8 +40,9 @@ export type UseFolderMenusOptions = {
   showBarIntent: (intent: DropIntent | null) => void
 }
 
-/** Favorites' own dark frame (each menu keeps its look: the menu API's decisions). */
-const MENU_STYLE = { background: 'rgba(10, 10, 10, 0.98)', borderColor: 'rgba(255, 255, 255, 0.14)', radius: 8, shadow: 'large' as const, padding: 4 }
+/** The menu's frame. 0.5.2 (2026-12-02, Guillaume): the theme's, as GEM Shell's small menus (the Clock's ⋯ menu:
+ *  ui/showChoiceMenu.ts), was a near-black of its own. */
+const MENU_STYLE = { background: 'var(--bg)', borderColor: 'var(--border)', radius: 8, shadow: 'large' as const, padding: 4 }
 
 /** folder:<id> / item:<id> (the bar's row ids too) and back. */
 const keyOf = (rowId: string) => rowId.slice(rowId.indexOf(':') + 1)

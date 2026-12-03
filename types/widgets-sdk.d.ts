@@ -159,7 +159,7 @@ declare module 'gexplorer/widgets' {
          * GEM Shell's points ('shell.terminal', GEM Console's): the part runs AS YOU, your grants (Terminal declared;
          * its consoles are yours), the point's calls only. A provider the user installed (not shipped with GEM Shell)
          * is asked about once, right after your user's click (E_ASK until then), and again for another build of it.
-         * A widget's own points ('gem.clock.complication'): the part runs AS ITS PROVIDER (GEM Shell 2026-11-28): its
+         * A widget's own points ('gem.clock.contribution'): the part runs AS ITS PROVIDER (GEM Shell 2026-11-28): its
          * own code, grants and saved data; nothing of yours is lent, so no question is asked. Each provides entry has an
          * id: list() gives one entry per id, mount(el, point, provider, id) draws it (WidgetPartHandle: display-only).
          * To provide one: entry.ts `provides` (WidgetProvide).
@@ -958,7 +958,7 @@ declare module 'gexplorer/widgets' {
      * own copy of your code: never as you, never talking to your own copies. Its contract: it exposes
      * (defineExpose) print(text), run(line), cd(folder), newSession(shell?) (each may return { ok: false, error })
      * and emits 'exit' (code). It gets the props hostName and textScale (GEM Shell's Text size, 1 at 100 %).
-     * For a widget's point (named after the consuming widget: 'gem.clock.complication') it runs AS YOU (GEM Shell
+     * For a widget's point (named after the consuming widget: 'gem.clock.contribution') it runs AS YOU (GEM Shell
      * 2026-11-28): your own copy of your code with your own SDK (your capabilities, grants and settings, for the part's
      * own owner: its sdk.instanceData() is its own and comes back), drawn over the consumer's box; clicks there are
      * yours. It gets the props hostName and textScale. Each entry for a widget's point needs an `id` (a-z, 0-9, -, 32
@@ -1636,6 +1636,9 @@ declare module 'gexplorer/widgets' {
     }
     // ── Colours the user can change (entry.ts `customize`, GEM Shell 2026-11-18; settings, enabledWhen 2026-11-18;
     //    surfaces 2026-11-20) ──────────────────────────────────────────────────────────────────────────────────────
+    // CHANGED (GEM Shell 2026-11-30, R2): you no longer write `customize` in entry.ts: declare your colours in your
+    // components' <style skin> blocks (@colours, README "Writing a widget's look"); the build gives entry.ts this list
+    // (enabledWhen read from where they're used). The types below are its shape, as GEM Shell receives it.
     /** A palette colour of the user's theme, for a value's `designed` and `textOn`. */
     export type WidgetPaletteKey =
         | 'bg' | 'surface1' | 'surface2' | 'surface3' | 'sunken' | 'fg' | 'muted' | 'border' | 'accent' | 'onAccent'
@@ -2386,6 +2389,36 @@ declare module 'gexplorer/widgets' {
     }
 
     export function useTabStrip(items: Ref<TabItem[]>, options: TabStripOptions): TabStrip
+
+    // ── NEW (GEM Shell 2026-11-30, Session O, R1-R2; claude/widget-contract-refactor-design.md 3): your context ───
+    // GEM Shell's single source of truth for where your widget is shown and how its skin dresses it. Reactive.
+    //
+    //   const ctx = useGemContext()
+    //   <AnalogFace v-if="ctx.variant.face === 'analog'" />  <DigitalFace v-else />   (the first option in v-else)
+    //
+    // The host carries the same values for your CSS: [data-gem-size="s"], [data-gem-shape="wide"],
+    // [data-gem-context="toolbar"], [data-gem-variant-face="analog"] (on the widget's host, around your root).
+    export type GemSize = 's' | 'm' | 'l'
+    export type GemShape = 'wide' | 'tall' | 'square'
+    export type GemPlace = 'grid' | 'sidebar' | 'toolbar' | 'embedded' | 'dialog' | 'window'
+    export type GemContext = {
+        /** Your size class: your box at 100 % text against entry.ts `sizes` (GEM Shell's: s under 240 px on a side, l from 360 px on both). */
+        readonly size: GemSize
+        /** wide from 7:5, tall from 5:7, else square. */
+        readonly shape: GemShape
+        readonly place: GemPlace
+        /** The option of each variant your <style skin> declares (@variant) that your skin chose (else the first). Render it with v-if. */
+        readonly variant: Readonly<Record<string, string>>
+        /** Your box at 100 % text (placement.size.fit), for your own decisions (a page shown from 150 x 72...). */
+        readonly box: { readonly width: number; readonly height: number }
+    }
+    /** entry.ts `sizes` (px at 100 % text): s when either side is below `s.below`; l when both reach `l.from`. */
+    export type WidgetSizes = {
+        s?: { below: { width?: number; height?: number } }
+        l?: { from: { width?: number; height?: number } }
+    }
+    /** Your context, in your component's setup. Outside GEM Shell (a preview): medium, square, a grid, no variant chosen. */
+    export function useGemContext(): GemContext
 
     // ── Ink kit: drawing on pictures and sketches (NEW 2026-11-05, GEM Shell H1; from Corkboard's ink.ts) ───
     // Strokes are data in their surface's units: the <svg>'s viewBox (1000 wide: ink scales with the picture; or the

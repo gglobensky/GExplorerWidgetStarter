@@ -27,7 +27,7 @@ export function usePlayerState(sourceId: string) {
     // at module top level, where inject() returns undefined, so mintStreamHttp
     // was undefined and renewing an expired stream URL threw.
     const sdk = inject<WidgetSdk>('widgetSdk')
-    if (!sdk) throw new Error('[local-player] usePlayerState: widgetSdk is not provided')
+    if (!sdk) throw new Error('[gem-deck] usePlayerState: widgetSdk is not provided')
     const { mintStreamHttp } = sdk
 
     // Bound to this instance by the host (sandbox C3b): no id passed.
@@ -36,7 +36,7 @@ export function usePlayerState(sourceId: string) {
     // while the widget is mounted, or while the playback job holds it (Widget.vue).
     const audio = sdk.audio!()
     const { prime, acquireElement, playlists } = audio
-    const sel = { category: 'music' as const, key: 'local-player' }
+    const sel = { category: 'music' as const, key: 'gem-deck' }
     const music = acquireElement({ category: 'music', key: 'primary', suspendPolicy: 'continue' })
     // === Core State (Persisted) ===
     const queue = life.persistRef<Track[]>('queue', [])
@@ -105,7 +105,7 @@ export function usePlayerState(sourceId: string) {
     
 
     // Expiring stream URLs are renewed through this widget's own minting (it was called
-    // with the old (path, type, owner, mime) arguments: the mime hint got 'local-player').
+    // with the old (path, type, owner, mime) arguments: the mime hint got 'gem-deck').
     onMounted(() => {
         audio.setRenewProvider(({ sourcePath, mimeHint }) => mintStreamHttp!(sourcePath, mimeHint))
     })

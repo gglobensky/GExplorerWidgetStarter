@@ -11,14 +11,14 @@
     const id = await menu.open(buttonEl, items, 'Refresh rate')
 -->
 <template>
-    <div v-if="menu.state.open" ref="el" class="gm-imenu" role="menu" :aria-label="menu.state.label" tabindex="-1"
+    <div v-if="menu.state.open" ref="el" class="gm-imenu" role="menu" data-gem-skin="menu" :aria-label="menu.state.label" tabindex="-1"
          :style="box" @keydown="keys" @pointerdown.stop>
         <div v-if="menu.state.label" class="gm-imenu-label">{{ menu.state.label }}</div>
         <div class="gm-imenu-list" :style="listStyle">
             <template v-for="(it, i) in menu.state.items" :key="it.id ?? 'sep' + i">
                 <div v-if="it.separator" class="gm-imenu-sep" role="separator"></div>
-                <button v-else type="button" role="menuitem" class="gm-imenu-item" :class="{ active: indexOf(it) === active }"
-                        :disabled="it.disabled" :title="it.title" @click="pick(it.id!)" @pointerenter="active = indexOf(it)">
+                <button v-else type="button" role="menuitem" class="gm-imenu-item" data-gem-skin="menu-item" :data-gem-state="indexOf(it) === active ? 'pointed' : undefined"
+                        :disabled="it.disabled" v-gex-tooltip="it.title" @click="pick(it.id!)" @pointerenter="active = indexOf(it)">
                     <span class="gm-imenu-check" :class="it.check || ''" aria-hidden="true">{{ it.check ? '✓' : '' }}</span>
                     <span v-if="it.dot" class="gm-imenu-dot" :style="{ background: it.dot }" aria-hidden="true"></span>
                     <span class="gm-imenu-text">{{ it.label }}</span>

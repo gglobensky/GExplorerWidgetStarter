@@ -62,18 +62,18 @@ One grid row high (the grid's `minSize` is now 2 × 1), or in the toolbar, the w
 
 Sizes follow the strip's height (container queries): the icon and temperature grow up to a grid row, and under about 44 px (the toolbar at its lowest) the city line and day names drop. As it narrows, the days go first, then the text, leaving the icon and temperature. The strip takes over below about 130 px of height (with a little hysteresis), and always in the toolbar, which starts the widget at a fixed 300 px (`contexts.toolbar.width`).
 
-## The moon phase complication (v1.6)
+## The moon phase contribution (v1.6)
 
-Weather provides `gem.clock.complication` with the id `moon` (entry.ts `provides`, `MoonPart.vue`): GEM Clock shows it
+Weather provides `gem.clock.contribution` with the id `moon` (entry.ts `provides`, `MoonPart.vue`): GEM Clock shows it
 beside its dial at size L. GEM Shell draws it over the clock's box from Weather's own code, running as Weather. It needs
 nothing: no network, no location, no settings. `moon.ts` computes the phase from the date (the mean synodic month from
 the new moon of 2000-01-06 18:14 UTC: within about half a day of the real one), names it (eight phases) and draws the
 lit part as an SVG path, northern view; tests in `tests/moon.test.ts`. It redraws every hour. Its colours are the
 consumer's `--part-*` values once GEM Shell sets them (`--part-fg`, `--part-muted`), the page's text colour until then.
 
-## The temperature now complication (v1.7)
+## The temperature now contribution (v1.7)
 
-Weather provides a second `gem.clock.complication`, id `now` (`NowPart.vue`): the current temperature, its icon and
+Weather provides a second `gem.clock.contribution`, id `now` (`NowPart.vue`): the current temperature, its icon and
 the place. It runs as Weather: the forecast comes through Weather's own Network grant (the consent, if asked, names
 Weather), "Detect my location" through its Geolocation, the units and how often it refreshes from Weather's settings.
 
@@ -83,6 +83,20 @@ Weather), "Detect my location" through its Geolocation, the units and how often 
 - The last report is a cache (`lifecycle.persistRef`): shown at once when the tile comes back, fetched again when older
   than "Refresh every"; a failed fetch shows "!" (the reason in its tooltip) and is tried again a minute later.
 - In a preview (no network): a sample (21° and sunny in Montréal).
+
+## Skins and the living sky (v2.1)
+
+Since 2.0.0 (2026-12-01) GEM Shell skins dress Weather (the widget contract; the starter's README). Its `<style skin>` block (Widget.vue) declares its colours (`@colours weather`: background, text, secondary text, panels, edges and its three icon colours, its own `#hex`; weather.css reads them as `--my-*` with the old `--weather-*` names kept), its slots (`@slot`) and draws the backdrop.
+
+**The weather and the night are states of the widget's root** (2.1.0): `sun`, `partly`, `cloud`, `fog`, `rain`, `snow`, `storm`, and `night` beside one of them at night ("rain night"). Every slot inside follows them: the sky, and the text if a skin wants it.
+
+The backdrop ("Weather backdrop" in its settings) is a sky behind everything, the size of the widget, made of layer slots:
+
+- `sky`: its gradient is the sky, its `::before` and `::after` the far and near clouds (or fog, or stars), drifting at two speeds. At night (`sky:night`) any weather is darkened and washed navy by itself (a brightness and a tint); a clear night and a partly cloudy night are looks of their own (pairs: `sky:sun:night`, `sky:partly:night`: a deep blue sky with stars).
+- `sky-fx`: what falls or shines (rain and snow in two depths, the sun's rays turning; none at night).
+- `sky-flash`: in a storm, now and then a soft flash of lightning.
+
+Its pictures are in `skin-assets/`, made by `skin-assets/weather-scenes.py` (numpy and Pillow; seeded, so it remakes the same pictures). Each repeats exactly: the clouds and fog every 512 px across (four periods, 2048 px wide), rain and snow down their height, so a skin moves one by exactly one period on a loop and no seam shows. A skin of its own may use them, change the scenes, or draw none (the setting off: no sky at all).
 
 ## Host integration notes
 

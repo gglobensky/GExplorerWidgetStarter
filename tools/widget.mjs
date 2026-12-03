@@ -31,6 +31,15 @@
 // DEFAULT SKIN. widgets/<type>/skin.css (and the pictures it names, in skin-assets/ by convention) is compiled into
 // dist/runtime-widgets/<type>/default.gemskin beside index.js and installed with it: the skin GEM Shell shows when no
 // other is chosen. A mistake in it stops the build with its line. No skin.css: index.js alone, as before.
+// CHANGED (2026-11-30, GEM Shell Session O, R2; claude/widget-contract-refactor-design.md 3.4): THE LOOK LIVES IN THE
+// COMPONENTS: each .vue file's <style skin> block (tools/skin-blocks.mjs), taken out of the components; its @colours
+// are entry.ts's customize (given to it by the build), its @variant declarations the manifest's variants. skin.css and
+// entry.ts's customize are gone (the build says so).
+//
+// NEW (2026-12-01, GEM Shell Session O, P1; claude/plan-2026-12-01-proof-skins.md 3): SKIN FILES. Each
+// widgets/<type>/skins/<file>.skin.css (the <style skin> language; its first comment may say "Skin: <name>" and
+// "Author: <name>") is built into widgets/<type>/skins/<Name>.<type>.gemskin beside it, on every build: a skin to import
+// (GEM Shell's Skins page), written as CSS. It may play the default skin's keyframes. A mistake stops the build.
 //
 // SKIPPED (2026-11-14, widgets.skip.json): the widgets it lists (deprecated ones, test copies) are left out of --all
 // (build, typecheck) and of npm run check:px. Each can still be built by name.
@@ -67,8 +76,9 @@ import { widgetNotices, wrapperEntry } from './notices.mjs'
 import { sharedLibraries, widgetsUsing, readLibrary, LibraryError, sharedDir } from './libs.mjs'
 import { reviewWidget, describeReview, writeReview, ReviewError, RULES } from './review.mjs'
 import { appearanceCss } from './appearance-css.mjs'
-import { skinManifest, writeManifestLine, definitionObject, customizeOf } from './skin-manifest.mjs'
-import { buildDefaultSkin, DefaultSkinError, DEFAULT_SKIN_FILE, SKIN_CSS } from './default-skin.mjs'   // NEW (DS3)
+import { skinManifest, writeManifestLine, definitionObject } from './skin-manifest.mjs'
+import { buildDefaultSkin, buildSkinFile, DefaultSkinError, DEFAULT_SKIN_FILE } from './default-skin.mjs'   // NEW (DS3); (P1) skin files
+import { skinBlocks } from './skin-blocks.mjs'   // NEW (R2)
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WIDGETS = path.join(ROOT, 'widgets')
@@ -355,16 +365,17 @@ function declaredVersion(dir) {
     return m ? m[1] : null
 }
 
-/** NEW (DS3): watch mode rebuilds when skin.css or a picture in skin-assets/ changes (they aren't imported). */
+/** NEW (DS3): watch mode rebuilds when a picture in skin-assets/ changes (it isn't imported). CHANGED (R2): no skin.css. */
 function skinWatch(dir) {
     return {
         name: 'gem-default-skin-watch',
         apply: 'build',
         buildStart() {
-            const css = path.join(dir, SKIN_CSS)
-            if (fs.existsSync(css)) this.addWatchFile(css)
             const assets = path.join(dir, 'skin-assets')
             if (fs.existsSync(assets)) for (const f of fs.readdirSync(assets)) this.addWatchFile(path.join(assets, f))
+            // NEW (P1): the skin files
+            const skinsDir = path.join(dir, 'skins')
+            if (fs.existsSync(skinsDir)) for (const f of fs.readdirSync(skinsDir)) if (f.endsWith('.skin.css')) this.addWatchFile(path.join(skinsDir, f))
         },
     }
 }
@@ -379,7 +390,10 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
     const vue = (await dep('@vitejs/plugin-vue')).default
     const cssInjectedByJs = (await dep('vite-plugin-css-injected-by-js')).default
     // NEW (2026-11-26, W2): the skin tags (README, "Skins"); CHANGED (W5-2): and entry.ts's points' skin names
-    const skins = skinManifest({ root: ROOT, entry: path.join(dir, 'entry.ts') })
+    // CHANGED (R2): the variants the components' <style skin> blocks declare; the blocks give entry.ts its colours
+    let looks = null
+    const skins = skinManifest({ root: ROOT, entry: path.join(dir, 'entry.ts'), declared: () => looks?.declarations()?.variants, slots: () => looks?.declarations()?.slots, values: () => looks?.declarations()?.widgetValues })   // CHANGED (2026-12-01): @slot; (2026-12-02) @values
+    looks = skinBlocks({ dir, root: ROOT, entry: path.join(dir, 'entry.ts'), manifest: () => skins.manifest() })
 
     const output = {
         name: 'gex-widget-output',
@@ -393,17 +407,39 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
                 writeManifestLine(bundle, manifest)
                 if (manifest) log(`${type}: skins: ${Object.keys(manifest.slots).length} slot(s), ${Object.keys(manifest.variants).length} variant(s)`
                     + (manifest.points ? `, ${Object.keys(manifest.points).length} point(s)` : ''))
-                // NEW (2026-11-29, DS3): the default skin (skin.css), beside index.js
+                // NEW (2026-11-29, DS3): the default skin, beside index.js; CHANGED (R2): from the components' <style skin>
                 let built = null
                 try {
-                    built = buildDefaultSkin({ dir, type, name: declaredName(dir), manifest, customize: customizeOf(path.join(dir, 'entry.ts'), ROOT), root: ROOT })
+                    const d = looks.declarations()
+                    built = buildDefaultSkin({ dir, type, name: declaredName(dir), manifest, blocks: looks.blocks(),
+                        customize: { values: d?.values ?? new Map(), groups: d?.groups ?? new Set(), problems: [] }, root: ROOT })
                 } catch (e) {
-                    if (e instanceof DefaultSkinError) fail(`${type}: its default skin (${SKIN_CSS}):\n${e.message}`)
+                    if (e instanceof DefaultSkinError) fail(`${type}: its default skin (<style skin>):\n${e.message}`)
                     throw e
                 }
                 if (built) {
                     fs.writeFileSync(path.join(path.dirname(bundle), DEFAULT_SKIN_FILE), built.file)
-                    log(`${type}: default skin: ${built.slots} slot(s), ${built.colours} colour(s), ${built.variants} variant(s), ${built.pictures} picture(s)`)
+                    log(`${type}: default skin: ${built.slots} slot(s), ${built.colours} colour(s), ${built.variants} variant(s), ${built.pictures} picture(s)${built.fonts ? `, ${built.fonts} font(s)` : ''}`)   // (T3) fonts
+                }
+                // NEW (2026-12-01, P1): its skin files (skins/*.skin.css), each a .gemskin beside it
+                const skinsDir = path.join(dir, 'skins')
+                if (fs.existsSync(skinsDir)) {
+                    const d = looks.declarations()
+                    const defaultKeyframes = looks.blocks().flatMap(b => [...b.content.matchAll(/@keyframes\s+([a-z][a-z0-9-]*)/g)].map(m => m[1]))
+                    for (const f of fs.readdirSync(skinsDir).filter(n => n.endsWith('.skin.css')).sort()) {
+                        let one
+                        try {
+                            one = buildSkinFile({ dir, type, file: path.join(skinsDir, f), manifest, defaultKeyframes, root: ROOT,
+                                customize: { values: d?.values ?? new Map(), groups: d?.groups ?? new Set(), problems: [] } })
+                        } catch (e) {
+                            if (e instanceof DefaultSkinError) fail(`${type}: skins/${f}:\n${e.message}`)
+                            throw e
+                        }
+                        if (!one) continue
+                        const out = path.join(skinsDir, `${one.name.replace(/[\\/:*?"<>|]+/g, '-')}.${type}.gemskin`)
+                        fs.writeFileSync(out, one.file)
+                        log(`${type}: skin "${one.name}": ${rel(out)} (${one.slots} slot(s), ${one.colours} colour(s), ${one.pictures} picture(s)${one.fonts ? `, ${one.fonts} font(s)` : ''})`)
+                    }
                 }
                 const { file, extra } = writeReview({ root: ROOT, review: checked, bundle, version: declaredVersion(dir) })
                 for (const f of extra) log(`${type}: warning ${f.rule}: ${f.text.slice(0, 160)}`)
@@ -426,7 +462,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
                 root: ROOT, who: type, warn: (m) => log(`${type}: ${m}`),
                 onUsed: (libs) => { if (libs.length) log(`${type} carries ${libs.map(l => `${l.name} ${l.version}`).join(', ')}`) },
             }),
-            widgetNotices({ widgetDir: dir, warn: (m) => log(`${type}: ${m}`) }), skins, vue(), cssInjectedByJs(), skinWatch(dir), output,
+            widgetNotices({ widgetDir: dir, warn: (m) => log(`${type}: ${m}`) }), skins, looks, vue(), cssInjectedByJs(), skinWatch(dir), output,   // (R2) looks after skins: its generateBundle needs the manifest
         ],
         define: { 'process.env.NODE_ENV': JSON.stringify('production') },
         css: { postcss: { plugins: [appearanceCss()] } },     // NEW (2026-11-14): sizes that follow Appearance
@@ -465,7 +501,8 @@ async function preview(type, port, text) {
         configFile: false,
         root: ROOT,
         clearScreen: false,
-        plugins: [sharedLibraries({ root: ROOT, who: type, warn: (m) => log(`${type}: ${m}`) }), vue(), ...(text ? [previewText(text)] : [])],
+        // CHANGED (R2): the components' <style skin> blocks taken out, entry.ts given its colours
+        plugins: [sharedLibraries({ root: ROOT, who: type, warn: (m) => log(`${type}: ${m}`) }), skinBlocks({ dir, root: ROOT, entry: path.join(dir, 'entry.ts') }), vue(), ...(text ? [previewText(text)] : [])],
         resolve: { alias: { 'gexplorer/widgets': shim } },
         css: { postcss: { plugins: [appearanceCss()] } },     // NEW (2026-11-14): as built
         // Vite otherwise discovers every preview HTML file below the repository root and scans

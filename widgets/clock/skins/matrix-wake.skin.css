@@ -1,0 +1,116 @@
+/* Skin: Matrix wake
+   Author: GEM
+
+   The Clock 0.11.5's matrix renderer, rebuilt as a plain GEM Shell skin (claude/plan-2026-12-01-proof-skins.md, P5).
+   Three layers of falling code behind the digits, each a picture that repeats every 384 px down and is moved down by
+   exactly that much on a loop (no seam), each at its own speed: the far one small, dim and slow, the near one large and
+   quick. A head glyph near white, a bright one under it, the rest of a streak fading up; half the glyphs mirrored, as in
+   the film. A dark glass plate keeps the digits readable; a digit that changes lights up white and settles.
+   The pictures (skin-assets/matrix-rain-*.png) are made by skin-assets/matrix-rain.py from Noto Sans CJK's half-width
+   katakana (SIL OFL 1.1). */
+
+@variant face digital;
+
+/* ── The clock's colours (0.11.5's matrix set) ── */
+:root {
+    --my-face-bg: linear-gradient(180deg, #020804 0%, #000000 100%);
+    --my-panel: #031008d9;
+    --my-text: #b8ffc9;
+    --my-secondary: #4e9b62;
+    --my-highlight: #48ff78;
+    --my-edge: #48ff7833;
+    --my-digit: #a9ffbf;
+    --my-glow: #2dff63;
+    --my-paper: #07130a;
+    --my-ink: #a9ffbf;
+    --my-rule: #48ff7833;
+    --my-mark: #e8ff7a;
+    --my-today: #174b25;
+    --my-corners: 0.15;
+}
+
+/* ── The panel: black, a faint green rising from below ── */
+panel {
+    background-image: radial-gradient(ellipse at 50% 100%, #0b3a1844 0%, #0b3a1800 60%), linear-gradient(180deg, #010603 0%, #000000 100%);
+    background-color: #000000;
+    border-color: #48ff7833;
+    box-shadow: inset 0 0 30px #000000, 0 14px 30px #00000099;
+}
+/* The far rain: small, dim, slow */
+panel::before {
+    content: "";
+    -gem-anchor: top;
+    width: 1280px;
+    height: 768px;
+    -gem-offset: 0 -384px;
+    z-index: -1;
+    background-image: url(skin-assets/matrix-rain-far.png);
+    opacity: 45%;
+    animation: fall 15s linear infinite;
+}
+/* The middle rain */
+panel::after {
+    content: "";
+    -gem-anchor: top;
+    width: 1280px;
+    height: 768px;
+    -gem-offset: 0 -384px;
+    z-index: -1;
+    background-image: url(skin-assets/matrix-rain-mid.png);
+    opacity: 70%;
+    animation: fall 9s linear infinite;
+}
+@keyframes fall {
+    from { translate: 0 0; }
+    to   { translate: 0 384px; }
+}
+
+/* ── The digits: pale green, glowing ── */
+digits {
+    color: var(--my-digit);
+    font-family: monospace;
+    font-weight: 500;
+    letter-spacing: normal;
+    -gem-text-size: 90%;
+    text-shadow: 0 0 7px var(--my-glow), 0 0 24px var(--my-glow);
+}
+/* The near rain: large and quick, behind the plate (drawn from the digits, moved past the panel's top) */
+digits::before {
+    content: "";
+    -gem-anchor: top;
+    width: 1280px;
+    height: 768px;
+    -gem-offset: 0 -464px;
+    z-index: -1;
+    background-image: url(skin-assets/matrix-rain-near.png);
+    opacity: 90%;
+    animation: fall 5.5s linear infinite, glint 1.7s steps(1, end) infinite;
+}
+@keyframes glint {
+    0%   { filter: brightness(100%); }
+    31%  { filter: brightness(125%); }
+    38%  { filter: brightness(95%); }
+    72%  { filter: brightness(115%); }
+    80%  { filter: brightness(100%); }
+}
+/* The dark glass plate the digits sit on */
+digits::after {
+    content: "";
+    top: -0.14em;
+    right: -0.22em;
+    bottom: -0.14em;
+    left: -0.22em;
+    z-index: -1;
+    background-color: #000000b8;
+    border: 1px solid #48ff7833;
+    border-radius: 2px;
+    box-shadow: 0 0 18px #000000cc, inset 0 0 12px #48ff7818;
+}
+
+/* ── A digit that changes lights up white, then settles to green ── */
+@keyframes decode {
+    0%   { color: #ffffff; text-shadow: 0 0 10px #ffffff, 0 0 28px #2dff63; }
+    35%  { color: #d8ffe2; text-shadow: 0 0 8px #b8ffc9, 0 0 26px #2dff63; }
+    100% { color: #a9ffbf; text-shadow: 0 0 7px #2dff63, 0 0 24px #2dff63; }
+}
+digit:changed { animation: decode 520ms ease-out; }

@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { calendarCells, calendarOccurrences, datePartsInZone, marksForDay, timeInZone, validTimeZone, type CalendarMark, type CalendarOccurrence, type CalendarRecurrence } from './calendar'
 import { parseNaturalAppointment, type NaturalAppointment } from './naturalLanguage'
+import { useGemContext } from 'gexplorer/widgets'   // 0.15.0: the binding rings, the skin's choice
 
 type EditableMark = CalendarMark & { reminderMinutes?: number; audible?: boolean; notes?: string }
 type EventInput = Omit<EditableMark, 'id'>
@@ -9,6 +10,7 @@ type EditableOccurrence = CalendarOccurrence<EditableMark>
 const props = withDefaults(defineProps<{ now: Date; marks?: EditableMark[]; weekStartsMonday?: boolean; editable?: boolean; canCreate?: boolean; canUpdate?: boolean; canRemove?: boolean; compact?: boolean }>(),
   { marks: () => [], weekStartsMonday: false, editable: true, canCreate: true, canUpdate: true, canRemove: true, compact: false })
 const emit = defineEmits<{ add: [event: EventInput]; update: [id: string, event: EventInput]; updateOccurrence: [id: string, originalStartsAt: number, event: EventInput]; remove: [id: string]; removeOccurrence: [id: string, originalStartsAt: number]; requestRemove: [mark: EditableOccurrence]; context: [event: MouseEvent, date: Date, marks: EditableOccurrence[]] }>()
+const ctx = useGemContext()
 const cursor = ref(new Date(props.now.getFullYear(), props.now.getMonth(), props.compact ? props.now.getDate() : 1, 12))
 const selected = ref(new Date(props.now.getFullYear(), props.now.getMonth(), props.now.getDate(), 12))
 const editing = ref(false), editingId = ref<string | null>(null), eventTitle = ref(''), eventDate = ref(''), eventTime = ref('12:00')
@@ -240,8 +242,9 @@ const recurrenceOf = (mark: CalendarMark) => {
 <template>
   <section class="paper-calendar" :class="{ compact }" aria-label="Calendar">
     <!-- 0.12.0: the binding rings, a skin variant (rings: shown | none) -->
-    <div class="binding" aria-hidden="true" data-gem-skin-variant="rings" data-gem-skin-option="shown" data-gem-skin-variant-label="Binding rings"><i v-for="n in 9" :key="n" /></div>
-    <span class="no-binding" aria-hidden="true" data-gem-skin-variant="rings" data-gem-skin-option="none" />
+    <!-- 0.15.0: the rings the skin chose (shown, the first, when none does) -->
+    <span v-if="ctx.variant.rings === 'none'" class="no-binding" aria-hidden="true" />
+    <div v-else class="binding" aria-hidden="true"><i v-for="n in 9" :key="n" /></div>
     <header class="calendar-heading">
       <button v-if="!compact" type="button" title="Previous month" @click="move(-1)">‹</button>
       <button type="button" class="month" title="Choose a month and year" @click="openPeriodPicker">{{ title }}</button>
@@ -440,4 +443,18 @@ button:hover:not(:disabled),button:focus-visible { color:var(--my-mark); }
   .paper-calendar:not(.compact) .marks .mark-remove { top:0; width:15px; height:15px; }
 }
 @container (max-width:520px) { .event-row.three,.event-row.recurrence { grid-template-columns:1fr 1fr; } .compact .event-row.three { grid-template-columns:minmax(0,1fr) minmax(0,.8fr) auto; } }
+</style>
+
+<style skin>
+/* 0.15.0 (2026-11-30): the paper calendar's colours and its binding rings (was entry.ts's customize and the
+   data-gem-skin-variant tags) */
+@variant rings "Binding rings": shown "Shown", none "None";
+
+@colours calendar "Calendar" at(.paper-calendar) {
+    paper "Paper": theme(surface1);
+    ink "Ink": theme(fg) on(paper);
+    rule "Lines": decor theme(border) on(paper);
+    mark "Marks": control theme(danger) on(paper);
+    today "Today": decor theme(accent) on(paper);
+}
 </style>

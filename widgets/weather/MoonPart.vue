@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 // NEW (1.6.0, 2026-11-28): Weather's moon phase as a part for another widget (entry.ts provides
-// 'gem.clock.complication', id 'moon'): the clock's complication beside its dial. GEM Shell draws it over the
+// 'gem.clock.contribution', id 'moon'): the clock's contribution beside its dial. GEM Shell draws it over the
 // clock's box from Weather's own code, running as Weather (sdk: Weather's, this part's own owner). It needs nothing:
 // no network, no location, no settings (the date alone, moon.ts). Redrawn every hour; its timer ends with it.
 // Its colours are the consumer's --part-* values when GEM Shell sets them (claude/widget-parts-design.md 4), the

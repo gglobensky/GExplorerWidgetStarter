@@ -4,6 +4,7 @@ import type { WidgetSdk, WidgetMenuItemMessage } from 'gexplorer/widgets'
 import {
   FavoritesConfig,
   startRename,
+  useGemContext,
   type GexScrollAreaRef,
 } from 'gexplorer/widgets'
 
@@ -18,6 +19,8 @@ import { useFavoritesSortable } from './useFavoritesSortable'
 import { rowId, placeTooltip, guessLabelFromPath } from "./favorites.model"
 
 const sdk = inject<WidgetSdk>('widgetSdk')
+// 0.5.0 (2026-12-02): GEM Shell's context (the widget contract): where it is shown
+const gem = useGemContext()
 // 0.3.0: nothing is drawn in the host's overlay layer any more (the folder menus are GEM Shell's popovers, the drag
 // ghost GEM Shell's): this widget draws inside its own box only (README "Drawing outside your box").
 
@@ -48,24 +51,19 @@ const cfg = computed(() => {
 
 const editMode = computed(() => !!props.editMode)
 const group = computed(() => String((cfg.value.view as any)?.group ?? (cfg.value.data as any)?.group ?? 'main'))
-// 0.3.7: GEM Shell's file dialog shows it as in the sidebar (the list)
-const isSidebar = computed(() => props.placement?.context === 'sidebar' || props.placement?.context === 'dialog')
+// 0.3.7: GEM Shell's file dialog shows it as in the sidebar (the list). 0.5.0: from GEM Shell's context
+const isSidebar = computed(() => gem.place === 'sidebar' || gem.place === 'dialog')
 // Each place has its own layouts (entry.ts); only the grid offers a choice
 const layout = computed(() => {
   if (isSidebar.value) return 'list'
-  if (props.placement?.context === 'toolbar') return 'toolbar'
+  if (gem.place === 'toolbar') return 'toolbar'
   return (cfg.value.view?.layout as 'list' | 'toolbar' | undefined) ?? 'toolbar'
 })
 const dense = computed(() => !!cfg.value.view?.dense)
 const showIcons = computed(() => cfg.value.view?.showIcons !== false)
 const showLabels = computed(() => cfg.value.data?.showLabels !== false)
 
-const hostVars = computed(() => ({
-  // 0.3.9 (2026-11-14): GEM Shell's public theme variables (the starter README "Colours and fonts")
-  '--fav-bg': props.theme?.bg         || 'var(--gex-widget-bg, #2a2a2a)',
-  '--fav-fg': props.theme?.fg         || 'var(--gex-fg, #eee)',
-  '--fav-border': props.theme?.border || 'var(--gex-border, rgba(255,255,255,.14))',
-}))
+// 0.5.0: the colours are the <style skin> block's (--my-*); --fav-bg / --fav-fg / --fav-border are gone
 
 // --- DOM Refs ----------------------------------------------------------------
 const rootEl = ref<HTMLElement | null>(null)
@@ -168,17 +166,37 @@ const {
 /**
  * 0.4.1: a bar row's drag marks, as GEM Shell's menus draw theirs: the dragged one faded, a line where a drop goes
  * (before / after), a folder lit for inside, a refused spot.
+ * 0.5.0: states the skin draws (row: dragged, drop-before, drop-after, drop-inside); a refused spot is the cursor's
+ * (is-drop-refused, behaviour).
  */
-function dropClass(id: string) {
+function rowState(id: string): string | undefined {
   const d = dragVisuals.barDrop.value
-  const at = d && d.targetId === id
-  return {
-    'is-dragged': sortable.sortableState.value.draggingId === id,
-    'is-drop-before': at && !d!.blocked && d!.placement === 'before',
-    'is-drop-after': at && !d!.blocked && d!.placement === 'after',
-    'is-drop-inside': at && !d!.blocked && d!.placement === 'inside',
-    'is-drop-refused': at && d!.blocked,
-  }
+  const at = d && d.targetId === id && !d.blocked
+  const s = [
+    sortable.sortableState.value.draggingId === id ? 'dragged' : '',
+    at && d!.placement === 'before' ? 'drop-before' : '',
+    at && d!.placement === 'after' ? 'drop-after' : '',
+    at && d!.placement === 'inside' ? 'drop-inside' : '',
+  ].filter(Boolean).join(' ')
+  return s || undefined
+}
+function dropRefused(id: string) {
+  const d = dragVisuals.barDrop.value
+  return { 'is-drop-refused': !!d && d.targetId === id && d.blocked }
+}
+
+/**
+ * 0.5.0: a favorite or folder pill's states: open (its folder menu is open), pointed (it's the one a message is about:
+ * "already a favorite").
+ */
+const pointedRow = ref<string | null>(null)
+function pillState(rid: string, folderId?: string): string | undefined {
+  const s = [folderId && isFolderMenuOpen(folderId) ? 'open' : '', pointedRow.value === rid ? 'pointed' : ''].filter(Boolean).join(' ')
+  return s || undefined
+}
+/** 0.5.0: how many favorites and folders a folder holds (its icon's value: a bump when one goes in or out). */
+function folderCount(id: string): number {
+  return findFolderNodeById(id)?.children.length ?? 0
 }
 
 /** How many folders a favorite opens (2-4: side by side, a count on its star). */
@@ -244,20 +262,33 @@ function placeName(locations: string[]): string {
 /**
  * A place already a favorite, added without the dialog (0.2.0): the user is told which, and may add it
  * again (the snackbar's button is their choice: addFavorite opts.allowDuplicate).
+ * 0.5.0: the one it is (or the folder holding it, on the bar or the list) is `pointed` while the message shows, and
+ * scrolled into view.
  */
 async function offerDuplicate(locations: string[], existingId: string, leftOut: string) {
   const ui = sdk?.ui?.()
   const existing = findItemById(existingId)
   const name = existing?.label || placeName(locations)
+  const shown = topRowOf(existingId)
+  pointedRow.value = shown
+  if (shown) rootEl.value?.querySelector<HTMLElement>(`[data-gem-key="${CSS.escape(shown)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   const r = await ui?.snack({
     text: `"${name}" already opens ${locations.length > 1 ? 'these folders' : 'this folder'}.${leftOut}`,
     actions: [{ label: 'Add a second one', id: 'again' }],
-  })
+  }).finally(() => { if (pointedRow.value === shown) pointedRow.value = null })
   if (r?.type !== 'action' || r.actionId !== 'again') return
   try {
     await sdk!.addFavorite!(locations, undefined, undefined, { allowDuplicate: true })
     void ui?.snack({ text: `Added "${placeName(locations)}" to favorites.` })
   } catch (e: any) { void ui?.snack({ text: `Not added to favorites: ${e?.message ?? e}` }) }
+}
+
+/** 0.5.0: the top-level row holding favorite <id> (itself, or the folder it's in, however deep), or null. */
+function topRowOf(id: string): string | null {
+  const holds = (n: (typeof fullTree.value)[number]): boolean =>
+    n.kind === 'item' ? n.id === id : n.children.some(holds)
+  const top = fullTree.value.find(holds)
+  return top ? (top.kind === 'folder' ? `folder:${top.id}` : `item:${top.id}`) : null
 }
 
 /** Favorite <id> in the tree, with the folder it is in ('' = the top level). */
@@ -453,15 +484,17 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
 
 
 <template>
+  <!-- 0.5.0 (2026-12-02): the widget contract. Its look is the <style skin> block below (its default skin); each row
+       carries its identity (data-gem-key: GEM Shell plays a new one's arrival, a removed one's leaving, and slides the
+       others), its drag marks and a pill's open / pointed as states. -->
   <div
     class="favorites-root"
-    ref="rootEl" 
+    ref="rootEl"
     :class="{
       'sidebar-mode': isSidebar,
       'toolbar-mode': !isSidebar && layout === 'toolbar',
       'edit-mode': !!editMode,
     }"
-    :style="hostVars"
     @contextmenu.prevent="onBackgroundMenu"
   >
     <!-- Add button: sidebar as full row, toolbar as inline pill -->
@@ -469,23 +502,25 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
       <button
         type="button"
         class="add-favorite-btn"
-        title="Add a favorite or a folder"
+        data-gem-skin="add.row"
+        v-gex-tooltip="'Add a favorite or a folder'"
         @click="openAddDialog()"
       >
-        <span class="add-icon"><svg class="fav-add-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8l2.5 5.2 5.7.8-4.1 4 1 5.6L10 14.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" /><path class="fav-add-plus" d="M10 7.4v5.2M7.4 10h5.2" /></svg></span>
+        <span class="add-icon" data-gem-skin="add-icon" data-gem-skin-decor><svg class="fav-add-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8l2.5 5.2 5.7.8-4.1 4 1 5.6L10 14.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" /><path class="fav-add-plus" d="M10 7.4v5.2M7.4 10h5.2" /></svg></span>
         <span class="add-label">Add favorite</span>
       </button>
 
       <!-- Error message -->
-      <div v-if="error" class="fav-msg error">{{ error }}</div>
+      <div v-if="error" class="fav-msg error" data-gem-skin="note.error">{{ error }}</div>
 
       <!-- Loading message -->
-      <div v-if="loading" class="fav-msg">Loading...</div>
+      <div v-if="loading" class="fav-msg" data-gem-skin="note">Loading...</div>
 
       <!-- Empty state -->
       <div
         v-if="!loading && !error && !visibleFavorites.length"
         class="fav-msg empty"
+        data-gem-skin="note.empty"
       >
         No favorites yet
       </div>
@@ -501,9 +536,12 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
           <ul class="favorites-list" :class="{ dense }" ref="listEl">
             <li
               v-for="row in displayRootRows"
-              :key="row.kind === 'folder' ? row.node.id : row.entry.id"
+              :key="rowId(row)"
               class="fav-row"
-              :class="dropClass(rowId(row))"
+              data-gem-skin="row"
+              :data-gem-key="rowId(row)"
+              :data-gem-state="rowState(rowId(row))"
+              :class="dropRefused(rowId(row))"
               :data-fav-row-id="rowId(row)"
               :ref="el => sortable.setRowRef(row, el as HTMLElement | null)"
             >
@@ -512,14 +550,15 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 v-if="row.kind === 'folder'"
                 type="button"
                 class="fav-btn folder-btn"
-                :class="{ 'menu-open': isFolderMenuOpen(row.node.id) }"
+                data-gem-skin="pill.list"
+                :data-gem-state="pillState(rowId(row), row.node.id)"
                 :data-fav-folder="row.node.id"
                 data-rename-row
                 @pointerdown.stop="sortable.startRowDrag(row, $event)"
                 @click="openFolderDropdown(row.node, $event)"
                 @contextmenu.prevent.stop="onFolderNodeMenu(row.node.id, $event)"
               >
-                <span v-if="showIcons" class="fav-icon">📁</span>
+                <span v-if="showIcons" class="fav-icon fav-folder" data-gem-skin="folder-icon" data-gem-skin-decor :data-gem-value="folderCount(row.node.id)" aria-hidden="true"></span>
                 <span v-if="showLabels" class="fav-label">{{ row.node.label }}</span>
               </button>
 
@@ -528,6 +567,8 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 v-else
                 type="button"
                 class="fav-btn"
+                data-gem-skin="pill.list"
+                :data-gem-state="pillState(rowId(row))"
                 :data-fav-item="row.entry.id"
                 data-rename-row
                 @pointerdown.stop="sortable.startRowDrag(row, $event)"
@@ -535,9 +576,9 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 @auxclick="e => { if (e.button === 1) openFavorite(row.entry, e) }"
                 @mousedown.middle.prevent
                 @contextmenu.prevent.stop="onFavoriteMenu(row.entry.id, $event)"
-                :title="favTip(row.entry.label, row.entry.locations)"
+                v-gex-tooltip="favTip(row.entry.label, row.entry.locations)"
               >
-                <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }">★<span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count">{{ paneCount(row.entry.locations) }}</span></span>
+                <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><span class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
                 <span v-if="showLabels" class="fav-label">
                   {{ row.entry.label || row.entry.locations.join(' + ') }}
                 </span>
@@ -549,9 +590,10 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                   v-if="row.kind === 'folder'"
                   type="button"
                   class="icon-btn danger"
+                  data-gem-skin="remove"
                   @pointerdown.stop
                   @click.stop="handleRemoveFolder(row.node.id)"
-                  title="Remove folder and its favorites"
+                  v-gex-tooltip="'Remove folder and its favorites'"
                 >
                   ✕
                 </button>
@@ -559,9 +601,10 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                   v-else
                   type="button"
                   class="icon-btn danger"
+                  data-gem-skin="remove"
                   @pointerdown.stop
                   @click.stop="handleRemoveFavorite(row.entry.id)"
-                  title="Remove favorite"
+                  v-gex-tooltip="'Remove favorite'"
                 >
                   ✕
                 </button>
@@ -579,8 +622,9 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
           <button
             type="button"
             class="fav-edge-add"
+            data-gem-skin="add"
             @click.stop="openAddDialog()"
-            title="Add a favorite or a folder"
+            v-gex-tooltip="'Add a favorite or a folder'"
             aria-label="Add a favorite or a folder"
             :disabled="editMode"
           >
@@ -598,13 +642,16 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
           >
             <template
               v-for="row in displayRootRows"
-              :key="row.kind === 'folder' ? row.node.id : row.entry.id"
+              :key="rowId(row)"
             >
               <!-- Folder pill with dropdown -->
               <div
                 v-if="row.kind === 'folder'"
                 class="toolbar-folder-wrapper toolbar-sortable-item"
-                :class="dropClass(rowId(row))"
+                data-gem-skin="row.bar"
+                :data-gem-key="rowId(row)"
+                :data-gem-state="rowState(rowId(row))"
+                :class="dropRefused(rowId(row))"
                 :ref="el => sortable.setRowRef(row, el as HTMLElement | null)"
                 :data-fav-row-id="rowId(row)"
                 @pointerdown.stop="sortable.startRowDrag(row, $event)"
@@ -612,25 +659,27 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 <button
                   type="button"
                   class="fav-pill folder-pill"
-                  :class="{ 'menu-open': isFolderMenuOpen(row.node.id) }"
+                  data-gem-skin="pill"
+                  :data-gem-state="pillState(rowId(row), row.node.id)"
                   :data-fav-folder="row.node.id"
                   data-rename-row
                   @click="openFolderDropdown(row.node, $event)"
                   @contextmenu.prevent.stop="onFolderNodeMenu(row.node.id, $event)"
-                  :title="row.node.label"
+                  v-gex-tooltip="row.node.label"
                 >
-                  <span class="fav-icon">📁</span>
+                  <span class="fav-icon fav-folder" data-gem-skin="folder-icon" data-gem-skin-decor :data-gem-value="folderCount(row.node.id)" aria-hidden="true"></span>
                   <span v-if="showLabels" class="fav-label">{{ row.node.label }}</span>
-                  <span class="dropdown-arrow">▼</span>
+                  <span class="dropdown-arrow" data-gem-skin="arrow" data-gem-skin-decor aria-hidden="true">▼</span>
                 </button>
 
                 <!-- Delete button -->
                 <button
                   type="button"
                   class="icon-btn danger toolbar-delete-btn"
+                  data-gem-skin="remove"
                   @pointerdown.stop
                   @click.stop="handleRemoveFolder(row.node.id)"
-                  title="Remove folder and its favorites"
+                  v-gex-tooltip="'Remove folder and its favorites'"
                 >
                   ✕
                 </button>
@@ -640,7 +689,10 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
               <div
                 v-else
                 class="toolbar-item-wrapper toolbar-sortable-item"
-                :class="dropClass(rowId(row))"
+                data-gem-skin="row.bar"
+                :data-gem-key="rowId(row)"
+                :data-gem-state="rowState(rowId(row))"
+                :class="dropRefused(rowId(row))"
                 :ref="el => sortable.setRowRef(row, el as HTMLElement | null)"
                 :data-fav-row-id="rowId(row)"
                 @pointerdown.stop="sortable.startRowDrag(row, $event)"
@@ -648,13 +700,15 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 <button
                   type="button"
                   class="fav-pill"
+                  data-gem-skin="pill"
+                  :data-gem-state="pillState(rowId(row))"
                   :data-fav-item="row.entry.id"
                   data-rename-row
                   @click="openFavorite(row.entry, $event)"
                   @contextmenu.prevent.stop="onFavoriteMenu(row.entry.id, $event)"
-                  :title="favTip(row.entry.label, row.entry.locations)"
+                  v-gex-tooltip="favTip(row.entry.label, row.entry.locations)"
                 >
-                  <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }">★<span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count">{{ paneCount(row.entry.locations) }}</span></span>
+                  <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><span class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
                   <span v-if="showLabels" class="fav-label">
                     {{ row.entry.label || row.entry.locations.join(' + ') }}
                   </span>
@@ -664,9 +718,10 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 <button
                   type="button"
                   class="icon-btn danger toolbar-delete-btn"
+                  data-gem-skin="remove"
                   @pointerdown.stop
                   @click.stop="handleRemoveFavorite(row.entry.id)"
-                  title="Remove favorite"
+                  v-gex-tooltip="'Remove favorite'"
                 >
                   ✕
                 </button>
@@ -677,12 +732,119 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
       </div>
 
     </template>
-
-
-  <!-- 0.3.0: the folder menus are GEM Shell's popovers (FolderMenu.vue, useFolderPopovers.ts) -->
-
-
   </div>
 </template>
 
 <style scoped src="./Widget.css"></style>
+<style skin>
+/* Favorites' look, what a skin changes (0.5.0, 2026-12-02; GEM Shell's claude/favorites-motion-design.md): its
+   colours (from the theme), the pills and rows, the stars and the drawn folders, the drag marks, and its quiet motion:
+   a new favorite's star pops in, a removed one fades where it stood, the others slide to their place, a folder's lid
+   opens with its menu and bumps when something goes in, "already a favorite" glows twice. Layout stays in Widget.css. */
+@colours favorites "Favorites" at(.favorites-root) glass {
+    base "Background (grid)": fill var(--gex-widget-bg);
+    text "Text": theme(fg) on(base);
+    star "Stars": decor theme(accent) on(base);
+    folder "Folders": decor theme(accent) on(base);
+    accent "Highlight": control theme(accent) on(base);
+    on-accent "On the highlight": theme(onAccent) on(accent);
+    remove "Remove": decor theme(danger) on(base);
+}
+
+/* Its slots: what the Skins page calls them, and the states they can be in */
+@slot row "Rows" states(dragged "Being moved", drop-before "A drop goes before it", drop-after "A drop goes after it", drop-inside "A drop goes inside");
+@slot row.bar "Rows (bar)";
+@slot pill "Favorites" states(open "Its menu open", pointed "Pointed at");
+@slot pill.list "Favorites (list)";
+@slot star "Stars";
+@slot pane-count "Side by side count";
+@slot folder-icon "Folder icons";
+@slot arrow "Folder arrows";
+@slot remove "Remove buttons";
+@slot add "Add button";
+@slot add.row "Add button (list)";
+@slot add-icon "Add button's star (list)";
+@slot note "Messages";
+@slot note.empty "No favorites yet";
+@slot note.error "Error";
+
+/* ── Motion, kept quiet ── */
+@keyframes fav-pop { 0% { opacity: 0; scale: 60%; } 65% { opacity: 1; scale: 112%; } 100% { scale: 100%; } }
+@keyframes fav-ring { 0% { opacity: 60%; scale: 70%; } 100% { opacity: 0; scale: 150%; } }
+@keyframes fav-fade { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes fav-leave { 0% { opacity: 1; scale: 100%; } 100% { opacity: 0; scale: 92%; } }
+@keyframes fav-bump { 0% { scale: 100%; } 45% { scale: 112%; } 100% { scale: 100%; } }
+@keyframes fav-point {
+    0% { box-shadow: inset 0 0 0 0 #00000000; }
+    50% { box-shadow: inset 0 0 0 2px mix(var(--my-accent) 55%, transparent); background-color: mix(var(--my-accent) 14%, transparent); }
+    100% { box-shadow: inset 0 0 0 0 #00000000; }
+}
+
+/* ── A row (the list's, the bar's): its identity is its data-gem-key ── */
+row { -gem-glide: 180ms ease-out; }
+row:leaving { animation: fav-leave 160ms ease-in forwards; }
+row:dragged { opacity: 45%; }
+row:drop-before::before {
+    content: ""; top: -2px; right: 4px; bottom: auto; left: 4px; height: 2px; z-index: 1;
+    background-color: var(--my-accent); border-radius: 1px; box-shadow: 0 0 4px #00000099;
+}
+row:drop-after::after {
+    content: ""; top: auto; right: 4px; bottom: -2px; left: 4px; height: 2px; z-index: 1;
+    background-color: var(--my-accent); border-radius: 1px; box-shadow: 0 0 4px #00000099;
+}
+/* The bar runs left to right: an upright line in the gap */
+row.bar:drop-before::before { top: 2px; right: auto; bottom: 2px; left: -3px; width: 2px; }
+row.bar:drop-after::after { top: 2px; right: -3px; bottom: 2px; left: auto; width: 2px; }
+
+/* ── A favorite or a folder ── */
+pill { border-radius: 6px; transition: 150ms ease; }
+pill:hover { background-color: mix(var(--my-text) 10%, transparent); translate: 0 -1px; box-shadow: 0 2px 8px #00000033; }
+pill:active { translate: 0 0; }
+pill:arrived { animation: fav-fade 220ms ease-out 40ms backwards; }
+pill:pointed { animation: fav-point 700ms ease-in-out 2; }
+pill:drop-inside { background-color: mix(var(--my-accent) 18%, transparent); box-shadow: inset 0 0 0 1px var(--my-accent); }
+pill.list:hover { background-color: mix(var(--my-text) 6%, transparent); translate: 0 0; box-shadow: none; }
+
+star { color: var(--my-star); transition: 150ms ease; }
+star:hover { filter: brightness(125%); }   /* while its favorite is under the pointer (a decoration follows its button) */
+star:arrived { animation: fav-pop 280ms ease-out; }
+star:arrived::after {
+    content: ""; top: -3px; right: -3px; bottom: -3px; left: -3px;
+    border: 1px solid var(--my-star); border-radius: 50%;
+    animation: fav-ring 420ms ease-out forwards;
+}
+pane-count { background-color: var(--my-accent); color: var(--my-on-accent); border-radius: 6px; font-weight: 700; }
+
+/* The folder: its back (the slot), its tab and its lid (decorations); the lid tilts open while its menu is */
+folder-icon { background-color: mix(var(--my-folder) 55%, #000000); border-radius: 1px 2px 2px 2px; perspective: 100px; }
+folder-icon::before {
+    content: ""; top: -2px; right: auto; bottom: auto; left: 0; width: 45%; height: 3px;
+    background-color: mix(var(--my-folder) 55%, #000000); border-radius: 1px 2px 0 0;
+}
+folder-icon::after {
+    content: ""; top: 22%; left: 0; right: 0; bottom: 0;
+    background-color: var(--my-folder); border-radius: 2px;
+}
+folder-icon:open::after { rotate: x -50deg; }
+folder-icon:arrived { animation: fav-pop 280ms ease-out; }
+folder-icon:changed { animation: fav-bump 200ms ease-out; }
+arrow { opacity: 60%; transition: 200ms ease; }
+arrow:hover { opacity: 100%; }
+arrow:open { rotate: 180deg; opacity: 100%; }
+
+remove { border-radius: 4px; }
+remove:hover { background-color: mix(var(--my-remove) 16%, transparent); }
+
+/* ── Adding ── */
+add { color: mix(var(--my-text) 80%, transparent); border-radius: 6px; }
+add:hover { color: var(--my-accent); background-color: mix(var(--my-text) 10%, transparent); }
+add:disabled { opacity: 30%; }
+add.row { border: 1px dashed mix(var(--my-text) 30%, transparent); color: var(--my-text); }
+add.row:hover { color: var(--my-text); background-color: mix(var(--my-text) 6%, transparent); border-color: mix(var(--my-text) 50%, transparent); }
+add-icon { opacity: 80%; transition: 150ms ease; }
+add-icon:hover { color: var(--my-accent); opacity: 100%; }
+
+note { opacity: 80%; }
+note.empty { opacity: 60%; font-style: italic; }
+note.error { color: theme(danger); opacity: 100%; }
+</style>

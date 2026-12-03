@@ -28,16 +28,21 @@ const volPop = useVolumePopover({
 </script>
 
 <template>
-  <div 
+  <!-- 1.3.0 (2026-12-02): the widget contract; its look is Widget.vue's <style skin> block (a skin may make it a small
+       radio): this file's CSS is structure only -->
+  <div
     class="compact"
-    :class="[layoutClass, { 'drag-over': isDropActive }]"
+    data-gem-skin="panel.compact"
+    :data-gem-state="isDropActive ? 'drop-target' : undefined"
+    :class="layoutClass"
   >
     <!-- Title strip with volume button at right -->
-    <div class="compact-title" v-gex-tooltip="playTooltip">
+    <div class="compact-title" data-gem-skin="strip" v-gex-tooltip="playTooltip">
       <span class="title-text">{{ current?.name || 'No track' }}</span>
       <button
         class="btn vol-in-title"
-        :class="{ active: volume === 0 || volPop.open.value }"
+        data-gem-skin="button.volume"
+        :data-gem-state="volume === 0 || volPop.open.value ? 'on' : undefined"
         v-gex-tooltip="{ content: `Volume: ${Math.round(volume * 100)}%`, detail: 'Click to open volume slider' }"
         :aria-expanded="volPop.open.value ? 'true' : 'false'"
         @click.stop="volPop.toggle"
@@ -49,15 +54,17 @@ const volPop = useVolumePopover({
     <!-- Single-row controls -->
     <div class="compact-controls">
       <!-- The play-pause command (entry.ts): a click runs it as Space does; the tooltip shows its keys -->
-      <button class="btn" v-gex-command="{ id: 'play-pause', content: isPlaying ? 'Pause' : 'Play', detail: current?.name }" :disabled="!hasTracks">
+      <button class="btn" data-gem-skin="button.play" :data-gem-state="isPlaying ? 'on' : undefined"
+              v-gex-command="{ id: 'play-pause', content: isPlaying ? 'Pause' : 'Play', detail: current?.name }" :disabled="!hasTracks">
         <span v-if="isPlaying">⏸</span><span v-else>▶</span>
       </button>
-      <button class="btn" v-gex-tooltip="'Add files to the queue'" @click="emit('click-pick')">+</button>
+      <button class="btn" data-gem-skin="button.add" v-gex-tooltip="'Add files to the queue'" @click="emit('click-pick')">+</button>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* 1.3.0: structure only (the look: Widget.vue's <style skin>) */
 .compact {
   --lp-px: var(--gex-px, 1px);   /* one px at 100 % Text size (ExpandedLayout.vue says why) */
   position: relative;
@@ -65,11 +72,12 @@ const volPop = useVolumePopover({
   display: flex;
   flex-direction: column;
   gap: 6px;
-  /* 1.0.7 (2026-11-14): never wider than the widget's box (its right edge was cut off): every part may shrink */
+  /* 1.0.7 (2026-11-14): never wider than the widget's box: every part may shrink */
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  /* (1.0.9: no side padding: the cut-off edge was GEM Shell's grid clip at fractional positions, fixed there) */
+  color: var(--my-text);
+  border: 1px solid transparent;
 }
 
 .compact-title {
@@ -82,15 +90,13 @@ const volPop = useVolumePopover({
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: var(--gex-bg, #1a1a1a);
-  border: 1px solid var(--gex-border, #555);
-  border-radius: var(--radius-sm, 6px);
+  border: 1px solid transparent;
 }
 
 .compact-title .vol-in-title {
   position: absolute;
   right: 6px;
-  /* CHANGED (2026-11-14): inside the strip whatever the text size (a fixed height went past its top and bottom) */
+  /* CHANGED (2026-11-14): inside the strip whatever the text size */
   top: 2px;
   bottom: 2px;
   height: auto;
@@ -111,26 +117,10 @@ const volPop = useVolumePopover({
   box-sizing: border-box;
   min-width: 0;
   padding: 0 8px;
-  border-radius: var(--radius-sm, 6px);
-  border: 1px solid var(--gex-border, #555);
-  background: var(--gex-surface, #222);
-  color: var(--gex-fg, #eee);
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
-  transition: all 0.12s ease;
 }
-
-.btn:hover:not(:disabled) {
-  background: var(--gex-surface-2, #333);
-  border-color: var(--gex-accent, #4ea1ff);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn.active {
-  border-color: var(--gex-accent, #4ea1ff);
-  box-shadow: 0 0 0 1px var(--gex-accent, #4ea1ff) inset;
-}
+.btn:disabled { cursor: not-allowed; }
 </style>

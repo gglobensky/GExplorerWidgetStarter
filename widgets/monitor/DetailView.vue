@@ -9,34 +9,34 @@
     a run for a set time (markers ⚑ while it records), saved as an HTML report or CSV (recorder.ts, report.ts).
 -->
 <template>
-    <div class="gm-detail" :class="['m-' + mode, { narrow }]" ref="rootEl">
-        <div class="gm-bar">
+    <div class="gm-detail" :class="['m-' + mode, { narrow }]" ref="rootEl" data-gem-skin="panel">
+        <div class="gm-bar" data-gem-skin="bar">
             <!-- 1.0.3: GEM Shell's tab strip -->
             <gex-tab-strip class="gm-tabs" :items="tabItems" :active-id="tab" variant="header" overflow="scroll"
                            activation="auto" label="Details" @activate="(id: string) => tab = id as TabId" />
             <span class="gm-spacer"></span>
-            <button v-if="recorder && recorder.st.state !== 'recording'" ref="recBtn" type="button" class="gm-ib gm-rec-btn"
-                    title="Record a run (a report with graphs, saved where you choose)" aria-label="Record" @click="chooseRecord">⏺</button>
-            <button ref="moreBtn" type="button" class="gm-ib" title="Refresh rate" aria-label="Refresh rate" @click="chooseInterval">⏱ {{ intervalLabel }}</button>
-            <button v-if="mode === 'popover'" type="button" class="gm-ib" title="Pin: keep it open in a window" aria-label="Pin" @click="emit('pin')">📌</button>
+            <button v-if="recorder && recorder.st.state !== 'recording'" ref="recBtn" type="button" class="gm-ib gm-rec-btn" data-gem-skin="icon-button.record"
+                    v-gex-tooltip="'Record a run (a report with graphs, saved where you choose)'" aria-label="Record" @click="chooseRecord">⏺</button>
+            <button ref="moreBtn" type="button" class="gm-ib" data-gem-skin="icon-button" v-gex-tooltip="'Refresh rate'" aria-label="Refresh rate" @click="chooseInterval">⏱ {{ intervalLabel }}</button>
+            <button v-if="mode === 'popover'" type="button" class="gm-ib" data-gem-skin="icon-button" v-gex-tooltip="'Pin: keep it open in a window'" aria-label="Pin" @click="emit('pin')">📌</button>
             <!-- where ☰ is on the tiles: the two swap in place -->
-            <button v-if="onBack" type="button" class="gm-ib gm-corner" title="Back to the tiles" aria-label="Back to the tiles" @click="onBack()">▦</button>
+            <button v-if="onBack" type="button" class="gm-ib gm-corner" data-gem-skin="icon-button" v-gex-tooltip="'Back to the tiles'" aria-label="Back to the tiles" @click="onBack()">▦</button>
         </div>
 
         <!-- the recording: its clock, ⚑ and ■ while it runs; saving once it's done -->
-        <div v-if="recorder && recorder.st.state === 'recording'" class="gm-rec on" role="status">
+        <div v-if="recorder && recorder.st.state === 'recording'" class="gm-rec" role="status" data-gem-skin="rec-bar" data-gem-state="recording">
             <span class="gm-rec-dot"></span>
             <span>Recording <b>{{ recClock }}</b> <span class="gm-dim">of {{ recLimit }} · {{ recorder.st.count }} samples{{ recorder.st.markers ? ` · ${recorder.st.markers} markers` : '' }}</span></span>
             <span class="gm-spacer"></span>
-            <button type="button" class="gm-ib" title="Put a marker here (it shows on the report's graphs)" @click="recorder.mark()">⚑ Mark</button>
-            <button type="button" class="gm-ib gm-rec-stop" title="Stop recording" @click="recorder.stop()">■ Stop</button>
+            <button type="button" class="gm-ib" data-gem-skin="icon-button" v-gex-tooltip="'Put a marker here (it shows on the report\'s graphs)'" @click="recorder.mark()">⚑ Mark</button>
+            <button type="button" class="gm-ib gm-rec-stop" data-gem-skin="icon-button.stop" v-gex-tooltip="'Stop recording'" @click="recorder.stop()">■ Stop</button>
         </div>
-        <div v-else-if="recorder && recorder.st.state === 'done'" class="gm-rec done" role="status">
+        <div v-else-if="recorder && recorder.st.state === 'done'" class="gm-rec" role="status" data-gem-skin="rec-bar" data-gem-state="done">
             <span>Recorded <b>{{ recClock }}</b> <span class="gm-dim">· {{ recorder.st.count }} samples</span></span>
             <span class="gm-spacer"></span>
-            <button type="button" class="gm-ib" :disabled="recorder.st.saving" title="A web page with the graphs and the figures" @click="recorder.save('html')">💾 Report…</button>
-            <button type="button" class="gm-ib" :disabled="recorder.st.saving" title="The raw figures, for a spreadsheet" @click="recorder.save('csv')">CSV…</button>
-            <button type="button" class="gm-ib" title="Forget this recording" @click="discardRec">Discard</button>
+            <button type="button" class="gm-ib" data-gem-skin="icon-button" :disabled="recorder.st.saving" v-gex-tooltip="'A web page with the graphs and the figures'" @click="recorder.save('html')">💾 Report…</button>
+            <button type="button" class="gm-ib" data-gem-skin="icon-button" :disabled="recorder.st.saving" v-gex-tooltip="'The raw figures, for a spreadsheet'" @click="recorder.save('csv')">CSV…</button>
+            <button type="button" class="gm-ib" data-gem-skin="icon-button" v-gex-tooltip="'Forget this recording'" @click="discardRec">Discard</button>
         </div>
 
         <div v-if="store.st.state !== 'ready'" class="gm-empty">
@@ -44,7 +44,7 @@
             <p v-else-if="store.st.state === 'unavailable'">{{ store.st.reason || 'Not available on this system yet.' }}</p>
             <template v-else-if="store.st.state === 'declined'">
                 <p>GEM Monitor needs your permission to see this computer's resources.</p>
-                <button type="button" class="gm-btn" @click="store.retry()">Allow…</button>
+                <button type="button" class="gm-btn" data-gem-skin="button" @click="store.retry()">Allow…</button>
             </template>
             <span v-else class="gm-dim">Reading…</span>
         </div>
@@ -52,17 +52,17 @@
         <!-- ── Overview ── -->
         <Pages v-else-if="tab === 'overview'" :key="'overview'" class="gm-overview" :tick="tick" label="Overview pages">
             <div class="gm-prow">
-            <section class="gm-card gm-cpu">
+            <section class="gm-card gm-cpu" data-gem-skin="card">
                 <Gauge :value="s?.cpu?.total ?? 0" label="CPU" :size="gaugeSize" />
                 <div class="gm-card-side">
-                    <div class="gm-title" :title="info?.cpuName">{{ info?.cpuName || 'Processor' }}</div>
+                    <div class="gm-title" v-gex-tooltip="info?.cpuName">{{ info?.cpuName || 'Processor' }}</div>
                     <KvPaged :rows="cpuRows" :tick="tick" />
                     <Spark :values="hist.cpu" :values2="hist.kernel" :tick="tick" :max="100" selectable :step-ms="interval.value" />
                     <CoreStrip :cores="s?.cpu?.cores ?? []" :columns="coreColumns" />
                 </div>
             </section>
 
-            <section class="gm-card">
+            <section class="gm-card" data-gem-skin="card">
                 <Gauge :value="ramPct" label="Memory" :text="pct(ramPct)" :size="gaugeSize" />
                 <div class="gm-card-side">
                     <div class="gm-title">{{ bytes(ramUsed) }} of {{ bytes(s?.memory?.total) }} in use</div>
@@ -73,7 +73,7 @@
             </div>
 
             <div v-if="s?.gpu?.length" class="gm-prow">
-            <section v-for="g in s?.gpu ?? []" :key="g.name" class="gm-card">
+            <section v-for="g in s?.gpu ?? []" :key="g.name" class="gm-card" data-gem-skin="card">
                 <Gauge :value="g.total" label="GPU" :size="gaugeSize" />
                 <div class="gm-card-side">
                     <div class="gm-title">{{ g.name }}</div>
@@ -83,13 +83,13 @@
             </section>
             </div>
 
-            <section class="gm-card gm-wide">
+            <section class="gm-card gm-wide" data-gem-skin="card">
                 <div class="gm-title">Disks <span class="gm-dim">read {{ rate(sumRead) }} · write {{ rate(sumWrite) }}</span></div>
                 <Spark :values="hist.diskRead" :values2="hist.diskWrite" :tick="tick" color="var(--gm-disk)" selectable :format="rate" :step-ms="interval.value" />
                 <RowPaged :items="s?.disks ?? []" :key-of="(d: any) => d.name" :tick="tick" label="Disks">
                     <template #default="{ item: d }">
                         <div class="gm-row">
-                            <span class="gm-row-name" :title="d.name">{{ d.name }}</span>
+                            <span class="gm-row-name" v-gex-tooltip="d.name">{{ d.name }}</span>
                             <span class="gm-bar-mini"><span :style="{ width: `${d.active}%` }"></span></span>
                             <span class="gm-num">{{ pct(d.active) }}</span>
                             <span class="gm-num">↓ {{ rate(d.read) }}</span>
@@ -99,13 +99,13 @@
                 </RowPaged>
             </section>
 
-            <section class="gm-card gm-wide">
+            <section class="gm-card gm-wide" data-gem-skin="card">
                 <div class="gm-title">Network <span class="gm-dim">in {{ rate(sumIn) }} · out {{ rate(sumOut) }}</span></div>
                 <Spark :values="hist.netIn" :values2="hist.netOut" :tick="tick" color="var(--gm-net)" selectable :format="rate" :step-ms="interval.value" />
                 <RowPaged :items="s?.network ?? []" :key-of="(n: any) => n.id" :tick="tick" label="Network adapters">
                     <template #default="{ item: n }">
                         <div class="gm-row gm-row-net">
-                            <span class="gm-row-name" :title="n.name">{{ n.name }}</span>
+                            <span class="gm-row-name" v-gex-tooltip="n.name">{{ n.name }}</span>
                             <span class="gm-num">↓ {{ rate(n.received) }}</span>
                             <span class="gm-num">↑ {{ rate(n.sent) }}</span>
                             <span class="gm-num gm-dim">{{ n.linkBits ? bits(n.linkBits) : '' }}</span>
@@ -120,14 +120,14 @@
             <template v-if="store.st.processesDenied">
                 <div class="gm-empty">
                     <p>Listing the programs that run needs the Processes permission.</p>
-                    <button type="button" class="gm-btn" @click="store.retry(true)">Allow…</button>
+                    <button type="button" class="gm-btn" data-gem-skin="button" @click="store.retry(true)">Allow…</button>
                 </div>
             </template>
             <template v-else>
                 <div class="gm-filter">
-                    <input v-model="filter" type="search" class="gm-input" placeholder="Filter by name" aria-label="Filter by name" />
-                    <button type="button" class="gm-ib gm-freeze" :class="{ on: frozen }" :aria-pressed="frozen"
-                            :title="frozen ? 'The rows keep their place (their figures still change). Click: sort them again' : 'Keep the rows in place (they also stay put while the mouse is over the list)'"
+                    <input v-model="filter" type="search" class="gm-input" data-gem-skin="field" placeholder="Filter by name" aria-label="Filter by name" />
+                    <button type="button" class="gm-ib gm-freeze" data-gem-skin="icon-button.freeze" :aria-pressed="frozen"
+                            v-gex-tooltip="frozen ? 'The rows keep their place (their figures still change). Click: sort them again' : 'Keep the rows in place (they also stay put while the mouse is over the list)'"
                             @click="toggleFreeze">{{ frozen ? '❄ Frozen' : '❄' }}</button>
                     <span class="gm-dim">{{ shownProcs.length }} of {{ s?.processes?.length ?? 0 }}</span>
                 </div>
@@ -135,7 +135,7 @@
                     <colgroup><col v-for="c in COLUMNS" :key="c.id" :style="c.w ? { width: c.w + 'px' } : undefined" /></colgroup>
                     <thead>
                         <tr>
-                            <th v-for="c in COLUMNS" :key="c.id" :class="[c.num ? 'num' : '', { on: sortBy === c.id }]" @click="sortOn(c.id)">
+                            <th data-gem-skin="table-head" v-for="c in COLUMNS" :key="c.id" :class="[c.num ? 'num' : '', { on: sortBy === c.id }]" @click="sortOn(c.id)">
                                 {{ c.label }}<span v-if="sortBy === c.id">{{ sortDesc ? ' ▾' : ' ▴' }}</span>
                             </th>
                         </tr>
@@ -144,7 +144,7 @@
                         <tr v-for="p in pagedProcs" :key="p.pid" :class="{ followed: store.st.follow?.pid === p.pid }" @contextmenu.prevent="rowMenu($event, p)">
                             <td class="name" v-gex-tooltip="{ content: p.name, detail: `pid ${p.pid} · right-click to follow it` }">
                                 <button type="button" class="gm-follow-btn" :class="{ on: store.st.follow?.pid === p.pid }"
-                                        :title="store.st.follow?.pid === p.pid ? 'Stop following' : `Follow ${p.name} (with the programs it starts)`"
+                                        v-gex-tooltip="store.st.follow?.pid === p.pid ? 'Stop following' : `Follow ${p.name} (with the programs it starts)`"
                                         :aria-label="store.st.follow?.pid === p.pid ? 'Stop following' : `Follow ${p.name}`" @click="toggleFollow(p)">◎</button>{{ p.name }}
                             </td>
                             <td v-if="!narrow" class="num">{{ p.pid }}</td>
@@ -163,33 +163,33 @@
 
         <!-- ── The program followed (and the ones it started) ── -->
         <Pages v-else-if="tab === 'follow' && store.st.follow" :key="'follow'" class="gm-self gm-followed" :tick="tick" label="Pages">
-            <div v-if="store.st.follow.gone" class="gm-banner">
+            <div v-if="store.st.follow.gone" class="gm-banner" data-gem-skin="banner">
                 <span><b>{{ store.st.follow.name }}</b> ended.</span>
-                <button type="button" class="gm-ib" @click="followAgain">Follow the next {{ store.st.follow.name }}</button>
-                <button type="button" class="gm-ib" @click="store.follow(null)">Stop following</button>
+                <button type="button" class="gm-ib" data-gem-skin="icon-button" @click="followAgain">Follow the next {{ store.st.follow.name }}</button>
+                <button type="button" class="gm-ib" data-gem-skin="icon-button" @click="store.follow(null)">Stop following</button>
             </div>
-            <div v-else-if="store.st.processesDenied" class="gm-banner">
+            <div v-else-if="store.st.processesDenied" class="gm-banner" data-gem-skin="banner">
                 <span>Following a program needs the Processes permission.</span>
-                <button type="button" class="gm-btn" @click="store.retry(true)">Allow…</button>
+                <button type="button" class="gm-btn" data-gem-skin="button" @click="store.retry(true)">Allow…</button>
             </div>
-            <section class="gm-card">
+            <section class="gm-card" data-gem-skin="card">
                 <Gauge :value="ft?.cpu ?? 0" :label="gaugeName" :text="`${(ft?.cpu ?? 0).toFixed(1)}%`" :size="gaugeSize" />
                 <div class="gm-card-side">
-                    <div class="gm-title" :title="`pid ${store.st.follow.pid}`">{{ store.st.follow.name }} <span class="gm-dim">pid {{ store.st.follow.pid }}{{ ft && ft.count > 1 ? ` · ${ft.count} processes` : '' }}</span></div>
+                    <div class="gm-title" v-gex-tooltip="`pid ${store.st.follow.pid}`">{{ store.st.follow.name }} <span class="gm-dim">pid {{ store.st.follow.pid }}{{ ft && ft.count > 1 ? ` · ${ft.count} processes` : '' }}</span></div>
                     <KvPaged :rows="followRows" :tick="tick" />
                 </div>
             </section>
-            <section class="gm-card gm-wide gm-free">
+            <section class="gm-card gm-wide gm-free" data-gem-skin="card">
                 <div class="gm-title">CPU <span class="gm-dim">and GPU (dashed)</span></div>
                 <Spark :values="hist.followCpu" :values2="hist.followGpu" :tick="tick" color="var(--gm-disk)" color2="var(--gm-gpu)" selectable :step-ms="interval.value" />
                 <div class="gm-title">Memory</div>
                 <Spark :values="hist.followMem" :tick="tick" color="var(--gm-mem)" selectable :format="fmtBytes" :step-ms="interval.value" />
-                <div class="gm-title" :title="IO_TITLE">I/O</div>
+                <div class="gm-title" v-gex-tooltip="IO_TITLE">I/O</div>
                 <Spark :values="hist.followIo" :tick="tick" color="var(--gm-disk)" selectable :format="rate" :step-ms="interval.value" />
             </section>
             <table v-if="(ft?.parts.length ?? 0) > 1" class="gm-table gm-fit">
                 <colgroup><col /><col style="width: 50px" /><col style="width: 64px" /><col style="width: 50px" /><col v-if="!narrow" style="width: 50px" /></colgroup>
-                <thead><tr><th>Part</th><th class="num">CPU %</th><th class="num">Memory</th><th class="num">GPU %</th><th v-if="!narrow" class="num">pid</th></tr></thead>
+                <thead><tr><th data-gem-skin="table-head">Part</th><th data-gem-skin="table-head" class="num">CPU %</th><th data-gem-skin="table-head" class="num">Memory</th><th data-gem-skin="table-head" class="num">GPU %</th><th data-gem-skin="table-head" v-if="!narrow" class="num">pid</th></tr></thead>
                 <tbody>
                     <tr v-for="p in ft?.parts ?? []" :key="p.pid">
                         <td class="name" v-gex-tooltip="{ content: p.name, detail: `pid ${p.pid}` }">{{ p.name }}</td>
@@ -205,7 +205,7 @@
 
         <!-- ── GEM Shell's own use ── -->
         <Pages v-else :key="'self'" class="gm-self" :tick="tick" label="Pages">
-            <section class="gm-card">
+            <section class="gm-card" data-gem-skin="card">
                 <Gauge :value="s?.self?.cpu ?? 0" label="GEM Shell" :text="`${(s?.self?.cpu ?? 0).toFixed(1)}%`" :size="gaugeSize" />
                 <div class="gm-card-side">
                     <div class="gm-title">{{ bytes(s?.self?.priv) }} of memory, in {{ s?.self?.count ?? 0 }} processes</div>
@@ -215,7 +215,7 @@
             </section>
             <table class="gm-table gm-fit">
                 <colgroup><col /><col style="width: 46px" /><col style="width: 62px" /><col style="width: 66px" /><col style="width: 66px" /><col v-if="!narrow" style="width: 50px" /></colgroup>
-                <thead><tr><th>Part</th><th class="num">CPU %</th><th class="num">Memory</th><th class="num" :title="IO_TITLE">Read</th><th class="num" :title="IO_TITLE">Write</th><th v-if="!narrow" class="num">pid</th></tr></thead>
+                <thead><tr><th data-gem-skin="table-head">Part</th><th data-gem-skin="table-head" class="num">CPU %</th><th data-gem-skin="table-head" class="num">Memory</th><th data-gem-skin="table-head" class="num" v-gex-tooltip="IO_TITLE">Read</th><th data-gem-skin="table-head" class="num" v-gex-tooltip="IO_TITLE">Write</th><th data-gem-skin="table-head" v-if="!narrow" class="num">pid</th></tr></thead>
                 <tbody>
                     <tr v-for="p in s?.self?.parts ?? []" :key="p.pid">
                         <td class="name" v-gex-tooltip="{ content: p.name, detail: `pid ${p.pid}` }">{{ p.name }}</td>

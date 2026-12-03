@@ -1,4 +1,4 @@
-// src/widgets/music/src/entry.ts
+// widgets/gem-deck/entry.ts (1.2.0: was local-player, "Local Player")
 
 import Widget from './Widget.vue'
 import PlayerCard from './PlayerCard.vue'
@@ -9,8 +9,9 @@ const PLAYER_EXTENSIONS = [...AUDIO_EXTS, ...PLAYLIST_EXTS].map(e => `.${e}`)
 
 export default {
     api:     '1.0',
-    id:      'local-player',
-    version: '1.1.0',   // 1.1.0 (2026-11-21): a track's length no longer lands on the track before it (saved on the track the player loaded, by its address; read again for every track at start, which repairs wrong ones); the playing row shows its own length (it showed 0:00 before it loaded); the current track is kept by its id, its index derived. 1.0.9: edge to edge again (the cut edge was GEM Shell's grid). 1.0.8: room on the compact layout's sides. 1.0.7: the compact layout never wider than its box. 1.0.6 (2026-11-14): layouts chosen as at 100 % text; GEM Shell's colours. 1.0.5: --gex-px, GEM Shell's one px at 100 % text. 1.0.4: the compact 🔊 fits its strip; 1.0.3 (2026-11-14): buttons and rows follow Text size; no :root variables; 1.0.2: type fixes
+    id:      'gem-deck',
+    displayName: 'GEM Deck',   // 1.2.0 (2026-12-02, Guillaume): the suite's names, gem-<something>
+    version: '1.4.0',   // 1.4.0 (2026-12-02): exposes its values to skins (playing, progress, volume, speed: @values, v-gem-values). 1.3.0 (2026-12-02): the widget contract (useGemContext; its look in a <style skin> block: its default skin, today's look in the theme's colours); the timeline is the widget's own (Timeline.vue: a slider for the keyboard and screen readers, arrows 5 s, Page keys 30 s), so a skin can reshape it; queue rows slide when one comes, goes or moves; a selected row is aria-selected. 1.2.0 (2026-12-02): renamed GEM Deck (id gem-deck, was local-player: its layouts, settings and queue start over); the full player is the default layout. 1.1.0 (2026-11-21): a track's length no longer lands on the track before it (saved on the track the player loaded, by its address; read again for every track at start, which repairs wrong ones); the playing row shows its own length (it showed 0:00 before it loaded); the current track is kept by its id, its index derived. 1.0.9: edge to edge again (the cut edge was GEM Shell's grid). 1.0.8: room on the compact layout's sides. 1.0.7: the compact layout never wider than its box. 1.0.6 (2026-11-14): layouts chosen as at 100 % text; GEM Shell's colours. 1.0.5: --gex-px, GEM Shell's one px at 100 % text. 1.0.4: the compact 🔊 fits its strip; 1.0.3 (2026-11-14): buttons and rows follow Text size; no :root variables; 1.0.2: type fixes
     license: 'PolyForm-Noncommercial-1.0.0',
     Component: Widget,
 
@@ -50,7 +51,7 @@ export default {
     // ── Background jobs ──────────────────────────────────────────────────────
     // The music goes on when the player unloads (another tab, a closed sidebar):
     // Widget.vue starts the 'playback' job on its first play and holds its audio
-    // element in it. While no Local Player is on screen, PlayerCard shows in the
+    // element in it. While no GEM Deck is on screen, PlayerCard shows in the
     // operations tray (the host's frame adds Open and Stop). Closing GEM Shell
     // ends it, without a question.
     // Recovery (claude/job-recovery-design.md, R): GEM Shell stopped while it played (a
@@ -104,16 +105,17 @@ export default {
     contexts: {
         grid: {
             layouts: [
-                { id: 'compact',    icon: '─',  tooltip: 'Compact Player'   },
+                // 1.2.0 (Guillaume): the full player first, the one a new copy shows
                 { id: 'expanded',   icon: '▦',  tooltip: 'Player + Queue'   },
+                { id: 'compact',    icon: '─',  tooltip: 'Compact Player'   },
                 { id: 'visualizer', icon: '〰', tooltip: 'Visualizer Mode'  },
             ],
             minSize: { cols: 2, rows: 2 },
         },
         sidebar: {
             layouts: [
-                { id: 'compact',  icon: '─', tooltip: 'Mini Player' },
                 { id: 'expanded', icon: '▦', tooltip: 'Full Player' },
+                { id: 'compact',  icon: '─', tooltip: 'Mini Player' },
             ],
             minHeight: 120,
             // The player scrolls its own list (2026-10-23): the controls stay, the rows scroll in
@@ -138,9 +140,9 @@ export default {
                 match:      'any',
             },
             contextMenu: {
-                label:        'Play in Local Player',
+                label:        'Play in GEM Deck',
                 icon:         '▶',
-                submenuLabel: 'Local Player',
+                submenuLabel: 'GEM Deck',
             },
         },
         {
@@ -154,7 +156,7 @@ export default {
             contextMenu: {
                 label:        'Enqueue',
                 icon:         '➕',
-                submenuLabel: 'Local Player',
+                submenuLabel: 'GEM Deck',
             },
         },
     ],
@@ -164,6 +166,7 @@ export default {
             queueName: 'Queue',
         },
         view: {
+            layout:  'expanded',   // 1.2.0: the full player by default
             volume:  0.9,
             repeat:  'off',
             shuffle: false,

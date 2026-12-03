@@ -1,12 +1,13 @@
-.fav-row.is-dragging {
-  opacity: 0.7;
-}
+/* Favorites' structure (0.5.0, 2026-12-02: the widget contract). What it looks like (colours, hovers, borders, the
+   stars and folders, the drag marks, its motion) is its <style skin> block in Widget.vue; here: layout, sizes, text
+   sizes, and what shows when (the remove buttons on hover). The old folder-menu and scroll-hint styles went with
+   FolderMenu.vue (0.3.0) and the bar's own scroller (0.3.3). */
 
 /* Root container */
 .favorites-root {
   position: relative;
-  background: var(--fav-bg);
-  color: var(--fav-fg);
+  background: var(--my-base);   /* glass-capable: its fill stays here (the theme may turn it to glass) */
+  color: var(--my-text);
   border-radius: 8px;
   padding: 6px 8px;
   box-sizing: border-box;
@@ -21,27 +22,24 @@
   padding: 4px 6px;
 }
 
-/* 0.3.9 (2026-11-14): in the toolbar and the sidebar the bar sits on GEM Shell's own chrome: no background of its own
-   (the grid keeps --fav-bg: GEM Shell's --gex-widget-bg, or the user's theme) */
+/* 0.3.9 (2026-11-14): in the toolbar and the sidebar the bar sits on GEM Shell's own chrome: no background of its own */
 .favorites-root.toolbar-mode,
 .favorites-root.sidebar-mode {
   background: transparent;
 }
 
 /* Slightly tighter padding & font-size when used in a toolbar row */
-.favorites-root.toolbar-mode .add-favorite-pill,
 .favorites-root.toolbar-mode .fav-pill {
-  padding: 2px 5px;
+  padding: 1px 5px;
   font-size: 0.85em;
-  padding-block: 1px;    /* <= this is where you “buy back” those last few px */
 }
 
 .favorites-root.toolbar-mode {
   height: 100%;
   display: flex;
   align-items: stretch;
-  padding-block: 0;      /* <— kill any top/bottom padding */
-  margin-block: 0;       /* safety: no vertical margin in toolbar mode */
+  padding-block: 0;
+  margin-block: 0;
 }
 
 /* Make the internal toolbar container hug the row height */
@@ -49,29 +47,8 @@
   height: 100%;
   display: flex;
   align-items: center;
-  padding-block: 0;      /* absolutely no vertical padding here */
+  padding-block: 0;
   margin-block: 0;
-}
-
-.favorites-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-  font-size: 0.75em; /* instead of 11px */
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  opacity: 0.9;
-}
-
-.favorites-title {
-  font-weight: 600;
-}
-
-.header-actions {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
 }
 
 /* Add favorite button - Sidebar style (full row) */
@@ -83,80 +60,27 @@
   padding: 6px 8px 6px 5px; /* Less left padding to align + with icons */
   margin-bottom: 4px;
   border-radius: 6px;
-  border: 1px dashed rgba(255, 255, 255, 0.3);
+  border: 0;
   background: transparent;
   color: inherit;
-  font-size: 0.9em; /* instead of 13px */
+  font-size: 0.9em;
   cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.add-favorite-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.5);
 }
 
 .add-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.15em;    /* 0.3.9: from its own text size (was 16px: at large text the + outgrew it) */
+  width: 1.15em;    /* 0.3.9: from its own text size */
   height: 1.15em;
   font-size: 14px;
   font-weight: 600;
-  opacity: 0.8;
-}
-
-.add-label {
-  opacity: 0.9;
-}
-
-/* Add favorite button - Toolbar style (inline pill) */
-.add-favorite-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px dashed rgba(255, 255, 255, 0.3);
-  background: transparent;
-  color: inherit;
-  font-size: 0.9em; /* base; toolbar-mode overrides to 0.85em */
-  line-height: 1;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  height: fit-content;
-  box-sizing: border-box;
-}
-
-.add-favorite-pill:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.5);
 }
 
 .fav-msg {
   font-size: 13px;
-  opacity: 0.8;
   padding: 4px 2px;
 }
-
-.fav-msg.error {
-  color: var(--gex-danger, #ff8a8a);
-}
-
-.fav-msg.empty {
-  opacity: 0.6;
-  font-style: italic;
-}
-
-.fav-menu-empty.is-drop-target {
-  background: rgba(255, 255, 255, 0.06);
-  border-top: 1px dashed rgba(255, 255, 255, 0.4);
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.4);
-}
-
-
-/* Vertical list mode: shell anchors overlays (top hint) */
 
 /* The list just stacks rows */
 .favorites-list {
@@ -180,10 +104,9 @@
   gap: 4px;
 }
 
-/* Common button styling for entries */
+/* Common button structure for entries */
 .fav-btn,
 .fav-pill {
-  border-radius: 6px;
   border: none;
   background: transparent;
   color: inherit;
@@ -191,14 +114,9 @@
   align-items: center;
   gap: 6px;
   padding: 4px 6px;
-  font-size: 0.9em; /* inherit + scale with widget text size */
+  font-size: 0.9em;
   cursor: pointer;
   box-sizing: border-box;
-}
-
-/* Remove borders in toolbar mode to match drives widget */
-.favorites-toolbar .fav-pill {
-  border: none;
 }
 
 .fav-btn {
@@ -207,21 +125,21 @@
   cursor: var(--gex-cursor-link, pointer);   /* 0.3.5: one click opens it (GEM Shell's cursor handle) */
 }
 
-.fav-pill {
-  white-space: nowrap;
-}
-
-.fav-btn:hover,
-.fav-pill:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-/* Folder row styling (optional subtle tweak) */
-.folder-row .folder-btn {
+.folder-btn {
   font-weight: 500;
 }
 
-/* Actions (delete) - Show on hover in normal mode, always in edit mode */
+.fav-pill {
+  white-space: nowrap;
+  height: fit-content;
+  position: relative;
+}
+
+.fav-pill.folder-pill {
+  padding-right: 8px; /* room for the dropdown arrow */
+}
+
+/* Actions (delete): shown on hover in normal mode, always in edit mode (what shows when, not a look) */
 .fav-row-actions {
   flex: 0 0 auto;
   display: inline-flex;
@@ -230,49 +148,38 @@
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-
-/* Show on hover */
-.fav-row:hover .fav-row-actions {
-  opacity: 1;
-}
-
-/* Always visible in edit mode */
+.fav-row:hover .fav-row-actions,
 .favorites-root.edit-mode .fav-row-actions {
   opacity: 1;
 }
 
 .icon-btn {
   border: none;
-  border-radius: 4px;
   padding: 2px 4px;
-  font-size: 0.8em; /* instead of 11px */
+  font-size: 0.8em;
   cursor: pointer;
   background: transparent;
   color: inherit;
   opacity: 0.7;
 }
-
 .icon-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
   opacity: 1;
 }
-
 .icon-btn:disabled {
   opacity: 0.3;
   cursor: default;
 }
 
-.icon-btn.danger:hover:not(:disabled) {
-  background: rgba(255, 128, 128, 0.16);
-}
-
-/* make the scroll container take the wrapper’s width */
 /* 0.3.3: the bar's row inside GEM Shell's sideways scroll area (which scrolls it): as wide as its pills, at least
    the area's width (a drop on its empty end lands after the last one) */
 .favorites-toolbar {
   flex: 0 0 auto;
   width: max-content;
   min-width: 100%;
+  /* 0.5.1: room at the ends: the first and last pills' hover (its lift and shadow) and the drop line beside them were
+     cut by the scroll area's edge */
+  padding-inline: 4px;
+  box-sizing: border-box;
 }
 .favorites-toolbar-area {
   height: 100%;
@@ -283,85 +190,11 @@
   flex: 0 1 auto;
 }
 
-/* viewport wrapper to host overlay arrows */
-.fav-toolbar-viewport {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  height: 100%;
-  overflow: hidden;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* overlay scroll hints */
-.fav-scroll-hint {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  height: calc(var(--gex-px, 1px) * 22);
-  min-width: calc(var(--gex-px, 1px) * 22);
-  border-radius: 999px;
-  border: 1px solid rgba(255,255,255,0.22);
-  background: rgba(0,0,0,0.25);
-  color: inherit;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  z-index: 5;
-}
-.fav-scroll-hint.left  { left: 4px; }
-.fav-scroll-hint.right { right: 4px; } /* leave room for resize grip */
-
-.fav-scroll-hint:hover {
-  background: rgba(255,255,255,0.10);
-  border-color: rgba(255,255,255,0.35);
-}
-
-
-.fav-scroll-hint:disabled {
-  opacity: 0.25;
-  cursor: default;
-}
-
-.fav-scroll-hint:disabled:hover {
-  /* keep base style when disabled */
-  background: rgba(0,0,0,0.25);
-  border-color: rgba(255,255,255,0.22);
-}
-
-
-/* Thin vertical grip on the right for width resizing */
-.fav-toolbar-resize-handle {
-  flex: 0 0 4px;
-  cursor: ew-resize;
-  position: relative;
-}
-
-.fav-toolbar-resize-handle::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 2px;
-  height: 40%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  opacity: 0.35;
-}
-
-
 .favorites-toolbar.dense {
   gap: 3px;
 }
 
-/* Folder wrapper for positioning dropdown */
-.toolbar-folder-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-/* Toolbar item/folder wrappers for sortable */
+/* Toolbar item / folder wrappers (sortable rows) */
 .toolbar-item-wrapper,
 .toolbar-folder-wrapper {
   position: relative;
@@ -370,75 +203,48 @@
   gap: 4px;
 }
 
-/* Delete button in toolbar - hidden by default, show on hover or in edit mode */
+/* Delete button in toolbar: hidden by default, shown on hover or in edit mode */
 .toolbar-delete-btn {
   opacity: 0;
   transition: opacity 0.15s ease;
   font-size: 10px;
   padding: 1px 3px;
 }
-
-/* Show on hover */
 .toolbar-item-wrapper:hover .toolbar-delete-btn,
-.toolbar-folder-wrapper:hover .toolbar-delete-btn {
-  opacity: 0.7;
-}
-
-/* Always visible in edit mode */
+.toolbar-folder-wrapper:hover .toolbar-delete-btn,
 .favorites-root.edit-mode .toolbar-delete-btn {
   opacity: 0.7;
 }
-
 .toolbar-delete-btn:hover {
   opacity: 1 !important;
 }
 
-/* Enhanced pill styling with better visual hierarchy */
-.fav-pill {
-  white-space: nowrap;
-  height: fit-content; /* Auto-size to content */
-  transition: all 0.15s ease;
-  position: relative;
-}
-
-.fav-pill.folder-pill {
-  padding-right: 8px; /* Extra space for dropdown arrow */
-}
-
 .dropdown-arrow {
   font-size: 9px;
-  opacity: 0.6;
   margin-left: 2px;
-  transition: transform 0.2s ease;
-}
-
-.folder-pill:hover .dropdown-arrow {
-  opacity: 1;
-}
-
-/* When folder menu is open */
-.folder-pill.menu-open .dropdown-arrow {
-  transform: rotate(180deg);
-}
-
-
-/* Better hover states for toolbar */
-.favorites-toolbar .fav-pill:hover {
-  background: rgba(255, 255, 255, 0.1);
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
-.favorites-toolbar .fav-pill:active {
-  transform: translateY(0);
 }
 
 .fav-icon {
   flex: 0 0 auto;
-  width: 1.34em;    /* 0.3.9 (2026-11-14): from its own text size: at 200 % text the icon covered the label (was 16px) */
+  width: 1.34em;    /* 0.3.9 (2026-11-14): from its own text size: at 200 % text the icon covered the label */
   text-align: center;
   font-size: 12px;
-  opacity: 0.9;
+}
+
+/* 0.5.0: the star (a slot: it pops in, a ring around it) */
+.fav-star {
+  position: relative;
+  display: inline-block;
+}
+
+/* 0.5.0: the folder, drawn by the skin (its back and lid are decorations) */
+.fav-folder {
+  position: relative;
+  display: inline-block;
+  width: 1.05em;
+  height: 0.85em;
+  margin-inline: 0.145em;
+  vertical-align: -0.05em;
 }
 
 .fav-label {
@@ -449,179 +255,19 @@
   overflow: hidden;
 }
 
-
-/* 0.3.0: the folder menus are GEM Shell's popovers; their styles are in FolderMenu.vue (no backdrop, no layer of its own). */
-
-
-.fav-menu-title {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  opacity: 0.8;
-  padding: 0 10px 4px;
-}
-
-.fav-menu-empty {
-  font-size: 12px;
-  opacity: 0.8;
-  padding: 4px 10px 8px;
-  font-style: italic;
-}
-
-.fav-menu-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.fav-menu-row {
-  margin: 0;
-  padding: 0;
-}
-
-.fav-menu-btn {
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font-size: 12px;
-  padding: 3px 10px;
-  cursor: pointer;
-  box-sizing: border-box;
-}
-
-.fav-menu-btn:disabled {
-  cursor: default;
-  opacity: 0.8;
-}
-
-.fav-menu-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.fav-menu-label {
-  display: inline-flex;
-  align-items: center;
-}
-
-.fav-menu-indent {
-  display: inline-block;
-  flex: 0 0 auto;
-}
-
-.fav-menu-icon {
-  display: inline-block;
-  width: 1.5em;     /* 0.3.9: from the text size (was 18px) */
-  text-align: center;
-  margin-right: 4px;
-}
-
-.fav-menu-text {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-
-
-.favorites-list,
-.favorites-toolbar {
-  position: relative;
-}
-
-/* 0.4.1: the bar's drag marks (Widget.vue dropClass), as GEM Shell's menus draw theirs: the dragged row faded, a line
-   where a drop goes (between pills on the bar, between rows in the list), a folder lit for inside, a refused spot.
-   They replace .gex-fav-insert-bar, an element made in script that these scoped styles never reached. */
+/* 0.4.1: the drag marks are states the skin draws (row: dragged, drop-before / -after / -inside); the rows hold them */
 .fav-row,
 .toolbar-sortable-item {
   position: relative;
 }
-
-.fav-row.is-dragged,
-.toolbar-sortable-item.is-dragged {
-  opacity: 0.45;
-}
-
-.toolbar-sortable-item.is-drop-before::before,
-.toolbar-sortable-item.is-drop-after::after,
-.fav-row.is-drop-before::before,
-.fav-row.is-drop-after::after {
-  content: '';
-  position: absolute;
-  border-radius: 1px;
-  background: var(--gex-accent, #4dabf7);
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
-  pointer-events: none;
-  z-index: 2;
-}
-
-/* The bar runs left to right: an upright line in the gap */
-.toolbar-sortable-item.is-drop-before::before,
-.toolbar-sortable-item.is-drop-after::after {
-  top: 2px;
-  bottom: 2px;
-  width: 2px;
-}
-.toolbar-sortable-item.is-drop-before::before { left: -3px; }
-.toolbar-sortable-item.is-drop-after::after { right: -3px; }
-
-/* The list runs top to bottom: a level line between rows */
-.fav-row.is-drop-before::before,
-.fav-row.is-drop-after::after {
-  left: 4px;
-  right: 4px;
-  height: 2px;
-}
-.fav-row.is-drop-before::before { top: -2px; }
-.fav-row.is-drop-after::after { bottom: -2px; }
-
-/* Inside a folder: the folder lit */
-.toolbar-sortable-item.is-drop-inside .fav-pill,
-.fav-row.is-drop-inside .fav-btn {
-  background: color-mix(in srgb, var(--gex-accent, #4dabf7) 18%, transparent);
-  box-shadow: inset 0 0 0 1px var(--gex-accent, #4dabf7);
-}
-
 .toolbar-sortable-item.is-drop-refused,
 .fav-row.is-drop-refused {
   cursor: no-drop;
 }
 
-.fav-menu-row {
-  margin: 0;
-  padding: 0;
-  display: flex;
-  align-items: center;
-}
-
-/* Button takes the main width, actions sit on the right */
-.fav-menu-btn {
-  flex: 1 1 auto;
-}
-
-/* Actions area in menu rows */
-.fav-menu-row-actions {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  padding-right: 6px;
-}
-
-/* Show on hover */
-.fav-menu-row:hover .fav-menu-row-actions {
-  opacity: 1;
-}
-
-.fav-menu-delete-btn {
-  font-size: 10px;
-  padding: 1px 3px;
-}
-
-.favorites-root.sidebar-mode .favorites-toolbar {
-  overflow-x: hidden;
+.favorites-list,
+.favorites-toolbar {
+  position: relative;
 }
 
 .favorites-toolbar-container {
@@ -631,7 +277,6 @@
   overflow: hidden;
 }
 
-
 /* Toolbar gutters: stable controls that do NOT overlap scroll content */
 .fav-toolbar-gutter {
   flex: 0 0 auto;
@@ -639,13 +284,10 @@
   align-items: center;
   gap: 4px;
 }
-
 .fav-toolbar-gutter.left {
+  padding-left: 3px;   /* 0.5.2: room for the add button's hover box at the bar's left end (it was cut) */
   padding-right: 4px;
 }
-
-
-/* ── 0.2.0 (2026-10-28) ─────────────────────────────────────────────── */
 
 /* The add button: a star with a plus (toolbar gutter, sidebar row) */
 .fav-add-star {
@@ -672,23 +314,12 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
   background: transparent;
-  color: color-mix(in srgb, currentColor 80%, transparent);
   cursor: pointer;
 }
-.fav-edge-add:hover:not(:disabled),
-.add-favorite-btn:hover .fav-add-star {
-  color: var(--gex-accent, #4ea1ff);
-}
-.fav-edge-add:hover:not(:disabled) {
-  background: color-mix(in srgb, currentColor 10%, transparent);
-}
 .fav-edge-add:disabled {
-  opacity: 0.3;
   cursor: default;
 }
-
 
 /* A favorite opening 2-4 folders side by side: the count on its star */
 .fav-icon--multi {
@@ -697,18 +328,14 @@
 }
 .fav-pane-count {
   position: absolute;
-  /* 0.3.10 (2026-11-14): sized from its own text (8px at 100 %), so the dot and the number grow together: its box was
-     11px while the number grew with Text size, and the number sat outside the dot */
+  /* 0.3.10 (2026-11-14): sized from its own text (8px at 100 %), so the dot and the number grow together */
   right: -0.625em;
   bottom: -0.5em;
   min-width: 1.375em;
   height: 1.375em;
   padding: 0 0.25em;
   box-sizing: border-box;
-  border-radius: 0.6875em;
-  background: var(--gex-accent, #4ea1ff);
-  color: #081018;
-  font: 700 8px/1.375 var(--gex-font, system-ui, sans-serif);
+  font: 8px/1.375 var(--gex-font, system-ui, sans-serif);
   text-align: center;
   pointer-events: none;
 }

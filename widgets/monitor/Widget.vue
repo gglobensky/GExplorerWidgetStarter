@@ -12,8 +12,8 @@
 -->
 <template>
     <div class="gm-widget" :class="'p-' + context" ref="rootEl">
-        <button v-if="context === 'toolbar'" ref="toolBtn" type="button" class="gm-toolbtn" :class="{ open: popOpen || pinned }"
-                :title="toolTip" aria-label="GEM Monitor" @click="toggleDetail" @contextmenu.prevent="configure">
+        <button v-if="context === 'toolbar'" ref="toolBtn" type="button" class="gm-toolbtn" data-gem-skin="tool-button" :data-gem-state="popOpen || pinned ? 'open' : undefined"
+                v-gex-tooltip="toolTip" aria-label="GEM Monitor" @click="toggleDetail" @contextmenu.prevent="configure">
             <Gauge :value="s?.cpu?.total ?? 0" mini :size="22" />
             <template v-if="store.st.state === 'ready'">
                 <span v-for="m in shown" :key="m" class="gm-tb-item" :class="'k-' + m">
@@ -23,8 +23,8 @@
                 </span>
             </template>
             <span v-else-if="store.st.state === 'declined'" class="gm-tb-item gm-dim">Allow…</span>
-            <span v-if="rec.st.state === 'recording'" class="gm-tb-rec" :title="`Recording: ${recClock}`"><span class="gm-rec-dot"></span>{{ recClock }}</span>
-            <span v-else-if="rec.st.state === 'done'" class="gm-tb-rec done" title="A recording waits to be saved (click: the details)">💾</span>
+            <span v-if="rec.st.state === 'recording'" class="gm-tb-rec" v-gex-tooltip="`Recording: ${recClock}`"><span class="gm-rec-dot"></span>{{ recClock }}</span>
+            <span v-else-if="rec.st.state === 'done'" class="gm-tb-rec done" v-gex-tooltip="'A recording waits to be saved (click: the details)'">💾</span>
         </button>
         <template v-else-if="context === 'grid'">
             <TilesView :store="store" :recorder="rec" :pages="config?.view?.pages" :legacy-tiles="config?.view?.tiles" :page="config?.view?.page"
@@ -39,6 +39,7 @@
 import './monitor.css'
 import { ref, computed, inject, onMounted, onBeforeUnmount, watch } from 'vue'
 import type { WidgetSdk, MonitorSet, WidgetWindowHandle, WidgetPopoverHandle } from 'gexplorer/widgets'
+import { useGemContext } from 'gexplorer/widgets'   // 1.2.0: GEM Shell's context (the widget contract): where it is
 import Gauge from './Gauge.vue'
 import CoreStrip from './CoreStrip.vue'
 import DetailView from './DetailView.vue'
@@ -54,8 +55,10 @@ const props = defineProps<{
 
 const sdk = inject<WidgetSdk>('widgetSdk')!
 const ui = sdk.ui!()
+// CHANGED (1.2.0): the place from GEM Shell's context (was placement.context)
+const gem = useGemContext()
 const context = computed<'grid' | 'sidebar' | 'toolbar'>(() => {
-    const c = props.placement?.context
+    const c = gem.place
     return c === 'toolbar' ? 'toolbar' : c === 'sidebar' ? 'sidebar' : 'grid'
 })
 const rootEl = ref<HTMLElement | null>(null)
@@ -121,14 +124,16 @@ function valueOf(m: Metric): string {
         case 'self': return x?.self ? `${x.self.cpu.toFixed(1)}% · ${bytes(x.self.priv, 0)}` : '–'
     }
 }
+// CHANGED (1.3.1): GEM Shell's tooltip (v-gex-tooltip: its text changes in place each second; the browser's title
+// flashed on each change), the figures as its detail
 const toolTip = computed(() => {
     const x = s.value
-    if (store.st.state !== 'ready' || !x) return 'GEM Monitor'
-    const lines = ['GEM Monitor']
+    if (store.st.state !== 'ready' || !x) return { content: 'GEM Monitor', detail: 'Click: details · Right-click: what to show' }
+    const lines: string[] = []
     if (x.cpu) lines.push(`CPU ${pct(x.cpu.total)} (${x.cpu.cores.length} cores)`)
     if (x.memory) lines.push(`Memory ${bytes(x.memory.total - x.memory.available)} of ${bytes(x.memory.total)}`)
     lines.push('Click: details · Right-click: what to show')
-    return lines.join('\n')
+    return { content: 'GEM Monitor', detail: lines.join('\n') }
 })
 
 // The toolbar's numbers need their own sets (the detail view adds its own while open)
@@ -205,3 +210,151 @@ onBeforeUnmount(() => {
     live.leave()
 })
 </script>
+
+<style skin>
+/* GEM Monitor's look, what a skin changes (1.2.0, 2026-12-01; 1.3.0: the skin API's new words, GEM Shell's
+   claude/skin-api-pain-points-design.md): its colours, the brass gauge's, and its surfaces (the details' panel and
+   cards, the tiles, the bars, buttons, fields, menus, the cores, the recording bar). Its layout stays in monitor.css,
+   which reads these colours as --gm-*. The details wear it in a popover or a window too. */
+@colours monitor "GEM Monitor" at(.gm-widget, .gm-detail) {
+    base "Background (details)": fill theme(bg);
+    card "Cards and tiles": fill theme(surface2);
+    text "Text": theme(fg) on(card);
+    edge "Lines": decor theme(border) on(card);
+    accent "Highlight": control theme(accent) on(card);
+    frozen "Frozen list": decor #7cc4ff on(card);
+    page "A page's colour": data;   /* 1.3.1: a colour from data: each tile page's own, the one its user picked */
+}
+/* The graphs' series (the processor's is the highlight): its own colours, the same in every theme */
+@colours graphs "Graphs" {
+    memory "Memory": decor #b07ee8 on(card);
+    graphics "Graphics card, idle cores": decor #6fc28b on(card);
+    disks "Disks, busy cores": decor #e0a84a on(card);
+    network "Network": decor #e36f8f on(card);
+    hot "Very busy, recording": decor #e05a47 on(card);
+}
+/* The valve gauge (its bezel, dial, ticks, red zone and needle) */
+@colours gauge "Gauge" at(.gm-gauge) {
+    brass-light "Brass, lit": decor #f3dc9a;
+    brass "Brass": decor #c49a3f;
+    brass-dark "Brass, shadow": decor #6e4f18;
+    face-light "Dial": fill #f6f0e1;
+    face-dark "Dial, edge": fill #d9ceb4;
+    ticks "Ticks and figures": decor #3b2f1c on(face-light);
+    red-zone "Red zone": decor #c0392b on(face-light);
+    needle "Needle": decor #d9472b on(face-light);
+}
+
+/* Its slots: what the Skins page calls them, and the states they can be in */
+@slot panel "Details";
+@slot bar "Top bar";
+@slot card "Cards (details)";
+@slot tile "Tiles" states(dragging "Being moved");
+@slot table-head "Table headings";
+@slot banner "Notice";
+@slot rec-bar "Recording bar" states(recording "Recording", done "Recorded");
+@slot measure "A graph's measure";
+@slot core "Cores (track)";
+@slot core-fill "Cores (load)" states(warm "Busy (60 %)", hot "Very busy (90 %)");
+@slot tool-button "Toolbar button" states(open "Details open");
+@slot icon-button "Small buttons" states(on "Turned on");
+@slot icon-button.record "Record button";
+@slot icon-button.stop "Stop button";
+@slot icon-button.freeze "Freeze button";
+@slot icon-button.clock "Recording clock" states(done "Waiting to be saved");
+@slot page "Page buttons" states(current "Shown");
+@slot page-dot "Page colour dots" states(filled "Filled");
+@slot button "Buttons";
+@slot field "Text fields";
+@slot menu "Menus";
+@slot menu-item "Menu items" states(pointed "Pointed at");
+
+/* ── The details ── */
+panel { background-color: var(--my-base); }
+bar { border-bottom: 1px solid var(--my-edge); }
+card {
+    background-color: mix(var(--my-card) 80%, transparent);
+    border: 1px solid var(--my-edge);
+    border-radius: 8px;
+}
+table-head { background-color: var(--my-base); border-bottom: 1px solid var(--my-edge); font-weight: 600; }
+banner {
+    background-color: mix(var(--my-disks) 14%, transparent);
+    border: 1px solid mix(var(--my-disks) 40%, transparent);
+    border-radius: 8px;
+}
+rec-bar { border-bottom: 1px solid var(--my-edge); }
+rec-bar:recording { background-color: mix(var(--my-hot) 12%, transparent); }
+rec-bar:done { background-color: mix(var(--my-graphics) 12%, transparent); }
+measure {
+    background-color: mix(var(--my-base) 88%, transparent);
+    border: 1px solid var(--my-edge);
+    border-radius: 6px;
+}
+
+/* ── The tile pages' buttons, each in its page's colour (var(--my-page): a colour from data, set on each button) ── */
+page { border-radius: 10px; }
+page:hover { color: var(--my-text); -gem-tint: mix(var(--my-text) 8%, transparent); }
+page:current {
+    color: var(--my-text);
+    background-color: mix(var(--my-page) 18%, transparent);
+    border-color: mix(var(--my-page) 60%, transparent);
+}
+page-dot { border: 1.5px solid var(--my-page); }
+page-dot:filled { background-color: var(--my-page); }
+
+/* ── The tiles ── */
+tile {
+    background-color: mix(var(--my-card) 80%, transparent);
+    border: 1px solid var(--my-edge);
+    border-radius: 9px;
+    transition: box-shadow 150ms ease;
+}
+tile:dragging { box-shadow: 0 6px 18px #00000066; }
+
+/* ── The cores (one bar each) ── */
+core { background-color: mix(var(--my-text) 12%, transparent); }
+core-fill { background-color: var(--my-graphics); }
+core-fill:warm { background-color: var(--my-disks); }
+core-fill:hot { background-color: var(--my-hot); }
+
+/* ── Buttons, fields, menus. Hover is a tint: it blends with every other state (an open toolbar button stays open
+      under the pointer, a lit one stays lit) ── */
+tool-button { border-radius: 7px; }
+tool-button:hover { -gem-tint: mix(var(--my-text) 9%, transparent); }
+tool-button:open {
+    background-color: mix(var(--my-accent) 18%, transparent);
+    border-color: mix(var(--my-accent) 45%, transparent);
+}
+icon-button { color: mix(var(--my-text) 60%, transparent); border-radius: 6px; }
+icon-button:hover { color: var(--my-text); -gem-tint: mix(var(--my-text) 9%, transparent); }
+icon-button:on { color: var(--my-text); background-color: mix(var(--my-accent) 25%, transparent); }
+/* the small buttons that have their own colour: each is the small button's look with its colour on top */
+icon-button.record { color: var(--my-hot); }
+icon-button.stop:hover { color: #ffffff; background-color: mix(var(--my-hot) 90%, #000000); }
+icon-button.freeze:selected { color: var(--my-frozen); background-color: mix(var(--my-frozen) 16%, transparent); }
+icon-button.clock { color: mix(var(--my-hot) 85%, #ffffff); font-weight: 600; }
+icon-button.clock:done { color: var(--my-graphics); }
+button {
+    color: var(--my-text);
+    background-color: mix(var(--my-accent) 18%, transparent);
+    border: 1px solid mix(var(--my-accent) 50%, transparent);
+    border-radius: 7px;
+}
+button:hover { -gem-tint: mix(var(--my-accent) 12%, transparent); }
+field {
+    color: var(--my-text);
+    background-color: mix(var(--my-text) 6%, transparent);
+    border: 1px solid var(--my-edge);
+    border-radius: 6px;
+}
+menu {
+    background-color: var(--my-card);
+    border: 1px solid var(--my-edge);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px #00000073;
+}
+menu-item { border-radius: 5px; }
+menu-item:pointed { background-color: mix(var(--my-accent) 24%, transparent); }
+menu-item:focus-visible { background-color: mix(var(--my-accent) 24%, transparent); }
+</style>

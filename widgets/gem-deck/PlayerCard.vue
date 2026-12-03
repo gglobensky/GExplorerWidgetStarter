@@ -1,6 +1,6 @@
 <!--
     The player's card in the operations tray (entry.ts `jobs.playback`), shown while
-    the playback job runs and no Local Player is on screen. The host frames it (title,
+    the playback job runs and no GEM Deck is on screen. The host frames it (title,
     Open, Stop) and gives it this widget's SDK, bound to the same instance: the same
     lifecycle cells (the queue) and the same audio element (acquireElement with the
     same key returns the one the job holds). It follows the track by itself (the
@@ -13,13 +13,13 @@ import type { WidgetSdk } from 'gexplorer/widgets'
 import type { Track } from './usePlayerState'
 
 const sdk = inject<WidgetSdk>('widgetSdk')
-if (!sdk?.audio || !sdk.lifecycle) throw new Error('[local-player] card: widgetSdk is not available')
+if (!sdk?.audio || !sdk.lifecycle) throw new Error('[gem-deck] card: widgetSdk is not available')
 
 const life = sdk.lifecycle()
 const audio = sdk.audio()
 const queue = life.persistRef<Track[]>('queue', [])
 const currentIndex = life.cell<number>('currentIndex', -1)
-const sel = { category: 'music' as const, key: 'local-player' }
+const sel = { category: 'music' as const, key: 'gem-deck' }
 const music = audio.acquireElement({ category: 'music', key: 'primary', suspendPolicy: 'continue' })
 
 const playing = ref(!music.paused)

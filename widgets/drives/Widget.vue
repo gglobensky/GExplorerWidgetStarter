@@ -8,6 +8,7 @@ import {
   type FsVolumeInfo,
   type WidgetSdk,
   type WidgetMenuItemMessage,
+  useGemContext,
 } from 'gexplorer/widgets'
 import {
   chooseDensity,
@@ -35,6 +36,9 @@ const props = defineProps<{
   placement?: Placement
 }>()
 
+// NEW (0.10.0, 2026-11-30; GEM Shell's claude/widget-contract-refactor-design.md): GEM Shell's context, the single
+// source of truth for where Drives is (place, box) and the variant its skin chose (bars)
+const ctx = useGemContext()
 const sdk = inject<WidgetSdk>('widgetSdk')
 const fsDriveStats = sdk?.fsDriveStats
 const lifecycle = sdk?.lifecycle?.()
@@ -279,7 +283,8 @@ async function refreshStats(): Promise<void> {
   }
 }
 
-const context = computed(() => props.placement?.context ?? 'grid')
+// CHANGED (0.10.0): GEM Shell's context (a window shows it as the grid does)
+const context = computed(() => ctx.place === 'window' ? 'grid' : ctx.place)
 
 /** Modern config is under view; the flat keys keep shipped/older placements compatible. */
 const view = computed<Record<string, any>>(() => ({
@@ -289,10 +294,10 @@ const view = computed<Record<string, any>>(() => ({
 
 const showFsType = computed(() => view.value.showFsType !== false)
 const showCapacity = computed(() => view.value.showCapacity !== false)
-// 0.7.5 (2026-11-14): the box "as at 100 %" text (GEM Shell's placement.size.fit): the densities' sizes are at 100 %,
-// so at large text a box picks the density of a smaller one
-const boxWidth = computed(() => props.placement?.size?.fit?.width ?? props.placement?.size?.width ?? 0)
-const boxHeight = computed(() => props.placement?.size?.fit?.height ?? props.placement?.size?.height ?? 0)
+// 0.7.5 (2026-11-14): the box "as at 100 %" text: the densities' sizes are at 100 %, so at large text a box picks the
+// density of a smaller one. CHANGED (0.10.0): GEM Shell's context's box (was placement.size.fit)
+const boxWidth = computed(() => ctx.box.width)
+const boxHeight = computed(() => ctx.box.height)
 
 const density = computed<DriveDensity>(() => chooseDensity(
   context.value,
@@ -376,7 +381,6 @@ defineExpose({ onMenuItem, onCommand })
         type="button"
         class="drive-item"
         data-gem-skin="card"
-        data-gem-skin-label="Drive card"
         :data-drive-root="drive.root"
         :class="[
           `usage-${usageTone(drive)}`,
@@ -405,36 +409,34 @@ defineExpose({ onMenuItem, onCommand })
           >
             <svg viewBox="0 0 36 36" aria-hidden="true">
               <circle class="ring-track" cx="18" cy="18" r="15.9155" />
-              <!-- 0.9.0: the skin's variant "Bar colours": both drawn, GEM Shell shows the one the skin picks -->
-              <circle class="ring-fill ring-fill-tone" cx="18" cy="18" r="15.9155" :stroke-dasharray="ringDash(drive)"
-                      data-gem-skin-variant="bars" data-gem-skin-option="by-space-used" data-gem-skin-variant-label="Bar colours" />
-              <circle class="ring-fill" cx="18" cy="18" r="15.9155" :stroke-dasharray="ringDash(drive)"
-                      data-gem-skin-variant="bars" data-gem-skin-option="one-colour" />
+              <!-- 0.10.0: the skin's variant "Bar colours" (bars), the chosen one only -->
+              <circle v-if="ctx.variant.bars === 'one-colour'" class="ring-fill" cx="18" cy="18" r="15.9155" :stroke-dasharray="ringDash(drive)" />
+              <circle v-else class="ring-fill ring-fill-tone" cx="18" cy="18" r="15.9155" :stroke-dasharray="ringDash(drive)" />
             </svg>
-            <span class="ring-percent">{{ usagePercent(statFor(drive)) ?? '—' }}<small v-if="usagePercent(statFor(drive)) !== null">%</small></span>
+            <span class="ring-percent" data-gem-skin="ring-percent">{{ usagePercent(statFor(drive)) ?? '—' }}<small v-if="usagePercent(statFor(drive)) !== null">%</small></span>
           </span>
           <span class="drive-heading">
-            <span class="drive-label drive-label-full">{{ drive.display }}</span>
+            <span class="drive-label drive-label-full" data-gem-skin="drive-name">{{ drive.display }}</span>
           </span>
-          <span v-if="isEmpty(drive)" class="drive-status">No disc</span>
+          <span v-if="isEmpty(drive)" class="drive-status" data-gem-skin="drive-detail">No disc</span>
           <template v-else>
-            <span v-if="showCapacity" class="capacity-text">{{ capacityOfText(drive) }}</span>
-            <span v-if="showFsType && specLine(drive)" class="drive-spec">{{ specLine(drive) }}</span>
-            <span v-if="deviceLine(drive)" class="drive-device">{{ deviceLine(drive) }}</span>
+            <span v-if="showCapacity" class="capacity-text" data-gem-skin="drive-detail">{{ capacityOfText(drive) }}</span>
+            <span v-if="showFsType && specLine(drive)" class="drive-spec" data-gem-skin="drive-spec">{{ specLine(drive) }}</span>
+            <span v-if="deviceLine(drive)" class="drive-device" data-gem-skin="drive-device">{{ deviceLine(drive) }}</span>
           </template>
         </span>
 
         <template v-else>
         <span class="drive-heading">
-          <span class="drive-label drive-label-full">{{ drive.display }}</span>
-          <span class="drive-label drive-label-short">{{ drive.name }}</span>
-          <span v-if="showFsType && drive.fsType" class="drive-fs">{{ drive.fsType }}</span>
-          <span v-if="!isEmpty(drive) && usagePercent(statFor(drive)) !== null" class="drive-percent">
+          <span class="drive-label drive-label-full" data-gem-skin="drive-name">{{ drive.display }}</span>
+          <span class="drive-label drive-label-short" data-gem-skin="drive-name">{{ drive.name }}</span>
+          <span v-if="showFsType && drive.fsType" class="drive-fs" data-gem-skin="drive-format">{{ drive.fsType }}</span>
+          <span v-if="!isEmpty(drive) && usagePercent(statFor(drive)) !== null" class="drive-percent" data-gem-skin="drive-percent">
             {{ usagePercent(statFor(drive)) }}%
           </span>
         </span>
 
-        <span v-if="isEmpty(drive)" class="drive-status">No disc</span>
+        <span v-if="isEmpty(drive)" class="drive-status" data-gem-skin="drive-detail">No disc</span>
 
         <template v-else-if="showCapacity">
           <span
@@ -446,13 +448,11 @@ defineExpose({ onMenuItem, onCommand })
             :aria-valuemax="usagePercent(statFor(drive)) !== null ? 100 : undefined"
             :aria-valuenow="usagePercent(statFor(drive)) ?? undefined"
           >
-            <!-- 0.9.0: the skin's variant "Bar colours" (the ring's too) -->
-            <span class="usage-fill usage-fill-tone" :style="{ width: usageWidth(drive) }"
-                  data-gem-skin-variant="bars" data-gem-skin-option="by-space-used" />
-            <span class="usage-fill" :style="{ width: usageWidth(drive) }"
-                  data-gem-skin-variant="bars" data-gem-skin-option="one-colour" />
+            <!-- 0.10.0: the skin's variant "Bar colours" (bars, the ring's too), the chosen one only -->
+            <span v-if="ctx.variant.bars === 'one-colour'" class="usage-fill" :style="{ width: usageWidth(drive) }" />
+            <span v-else class="usage-fill usage-fill-tone" :style="{ width: usageWidth(drive) }" />
           </span>
-          <span class="capacity-text">{{ capacityText(drive) }}</span>
+          <span class="capacity-text" data-gem-skin="drive-detail">{{ capacityText(drive) }}</span>
         </template>
         </template>
       </button>
@@ -495,7 +495,8 @@ defineExpose({ onMenuItem, onCommand })
   padding: 10px 11px;
   box-sizing: border-box;
   overflow: hidden;
-  /* 0.9.0: the card's look (fill, border colour, hover, press, an empty drive's) is its default skin's (skin.css).
+  /* 0.9.0: the card's look (fill, border colour, hover, press, an empty drive's) is its default skin's (0.10.0: the
+     skin block at the end of this file).
      Kept here: the border's width (the densities count it: drives.ts DENSITY_BOXES), the corners (per density) */
   border: 1px solid transparent;
   border-radius: var(--radius-md, 8px);
@@ -534,8 +535,7 @@ defineExpose({ onMenuItem, onCommand })
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 650;
-  font-size: 13px;
+  font-size: 13px;   /* 0.9.1: its weight, the default skin's (slot drive-name) */
 }
 
 .drive-label-short {
@@ -547,18 +547,14 @@ defineExpose({ onMenuItem, onCommand })
   margin-left: auto;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 10px;
-  text-transform: uppercase;
-  opacity: 0.6;
+  font-size: 10px;   /* 0.9.1: its case and its fade, the default skin's (drive-format) */
 }
 
 .drive-percent {
   display: none;
   flex: 0 0 auto;
   margin-left: auto;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.78;
+  font-size: 11px;   /* 0.9.1: its figures and fade, the default skin's (drive-percent) */
 }
 
 .usage-bar {
@@ -568,7 +564,7 @@ defineExpose({ onMenuItem, onCommand })
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  /* 0.7.6: customizable (entry.ts customize); the fallbacks for a GEM Shell before G7 */
+  /* 0.7.6: customizable (0.10.0: the skin block's @colours usage); the fallbacks for a GEM Shell before G7 */
   background: var(--my-usage-track, color-mix(in srgb, var(--gex-fg, #fff) 12%, transparent));
 }
 
@@ -598,9 +594,7 @@ defineExpose({ onMenuItem, onCommand })
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
+  font-size: 11px;   /* 0.9.1: its figures and fade, the default skin's (drive-detail) */
 }
 
 .empty-state {
@@ -820,9 +814,7 @@ defineExpose({ onMenuItem, onCommand })
 
 .ring-percent {
   position: relative;
-  font-size: 12px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  font-size: 12px;   /* 0.9.1: its weight and figures, the default skin's (ring-percent) */
   line-height: 1;
 }
 
@@ -842,13 +834,7 @@ defineExpose({ onMenuItem, onCommand })
   line-height: 1.25;
 }
 
-.drive-spec {
-  opacity: 0.85;
-}
-
-.drive-device {
-  opacity: 0.6;
-}
+/* 0.9.1: .drive-spec's and .drive-device's fades, the default skin's (drive-spec, drive-device) */
 
 /* 0.7.8: the safety net in the grid: a card too short for its capacity line (very large text, a squeezed box) shows
    the percentage in its heading, as compact does, rather than half a line */
@@ -893,4 +879,59 @@ defineExpose({ onMenuItem, onCommand })
     transition: none;
   }
 }
+</style>
+
+<style skin>
+/* 0.10.0 (2026-11-30): Drives' look, what a skin changes (was skin.css and entry.ts's customize). Its layout, sizes
+   and the densities stay in the scoped style above. */
+
+/* Its slots: what the Skins page calls them, and the states they can be in (written once; was on each tag) */
+@slot card "Drive card";
+@slot ring-percent "Ring's percentage";
+@slot drive-name "Drive name";
+@slot drive-detail "Capacity and status";
+@slot drive-spec "Specification";
+@slot drive-device "Device";
+@slot drive-format "File system";
+@slot drive-percent "Space used (%)";
+@variant bars "Bar colours": by-space-used "By space used", one-colour "One colour";
+
+/* The usage bar's and ring's colours (data-gem-part="usage": Customize a part on a bar). The fills are drawn in the
+   scoped style, under v-if on the variant: each says the option it counts with (when). */
+@colours usage "Usage bar" {
+    usage-fill "Fill (one colour)": decor theme(accent) on(usage-track) when(bars one-colour);
+    usage-normal "Fill, by space used: plenty left": decor theme(success) on(usage-track) when(bars by-space-used);
+    usage-warning "Fill, by space used: above 75 %": decor theme(warning) on(usage-track) when(bars by-space-used);
+    usage-critical "Fill, by space used: above 90 %": decor theme(danger) on(usage-track) when(bars by-space-used);
+    usage-track "Track": theme(surface3);
+}
+
+card {
+    background-color: theme(surface2);
+    border: 1px solid theme(border);
+    /* 0.10.1 (GEM Shell's motion, F5): the colours quick, the lift a little slower */
+    transition: background-color 120ms ease, border-color 120ms ease, translate 180ms ease-out;
+}
+card:hover {
+    background-color: theme(surface3);
+    border-color: mix(theme(accent) 55%, theme(border));
+    translate: 0 -1px;   /* 0.10.1: a small lift */
+}
+card:active { translate: 0 1px; }
+/* An empty drive (no disc): faded, and still under the hover and the press */
+card:disabled {
+    opacity: 58%;
+    background-color: theme(surface2);
+    border-color: theme(border);
+    translate: none;
+}
+
+/* Its text: sizes stay the widget's; weight, case, figures and how faded each line is, here */
+drive-name { font-weight: 650; }
+drive-format { text-transform: uppercase; opacity: 60%; }
+drive-percent { font-variant-numeric: tabular-nums; opacity: 78%; }
+drive-detail { font-variant-numeric: tabular-nums; opacity: 70%; }
+ring-percent { font-weight: 650; font-variant-numeric: tabular-nums; }
+drive-spec { opacity: 85%; }
+drive-device { opacity: 60%; }
 </style>

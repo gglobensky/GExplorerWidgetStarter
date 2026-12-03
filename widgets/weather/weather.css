@@ -1,20 +1,16 @@
 .weather {
-  --weather-base: var(--gex-widget-bg, #19222e);   /* 1.5.2: GEM Shell's public colours (Widget.vue sets them too) */
-  --weather-fg: var(--gex-fg, #edf3fa);
-  --weather-border: var(--gex-border, #526477);
-  --weather-panel: color-mix(
-    in srgb,
-    var(--weather-base) 93%,
-    var(--weather-fg)
-  );
-  --weather-muted: color-mix(
-    in srgb,
-    var(--weather-fg) 74%,
-    var(--weather-base)
-  );
-  --weather-sun: #dca632;
-  --weather-cloud: #77a5c2;
-  --weather-rain: #429bd0;
+  /* 2.0.0 (2026-12-01): its colours are its skin's (@colours weather in Widget.vue: --my-*); the names below stay for
+     WeatherSetup.vue and the rules here */
+  --weather-base: var(--my-base, var(--gex-widget-bg, #19222e));
+  --weather-fg: var(--my-text, var(--gex-fg, #edf3fa));
+  --weather-border: var(--my-edge, var(--gex-border, #526477));
+  --weather-panel: var(--my-panel, color-mix(in srgb, var(--weather-base) 93%, var(--weather-fg)));
+  --weather-muted: var(--my-muted, color-mix(in srgb, var(--weather-fg) 74%, var(--weather-base)));
+  --weather-sun: var(--my-sun, #dca632);
+  --weather-cloud: var(--my-cloud, #77a5c2);
+  --weather-rain: var(--my-rain, #429bd0);
+  position: relative;
+  isolation: isolate;
   color: var(--weather-fg);
   background: var(--weather-base);
   font:
@@ -36,31 +32,24 @@
 .weather * {
   box-sizing: border-box;
 }
-.weather.atmosphere {
-  background:
-    radial-gradient(ellipse at 95% 0%, #d5a34430, transparent 52%),
-    radial-gradient(ellipse at 0% 30%, #4288bf30, transparent 75%),
-    var(--weather-base);
+/* 2.0.0 (2026-12-01): the backdrop is the sky, its skin's (Widget.vue's <style skin>): here only where it sits, behind
+   everything, the size of the widget (the old gradients are gone) */
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
-.weather[data-scene="rain"].atmosphere,
-.weather[data-scene="storm"].atmosphere {
-  background:
-    linear-gradient(145deg, #647b9a38, #44638e20 60%, transparent),
-    var(--weather-base);
+.sky > i {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
-.weather[data-scene="snow"].atmosphere,
-.weather[data-scene="fog"].atmosphere {
-  background:
-    linear-gradient(135deg, #9ac6d535, transparent), var(--weather-base);
-}
-.weather[data-scene="night"].atmosphere {
-  background:
-    linear-gradient(140deg, #565b9638, #42617a20, transparent),
-    var(--weather-base);
-}
-.weather[data-scene="cloud"].atmosphere {
-  background:
-    linear-gradient(140deg, #7a8b9c30, transparent), var(--weather-base);
+.weather > :not(.sky) {
+  position: relative;
+  z-index: 1;
 }
 button,
 input {

@@ -7,8 +7,8 @@
 -->
 <template>
     <div class="gm-kvp" ref="root" :style="reserve">
-        <div class="gm-kv" :class="{ turns: pages > 1 }" :title="pages > 1 ? 'Click: the next figures' : undefined" @click="pages > 1 && (page = (page + 1) % pages)">
-            <template v-for="r in shown" :key="r.k"><span :title="r.title">{{ r.k }}</span><b>{{ r.v }}</b></template>
+        <div class="gm-kv" :class="{ turns: pages > 1 }" v-gex-tooltip="pages > 1 ? 'Click: the next figures' : undefined" @click="pages > 1 && (page = (page + 1) % pages)">
+            <template v-for="r in shown" :key="r.k"><span v-gex-tooltip="r.title">{{ r.k }}</span><b>{{ r.v }}</b></template>
             <!-- a shorter last part is filled with blank rows: every part is as tall, nothing below moves -->
             <template v-for="i in blanks" :key="'blank' + i"><span class="gm-kv-blank" aria-hidden="true">&nbsp;</span><b class="gm-kv-blank" aria-hidden="true">&nbsp;</b></template>
         </div>

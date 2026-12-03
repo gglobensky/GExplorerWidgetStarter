@@ -6,8 +6,8 @@
 <template>
     <div class="gm-cores" :class="{ grid: columns }" :style="columns ? { gridTemplateColumns: `repeat(${columns}, 1fr)` } : undefined"
          role="img" :aria-label="`Cores: ${cores.map(c => Math.round(c)).join(', ')} %`">
-        <div v-for="(c, i) in cores" :key="i" class="gm-core" :title="`Core ${i}: ${Math.round(c)}%`">
-            <div class="gm-core-fill" :class="level(c)" :style="{ height: `${Math.max(4, Math.min(100, c))}%` }"></div>
+        <div v-for="(c, i) in cores" :key="i" class="gm-core" data-gem-skin="core" v-gex-tooltip="`Core ${i}: ${Math.round(c)}%`">
+            <div class="gm-core-fill" data-gem-skin="core-fill" data-gem-skin-decor :data-gem-state="level(c) === 'ok' ? undefined : level(c)" :style="{ height: `${Math.max(4, Math.min(100, c))}%` }"></div>
             <span v-if="columns" class="gm-core-n">{{ i }}</span>
         </div>
     </div>
