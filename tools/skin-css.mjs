@@ -107,8 +107,8 @@
 //   NEW (2026-12-02; GEM Shell's claude/widget-values-design.md): VALUES THE WIDGET EXPOSES (@values in a <style skin>
 //   block: yes / no values, which are states too, and numbers in a range): a slot's opacity, scale, rotate (in the
 //   plane), translate (each of x and y) and an animation's duration and delay may be from(<value>, <a>, <b>): <a>
-//   at the value's low end, <b> at its high end, both within the property's range (not in a keyframe, not yet on a
-//   decoration). -gem-play: paused | running in any state: the slot's animations stop where they are, or go on.
+//   at the value's low end, <b> at its high end, both within the property's range (not in a keyframe; CHANGED
+//   2026-12-03: a decoration's too, its turn in the plane, opacity, scale and move). -gem-play: paused | running in any state: the slot's animations stop where they are, or go on.
 //   -gem-glide: <ms> [<easing>] | none   the slot's own: its elements slide to their new place when others come, go or
 //                        are reordered (none: they jump, a skin turning off the one under it)
 //
@@ -370,7 +370,7 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
         const m = FROM.exec(value)
         if (!m) { problems.push(`${where}: from(<value>, <a>, <b>): a value's name, then what it gives at its low end and at its high end.`); return null }
         if (name.startsWith('@kf/')) { problems.push(`${where}: a keyframe's values are fixed (from() goes in a state's rule).`); return null }
-        if (ctx?.deco) { problems.push(`${where}: from() is a slot's, not a decoration's yet.`); return null }
+        // CHANGED (2026-12-03; GEM Shell's claude/cassette-deck-design.md 3): a decoration's too (its turn, opacity, scale, move)
         const v = manifest?.values?.[m[1]]
         if (!v) { problems.push(`${where}: the widget exposes no value "${m[1]}"${known(manifest?.values)} (@values in a <style skin> block).`); return null }
         const a = parse(m[2]), b = parse(m[3])
@@ -814,6 +814,10 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
                 s.offset = [ws[0], ws[1] ?? 0]; s.placeAt = where; return
             }
             case 'rotate': {
+                // NEW (2026-12-03): a turn in its plane from a value (a knob's marker: from(volume, -135deg, 135deg))
+                const f = fromOf(value, name, where, { deco: true }, (w) => { const t = turnOf(w, D.rotate); return typeof t === 'number' ? t : null }, () => true, `a decoration's rotate is <n>deg (in the plane), ${span(D.rotate, '°')}`)
+                if (f === null) return
+                if (f) { put(name, state, 'rotate', { from: f.from, at: f.at }); return }
                 const t = turnOf(value, D.rotate)   // CHANGED (F3): x / y too
                 if (t === null) { problems.push(`${where}: rotate is <n>deg, x <n>deg or y <n>deg, ${span(D.rotate, '°')}.`); return }
                 put(name, state, 'rotate', t); return

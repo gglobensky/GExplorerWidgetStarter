@@ -1321,9 +1321,10 @@ knob { rotate: from(volume, -135deg, 135deg); }
 
   `v-gem-values` (on your root, or any element: it counts for what's inside it) sets each number as `--my-<name>` and
   adds or takes away each yes / no one in `data-gem-state` (your own `:data-gem-state` on the same element keeps
-  working). `from(<value>, <a>, <b>)` goes in a slot's `opacity`, `scale`, `rotate` (in its plane), each of
-  `translate`'s x and y, and an animation's duration and delay; both ends stay within that property's range, and a
-  value outside its declared range is held at the end. Not in a keyframe, not on a decoration yet. `-gem-play:
+  working). `from(<value>, <a>, <b>)` goes in a slot's or a decoration's `opacity`, `scale`, `rotate` (in its plane),
+  each of `translate`'s x and y, and a slot's animation's duration and delay; both ends stay within that property's
+  range, and a value outside its declared range is held at the end. Not in a keyframe. (CHANGED 2026-12-03: a
+  decoration's too: a knob's marker, `button::after { rotate: from(volume, -135deg, 135deg) }`.) `-gem-play:
   paused | running` in any state. On the Skins page each of those fields has "⚙ From a value", and Motion has
   "Animations here" (paused / going).
 - **Turns and 3D:** `rotate: <n>deg | x <n>deg | y <n>deg` (±180°); the slot's own `transform-origin`, `perspective`
