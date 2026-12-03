@@ -1502,7 +1502,9 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
 }
 
 // ── helpers ──
-const clean = (v) => v.replace(/\s*!important\s*$/i, '').replace(/\s+/g, ' ').trim()
+// FIX (2026-12-03): ordinary whitespace collapses; a no-break space stays (a decoration's text spaced with them: a radio
+// dial's printed numbers; \s matched it too)
+const clean = (v) => v.replace(/[ \t\r\n\f]*!important[ \t\r\n\f]*$/i, '').replace(/[ \t\r\n\f]+/g, ' ').replace(/^[ \t\r\n\f]+|[ \t\r\n\f]+$/g, '')
 const isGradient = (v) => /^(repeating-)?(linear|radial)-gradient\(/.test(v.trim())
 function hexOf(v) {
     const m = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.exec(v.trim())

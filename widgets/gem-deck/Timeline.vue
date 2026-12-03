@@ -8,8 +8,14 @@
 //   band-track  the line it runs along
 //   band-fill   what's played, from the left (its width: the widget's)
 //   needle      where it is (its place: the widget's)
+// NEW (1.6.0, 2026-12-03; GEM Shell's claude/cassette-deck-design.md 2): the skin's variant scale "minutes" adds a
+// printed scale's numbers, which follow the track's length (a skin's own text can't):
+//   band-mark   a minute's number at its place ("0", "1", "2"…: every 1, 2, 5, 10, 15, 30 or 60 minutes, 7 at most)
+//   band-unit   "MIN", at the right
 import { ref, computed } from 'vue'
+import { useGemContext } from 'gexplorer/widgets'
 import type { TooltipOptions } from 'gexplorer/widgets'
+import { useSeek } from './useSeek'   // 1.6.1: its seeking, shared with the radio's dial
 
 const props = defineProps<{
   currentTime: number
@@ -20,55 +26,30 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'seek', fraction: number): void }>()
 
 const bandEl = ref<HTMLElement | null>(null)
-const dragging = ref(false)
-const fraction = computed(() => (props.duration > 0 ? Math.min(1, Math.max(0, props.currentTime / props.duration)) : 0))
-const pct = computed(() => `${(fraction.value * 100).toFixed(3)}%`)
+const { dragging, pct, valueText, onPointerDown, onPointerMove, onPointerUp, onKey } = useSeek(bandEl, {
+  currentTime: () => props.currentTime, duration: () => props.duration, disabled: () => props.disabled,
+  seek: (f) => emit('seek', f),
+})
 
-function fmt(sec: number) {
-  if (!isFinite(sec) || sec < 0) return '0:00'
-  const s = Math.floor(sec % 60)
-  const m = Math.floor(sec / 60)
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
-const valueText = computed(() => `${fmt(props.currentTime)} of ${fmt(props.duration || 0)}`)
-
-function fractionAt(clientX: number): number {
-  const r = bandEl.value?.getBoundingClientRect()
-  if (!r || r.width <= 0) return 0
-  return Math.min(1, Math.max(0, (clientX - r.left) / r.width))
-}
-function onPointerDown(e: PointerEvent) {
-  if (props.disabled || e.button !== 0) return
-  dragging.value = true
-  bandEl.value?.setPointerCapture?.(e.pointerId)
-  emit('seek', fractionAt(e.clientX))
-}
-function onPointerMove(e: PointerEvent) {
-  if (dragging.value) emit('seek', fractionAt(e.clientX))
-}
-function onPointerUp(e: PointerEvent) {
-  dragging.value = false
-  bandEl.value?.releasePointerCapture?.(e.pointerId)
-}
-function onKey(e: KeyboardEvent) {
-  if (props.disabled || !props.duration) return
-  const by = (s: number) => Math.min(1, Math.max(0, (props.currentTime + s) / props.duration))
-  const map: Record<string, number | undefined> = {
-    ArrowRight: by(5), ArrowUp: by(5), ArrowLeft: by(-5), ArrowDown: by(-5),
-    PageUp: by(30), PageDown: by(-30), Home: 0, End: 1,
-  }
-  const f = map[e.key]
-  if (f === undefined) return
-  e.preventDefault()
-  e.stopPropagation()
-  emit('seek', f)
-}
+// 1.6.0: the scale's numbers, when the skin asks for them (variant scale)
+const ctx = useGemContext()
+const scaled = computed(() => ctx.variant.scale === 'minutes')
+const marks = computed(() => {
+  const d = props.duration
+  if (!scaled.value || !(d > 0)) return []
+  const minutes = d / 60
+  const step = [1, 2, 5, 10, 15, 30, 60].find(s => minutes / s <= 6) ?? 60
+  const out: Array<{ m: number; at: string }> = []
+  for (let m = 0; m * 60 <= d; m += step) out.push({ m, at: `${((m * 60) / d * 100).toFixed(3)}%` })
+  return out
+})
 </script>
 
 <template>
   <div
     ref="bandEl"
     class="band"
+    :class="{ scaled }"
     data-gem-skin="band"
     role="slider"
     aria-label="Position in the track"
@@ -87,6 +68,10 @@ function onKey(e: KeyboardEvent) {
     @keydown="onKey"
   >
     <span class="band-ticks" data-gem-skin-layer="band-ticks" aria-hidden="true"></span>
+    <template v-if="ctx.variant.scale === 'minutes'">
+      <span v-for="k in marks" :key="k.m" class="band-mark" data-gem-skin="band-mark" data-gem-skin-decor aria-hidden="true" :style="{ left: k.at }">{{ k.m }}</span>
+      <span class="band-unit" data-gem-skin="band-unit" data-gem-skin-decor aria-hidden="true">MIN</span>
+    </template>
     <span class="band-track" data-gem-skin="band-track" data-gem-skin-decor aria-hidden="true"></span>
     <span class="band-fill" data-gem-skin="band-fill" data-gem-skin-decor :style="{ width: pct }" aria-hidden="true"></span>
     <span class="needle" data-gem-skin="needle" data-gem-skin-decor :style="{ left: pct }" aria-hidden="true"></span>
@@ -106,6 +91,18 @@ function onKey(e: KeyboardEvent) {
   outline-offset: 2px;
 }
 .band[aria-disabled="true"] { cursor: default; }
+/* 1.6.0: with the scale's numbers, room for them above the line (a skin can't add room) */
+.band.scaled { min-height: calc(var(--lp-px) * 30); }
+.band-mark, .band-unit {
+  position: absolute;
+  top: calc(var(--lp-px) * 1);
+  font-size: calc(var(--lp-px) * 8);
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.band-mark { transform: translateX(-50%); }
+.band-unit { top: auto; right: 0; bottom: calc(var(--lp-px) * 1); }   /* under the line: clear of the last number */
 .band-ticks { position: absolute; inset: 0; pointer-events: none; }
 .band-track {
   position: absolute;

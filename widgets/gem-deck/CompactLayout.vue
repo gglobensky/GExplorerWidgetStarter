@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useGemContext } from 'gexplorer/widgets'
 import type { TooltipOptions } from 'gexplorer/widgets'
 import { useVolumePopover } from './useVolumePopover'
+import RadioDial from './RadioDial.vue'   // 1.6.1: the radio's dial (1.6.0: was the timeline)
+import { fmtTime } from './useSeek'
 
 const props = defineProps<{
   current: any
@@ -11,13 +15,21 @@ const props = defineProps<{
   layoutClass?: string   // the width class; the compact strip doesn't style by it (Widget.vue doesn't pass it)
   playTooltip: TooltipOptions | string   // a text, or the tooltip's options (v-gex-tooltip takes both)
   isDropActive: boolean
+  currentTime: number   // 1.6.0: the radio's band
+  duration: number
 }>()
 
 const emit = defineEmits<{
   (e: 'click-pick'): void
   (e: 'vol-input', value: number): void
   (e: 'toggle-mute'): void
+  (e: 'seek', fraction: number): void   // 1.6.0
 }>()
+
+// NEW (1.6.0, 2026-12-03; GEM Shell's claude/cassette-deck-design.md 4): a small radio when the skin asks for one
+// (variant small "radio"): CHANGED (1.6.1) an old set's band dial under the title (RadioDial.vue), the same keys
+const ctx = useGemContext()
+const seekTip = computed(() => `${fmtTime(props.currentTime)} / ${fmtTime(props.duration || 0)}`)
 
 // 🔊: the slider in the shell's popover (useVolumePopover.ts), as in the expanded layout
 const volPop = useVolumePopover({
@@ -49,6 +61,11 @@ const volPop = useVolumePopover({
       >
         {{ volumeIcon }}
       </button>
+    </div>
+
+    <!-- 1.6.0: the radio's dial (variant small) -->
+    <div v-if="ctx.variant.small === 'radio'" class="compact-band">
+      <RadioDial :current-time="currentTime" :duration="duration" :disabled="!hasTracks || !duration" :tooltip="seekTip" @seek="f => emit('seek', f)" />
     </div>
 
     <!-- Single-row controls -->
@@ -102,6 +119,8 @@ const volPop = useVolumePopover({
   height: auto;
   padding: 0 6px;
 }
+
+.compact-band { display: flex; padding: 0 calc(var(--lp-px) * 6); }   /* 1.6.0: the radio's dial */
 
 .compact-controls {
   display: grid;

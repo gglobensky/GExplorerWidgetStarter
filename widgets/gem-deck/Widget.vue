@@ -765,6 +765,9 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
       :volume-icon="state.volumeIcon.value"
       :is-drop-active="isDropActive"
       :play-tooltip="`${state.isPlaying.value ? 'Pause' : 'Play'}${state.current.value ? '\n' + state.current.value.name : ''}`"
+      :current-time="state.currentTime.value"
+      :duration="state.duration.value"
+      @seek="seek"
       @click-pick="clickPick"
       @vol-input="volInput"
       @toggle-mute="toggleMute"
@@ -851,6 +854,12 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
 }
 
 /* 1.4.0: the values it exposes (set on its root: v-gem-values); a skin uses them as states (:playing) or with from() */
+/* 1.6.0 (2026-12-03; GEM Shell's claude/cassette-deck-design.md): what a skin may ask for (each its first option here: today's
+   look): a cassette between the controls and the queue, the timeline's minute numbers, the small layout as a radio */
+@variant cassette "Cassette": none "None", shown "Shown";
+@variant scale "Timeline's scale": none "None", minutes "Minutes";
+@variant small "Small layout": strip "Title strip", radio "Radio";
+
 @values deck "GEM Deck" {
     playing "Playing": yes/no;
     progress "Track played": 0 to 1;
@@ -884,6 +893,23 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
 @slot row-number "Track numbers";
 @slot row-length "Track lengths";
 @slot strip "Title strip (small)";
+@slot band-mark "Timeline's numbers";            /* 1.6.0: the variants' slots */
+@slot band-unit "Timeline's unit (MIN)";
+@slot cassette "Cassette";
+@slot cassette-label "Cassette's label";
+@slot icon-button.cassette "Buttons on the cassette";   /* 1.6.2: ✎, 🗑, ➕, 💾 (the queue's head is the cassette then) */
+@slot label-title "Label: the queue's name";
+@slot label-line "Label: tracks and length";
+@slot cassette-window "Cassette's window";
+@slot tape.left "Tape, left (plays out)";
+@slot tape.right "Tape, right (winds in)";
+@slot reel.left "Reel, left";
+@slot reel.right "Reel, right";
+@slot radio-dial "Radio dial" states(dragging "Being dragged");   /* 1.6.1: the small layout's radio */
+@slot radio-band.top "Radio: top band";
+@slot radio-band.middle "Radio: middle band";
+@slot radio-band.bottom "Radio: bottom band";
+@slot radio-needle "Radio: needle";
 @slot note "Empty queue";
 
 @keyframes deck-pulse { 0% { opacity: 100%; } 50% { opacity: 60%; } 100% { opacity: 100%; } }
@@ -956,6 +982,47 @@ row:leaving { animation: deck-out 150ms ease-in forwards; }
 row-title:current { font-weight: 600; color: mix(var(--my-accent) 25%, var(--my-text)); }
 row-number { opacity: 60%; }
 row-length { opacity: 80%; }
+
+/* ── 1.6.0: the variants' parts, plain in the theme's colours (a skin choosing them dresses them its way) ── */
+@keyframes deck-spin { from { rotate: -60deg; } to { rotate: 60deg; } }   /* a third of a turn: the hub repeats every 120° */
+band-mark { opacity: 70%; }
+band-unit { opacity: 55%; }
+cassette { background-color: var(--my-field); border: 1px solid var(--my-edge); border-radius: 8px; }
+cassette-label { background-color: var(--my-raised); border-radius: 4px; }
+label-title { font-weight: 600; }
+cassette-label:hover { background-color: mix(var(--my-raised) 85%, var(--my-text)); }   /* 1.6.2: it folds the list */
+label-line { opacity: 70%; }
+cassette-window { background-color: var(--my-base); border: 1px solid var(--my-edge); border-radius: 6px; }
+tape.left { background-color: mix(var(--my-text) 25%, var(--my-base)); border-radius: 50%; scale: from(progress, 100%, 50%); }
+tape.right { background-color: mix(var(--my-text) 25%, var(--my-base)); border-radius: 50%; scale: from(progress, 50%, 100%); }
+reel.left, reel.right {
+    border: 3px dashed var(--my-text);
+    border-radius: 50%;
+    animation: deck-spin 1600ms linear infinite;
+    -gem-play: paused;
+}
+reel.left:playing, reel.right:playing { -gem-play: running; }
+
+/* ── 1.6.1: the radio (variant small "radio"): an old set's band dial, lit glass, printed bands, a red needle ── */
+radio-dial {
+    background-color: mix(var(--my-text) 82%, var(--my-base));
+    background-image: linear-gradient(180deg, #ffffff26 0%, #ffffff00 45%, #00000026 100%);
+    border: 2px solid var(--my-edge);
+    border-radius: 4px;
+    box-shadow: inset 0 1px 5px #00000073;
+    color: var(--my-base);
+}
+radio-dial:focus-visible { outline: 2px solid var(--my-accent); outline-offset: 2px; }
+radio-band.top { border-bottom: 1px solid mix(var(--my-base) 45%, #00000000); font-family: sans-serif; font-weight: 700; }
+radio-band.middle { border-bottom: 1px solid mix(var(--my-base) 45%, #00000000); font-family: sans-serif; font-weight: 700; }
+radio-band.bottom { font-family: sans-serif; font-weight: 700; }
+radio-band.top::before { content: "MW"; inset: 0 auto 0 0; width: 16px; opacity: 60%; }
+radio-band.top::after { content: "55   60   70   80   100   120   160"; inset: 0 0 0 18px; text-align: center; }   /* spaced by no-break spaces (they don't collapse) */
+radio-band.middle::before { content: "SW"; inset: 0 auto 0 0; width: 16px; opacity: 60%; }
+radio-band.middle::after { content: "6   7   9   11   13   15   17   21"; inset: 0 0 0 18px; text-align: center; }
+radio-band.bottom::before { content: "FM"; inset: 0 auto 0 0; width: 16px; opacity: 60%; }
+radio-band.bottom::after { content: "88   92   96   100   104   108"; inset: 0 0 0 18px; text-align: center; }
+radio-needle { background-color: #d8352a; box-shadow: 0 0 4px #ff3b2f99; border-radius: 1px; }
 
 /* ── The small layout ── */
 strip { background-color: var(--my-field); border: 1px solid var(--my-edge); border-radius: 6px; }

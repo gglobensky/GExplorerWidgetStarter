@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { startRename } from 'gexplorer/widgets'
+import { startRename, useGemContext } from 'gexplorer/widgets'
 import type { GexScrollAreaRef, TooltipOptions } from 'gexplorer/widgets'
 import type { Track } from './usePlayerState'
 import { reasonText } from './usePlaylist'
@@ -93,6 +93,19 @@ const volPop = useVolumePopover({
 
 const isPressing = ref(false)
 
+// NEW (1.6.0, 2026-12-03; GEM Shell's claude/cassette-deck-design.md 1): a cassette, when the skin asks for one (variant
+// cassette): its shell, a label (the queue's name; its tracks and length), a window with two packs of tape and two
+// reels. Its look and motion are the skin's (the reels turn with the value playing, the packs follow progress); its
+// size and places are this layout's (a real cassette's proportions).
+const ctx = useGemContext()
+// CHANGED (1.6.1, Guillaume): in every width (the sidebar's too), scaled down to fit (the bay's width: its CSS)
+const cassetteLine = computed(() => {
+  const n = props.queue.length
+  const secs = props.queue.reduce((sum, t) => sum + (t.duration || 0), 0)
+  const mins = Math.round(secs / 60)
+  return `${n} track${n === 1 ? '' : 's'}${mins ? ` · ${mins} min` : ''}`
+})
+
 // Narrow classes: two fixed control rows (transport, then the rest) instead of clipping.
 const compact = computed(() => ['narrow', 'ultra', 'micro'].includes(props.layoutClass))
 
@@ -113,14 +126,22 @@ const seekTooltip = computed((): TooltipOptions => ({
 // the head's width and font, growing with the name; Enter / a click away keeps it, Esc doesn't.
 const queueHeadEl = ref<HTMLElement | null>(null)
 
+// CHANGED (1.6.2): over the cassette's label when the skin shows one (it is the queue's head then)
+const labelTitleEl = ref<HTMLElement | null>(null)
 function onBeginRename() {
-  const head = queueHeadEl.value?.querySelector<HTMLElement>('.gex-fold-header') ?? queueHeadEl.value
+  const head = labelTitleEl.value ?? queueHeadEl.value?.querySelector<HTMLElement>('.gex-fold-header') ?? queueHeadEl.value
   if (!head) return
   void startRename(head, {
     value: props.queueName,
     validate: (v) => v.trim() ? null : 'A name is needed.',
     onCommit: (name) => emit('rename-queue', name),
   })
+}
+
+// NEW (1.6.2): the cassette's label folds and shows the list as the head did (a double-click; Enter / Space)
+function onLabelDblClick(e: MouseEvent) {
+  if ((e.target as HTMLElement).closest('button')) return
+  emit('toggle-queue')
 }
 
 function fmtTime(sec: number) {
@@ -290,9 +311,35 @@ defineExpose({ controlsEl, queueEl })
       </div>
     </div>
 
+    <!-- 1.6.0: the skin's cassette (variant cassette). CHANGED (1.6.2, Guillaume): it is the queue's head then: its
+         label the queue's name (✎ renames; a double-click, Enter or Space folds the list), 🗑 on its bottom edge at the
+         left, ➕ 💾 at the right; the head and the tools' row under it aren't shown -->
+    <template v-if="ctx.variant.cassette === 'shown'">
+    <div class="cassette-bay">
+      <div class="cassette" data-gem-skin="cassette" role="group" :aria-label="`Queue: ${queueName || 'Mixtape'}`">
+        <div class="cassette-label" data-gem-skin="cassette-label" role="button" tabindex="0" :aria-expanded="showQueue ? 'true' : 'false'"
+             v-gex-tooltip="{ content: queueName || 'Mixtape', detail: showQueue ? 'Double-click to fold the list' : 'Double-click to show the list' }"
+             @dblclick="onLabelDblClick" @keydown.enter.self.prevent="emit('toggle-queue')" @keydown.space.self.prevent="emit('toggle-queue')">
+          <span ref="labelTitleEl" class="label-title" data-gem-skin="label-title" data-gem-skin-decor>{{ queueName || 'Mixtape' }}</span>
+          <span class="label-line" data-gem-skin="label-line" data-gem-skin-decor>{{ cassetteLine }}</span>
+          <button v-if="queue.length" class="icon-btn cassette-btn cassette-rename" data-gem-skin="icon-button.cassette" type="button" v-gex-tooltip="'Rename the playlist'" @click.stop="onBeginRename">✎</button>
+        </div>
+        <div class="cassette-window" data-gem-skin="cassette-window" aria-hidden="true">
+          <span class="tape left" data-gem-skin="tape.left" data-gem-skin-decor></span>
+          <span class="tape right" data-gem-skin="tape.right" data-gem-skin-decor></span>
+          <span class="reel left" data-gem-skin="reel.left" data-gem-skin-decor></span>
+          <span class="reel right" data-gem-skin="reel.right" data-gem-skin-decor></span>
+        </div>
+        <button v-if="queue.length" class="icon-btn cassette-btn cassette-clear" data-gem-skin="icon-button.cassette" type="button" v-gex-tooltip="'Clear the queue'" @click="emit('clear-queue')">🗑</button>
+        <button class="icon-btn cassette-btn cassette-add" data-gem-skin="icon-button.cassette" type="button" v-gex-tooltip="{ content: 'Add to the queue', detail: 'Audio files and playlists' }" @click.stop.prevent="emit('click-pick')">➕</button>
+        <button v-if="queue.length" class="icon-btn cassette-btn cassette-save" data-gem-skin="icon-button.cassette" type="button" v-gex-tooltip="{ content: 'Save playlist to file', detail: 'M3U8: opens in other players too' }" @click="emit('save-playlist')">💾</button>
+      </div>
+    </div>
+    </template>
+
     <!-- Queue head (2026-10-09): the shared fold header — double-click folds / unfolds the
          list, ✎ renames; a long name scrolls instead of pushing anything out. -->
-    <div v-if="queue.length" ref="queueHeadEl" class="queue-head" data-gem-skin="queue-head" data-rename-row>
+    <div v-if="queue.length && ctx.variant.cassette !== 'shown'" ref="queueHeadEl" class="queue-head" data-gem-skin="queue-head" data-rename-row>
       <gex-fold-header
         :label="queueName"
         :status="String(queue.length)"
@@ -307,7 +354,7 @@ defineExpose({ controlsEl, queueEl })
     </div>
 
     <!-- Under the head: 🗑 on the left, ➕ 💾 on the right -->
-    <div v-if="queue.length" class="queue-tools">
+    <div v-if="queue.length && ctx.variant.cassette !== 'shown'" class="queue-tools">
       <div class="qt-side qt-left">
         <button class="icon-btn" data-gem-skin="icon-button" type="button" v-gex-tooltip="'Clear the queue'" @click="emit('clear-queue')">🗑</button>
       </div>
@@ -616,4 +663,60 @@ defineExpose({ controlsEl, queueEl })
 .marquee:hover .marquee-track, .marquee:focus-within .marquee-track { animation-play-state: paused; }
 .marquee.suspend .marquee-track { animation: none !important; transform: translate3d(0,0,0) !important; }
 .marquee.run .marquee-track { animation-play-state: running !important; }
+
+/* 1.6.0 (2026-12-03): the skin's cassette (variant cassette): its size and places, a real cassette's proportions
+   (100 : 63), 220 px wide at 100 % text. CHANGED (1.6.1): in a narrower place (the sidebar), smaller to fit: one unit,
+   --cu, the smaller of a px at 100 % text and the bay's width / 232 (cqw: the bay is a container), every length in it.
+   The packs and reels sit on the window's two spindles; a skin scales the packs (from progress) and turns the reels. */
+.cassette-bay { container-type: inline-size; display: flex; justify-content: center; padding: calc(var(--lp-px) * 6) 0; }
+.cassette {
+  --cu: min(var(--lp-px), calc(100cqw / 232));
+  position: relative;
+  flex: none;
+  width: calc(var(--cu) * 220);
+  height: calc(var(--cu) * 139);
+  box-sizing: border-box;
+}
+.cassette-label {
+  position: absolute;
+  top: calc(var(--cu) * 10);
+  left: calc(var(--cu) * 14);
+  right: calc(var(--cu) * 14);
+  height: calc(var(--cu) * 42);
+  display: grid;
+  align-content: center;
+  gap: calc(var(--cu) * 2);
+  padding: 0 calc(var(--cu) * 30);   /* CHANGED (1.6.2): room for ✎ at its right (was 12) */
+  cursor: default;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: center;
+}
+.label-title, .label-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label-title { font-size: calc(var(--cu) * 15); line-height: 1.1; }
+.label-line { font-size: calc(var(--cu) * 9); line-height: 1.1; }
+.cassette-window {
+  position: absolute;
+  top: calc(var(--cu) * 62);
+  left: calc(var(--cu) * 50);
+  width: calc(var(--cu) * 120);
+  height: calc(var(--cu) * 40);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+/* The spindles: 30 and 90 across the window, 20 down */
+.tape, .reel { position: absolute; box-sizing: border-box; }
+.tape { top: calc(var(--cu) * -15); width: calc(var(--cu) * 70); height: calc(var(--cu) * 70); }
+.tape.left { left: calc(var(--cu) * -5); }
+.tape.right { left: calc(var(--cu) * 55); }
+.reel { top: calc(var(--cu) * 7); width: calc(var(--cu) * 26); height: calc(var(--cu) * 26); }
+.reel.left { left: calc(var(--cu) * 17); }
+.reel.right { left: calc(var(--cu) * 77); }
+/* NEW (1.6.2): the queue's buttons on the cassette: ✎ at the label's right; 🗑 on the bottom edge at the left, ➕ 💾 at
+   the right (the window between them) */
+.cassette .cassette-btn { position: absolute; width: calc(var(--cu) * 24); height: calc(var(--cu) * 24); font-size: calc(var(--cu) * 12); }
+.cassette-rename { top: calc(var(--cu) * 9); right: calc(var(--cu) * 4); }
+.cassette-clear { top: calc(var(--cu) * 108); left: calc(var(--cu) * 16); }
+.cassette-add { top: calc(var(--cu) * 108); right: calc(var(--cu) * 44); }
+.cassette-save { top: calc(var(--cu) * 108); right: calc(var(--cu) * 16); }
 </style>
