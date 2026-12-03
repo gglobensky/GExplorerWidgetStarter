@@ -126,13 +126,11 @@ function cancel() {
 </template>
 
 <style scoped>
-/* Moved from weather.css (1.3.0). In a popover it isn't inside .weather: its own colors then. */
+/* Moved from weather.css (1.3.0). 2.2.0: Weather's own colours (--my-*), in the widget and in its popover alike (GEM
+   Shell gives a widget's popovers its skin and colours); the --setup-* aliases are gone. Its buttons and field keep
+   their look here for now: GEM Shell's controls are proposed for them (claude/shell-changes-2026-12-02-weather-standard.md) */
 .setup {
-  --setup-fg: var(--weather-fg, var(--fg, #edf3fa));
-  --setup-panel: var(--weather-panel, color-mix(in srgb, var(--surface-1, #19222e) 93%, var(--fg, #edf3fa)));
-  --setup-border: var(--weather-border, var(--border, #526477));
-  --setup-muted: var(--weather-muted, color-mix(in srgb, var(--fg, #edf3fa) 74%, var(--surface-1, #19222e)));
-  color: var(--setup-fg);
+  color: var(--my-text);
 }
 .setup.in-popover {
   width: 300px;
@@ -148,8 +146,8 @@ function cancel() {
 }
 .setup button {
   cursor: pointer;
-  border: 1px solid var(--setup-border);
-  background: var(--setup-panel);
+  border: 1px solid var(--my-edge);
+  background: var(--my-panel);
   border-radius: 7px;
   padding: 5px 9px;
 }
@@ -159,7 +157,7 @@ function cancel() {
 }
 .setup button:focus-visible,
 .setup input:focus-visible {
-  outline: 2px solid var(--accent, #65b6f4);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .setup h2,
@@ -171,7 +169,7 @@ function cancel() {
   font-weight: 600;
 }
 .muted {
-  color: var(--setup-muted);
+  color: var(--my-muted);
 }
 .setup-heading {
   display: flex;
@@ -211,8 +209,8 @@ function cancel() {
   width: 100%;
   padding: 6px;
   margin-top: 3px;
-  background: var(--setup-panel);
-  border: 1px solid var(--setup-border);
+  background: var(--my-panel);
+  border: 1px solid var(--my-edge);
   border-radius: 6px;
   box-sizing: border-box;
 }
@@ -234,6 +232,6 @@ function cancel() {
 .results span {
   display: block;
   font-size: 12px;
-  color: var(--setup-muted);
+  color: var(--my-muted);
 }
 </style>

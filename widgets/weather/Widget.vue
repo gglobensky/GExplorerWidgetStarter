@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onBeforeUnmount, ref, watch } from "vue";
-import { useScrollHints } from "gexplorer/widgets";
+import { useGemContext, useScrollHints } from "gexplorer/widgets";
 import type { WidgetSdk } from "gexplorer/widgets";
 import WeatherIcon from "./WeatherIcon.vue";
 import WeatherSetup from "./WeatherSetup.vue";
@@ -20,11 +20,7 @@ const props = defineProps<{
   sourceId?: string;
   config?: WeatherConfig;
   theme?: Record<string, string>;
-  placement?: {
-    context: "grid" | "sidebar" | "toolbar" | "embedded";
-    // GEM Shell 2026-11-14: the text scale (2 at 200 % Text size); missing in an older shell
-    size?: { textScale?: number };
-  };
+  placement?: unknown;   // 2.2.0: GEM Shell still passes it; Weather reads its context (ctx) instead
 }>();
 const emit = defineEmits<{
   (e: "event", value: { type: "update:config"; payload: WeatherConfig }): void;
@@ -54,23 +50,32 @@ const loading = ref(false),
   error = ref(""),
   editing = ref(false);
 const activeView = ref<"current" | "forecast">("current");
-const root = ref<HTMLElement | null>(null);
 const forecastScroller = ref<HTMLElement | null>(null);
-const narrow = ref(false);
 /*
- * Compact strip (1.3.0, 2026-10-28): one grid row high, or in the toolbar. One line: the icon and
- * temperature (click: refresh), the condition with the city and today's high / low (click: change the
- * location, in a popover: no room here for the search), and the next days when wide enough. Container
- * queries (weather.css) drop parts as it narrows; `tiny`: a single text line under ~44 px.
+ * 2.2.0 (2026-12-02): where Weather is and its layout, from GEM Shell's context (its single source of truth: the box
+ * "as at 100 %" text, so a large text size picks a smaller box's layout). No measuring of its own any more: the host's
+ * box doesn't change with what Weather draws, so the old hysteresis isn't needed either.
+ * - The strip (1.3.0): one grid row high, or the toolbar. Its size class S (entry.ts sizes: under 132 px high). One
+ *   line: the icon and temperature, the condition with the city and today's high / low (click: change the location,
+ *   in a popover), and the next days when wide enough; `tiny` (a state of the strip): a single text line under 46 px.
+ * - Stacked (current weather above the forecast): its size class L (entry.ts sizes: from 280 px high).
+ * - Narrower boxes drop parts (classes; were container queries, which measure real pixels).
  */
-const strip = ref(props.placement?.context === "toolbar");
+const ctx = useGemContext();
+const strip = computed(() => ctx.size === "s" || ctx.place === "toolbar");
+const stripTiny = computed(() => strip.value && ctx.box.height < 46);
+const stacked = computed(() => !strip.value && ctx.size === "l");
+const narrow = computed(() => ctx.box.width <= 324);
+const minimalCurrent = computed(() => ctx.box.width <= 240);
+const stripFits = computed(() => ({
+  "no-days": ctx.box.width <= 490,
+  "no-place": ctx.box.width <= 210,
+  "no-low": ctx.box.width <= 350,
+  "no-day-names": ctx.box.width <= 250,
+}));
 /** The strip's face (1.3.1): the current weather, or the 3-day forecast; a click flips it. */
 const stripView = ref<"current" | "forecast">("current");
 const stripFlip = ref("");
-const stripTiny = ref(false);
-const STRIP_MAX_HEIGHT = 132;
-const minimalCurrent = ref(false);
-const stacked = ref(false);
 const now = ref(Date.now()),
   selected = ref(0),
   range = ref<3 | 7>(props.config?.view?.forecastDays === 7 ? 7 : 3);
@@ -401,35 +406,6 @@ watch(
   (value) => switchRange(value === 7 ? 7 : 3),
 );
 onMounted(() => {
-  // Observe the allocated box, not content height, so switching layouts cannot
-  // feed back into its own breakpoint. Hysteresis avoids flicker during resizing.
-  // 1.5.2 (2026-11-14): every size "as at 100 %" (divided by GEM Shell's text scale), so at large text the widget picks
-  // the layout of a smaller box. Measured again when the text size changes (the box doesn't resize then).
-  const measure = () => {
-    if (!root.value) return;
-    const s = props.placement?.size?.textScale || 1;
-    const box = root.value.getBoundingClientRect();
-    const style = getComputedStyle(root.value);
-    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-    const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-    const width = (box.width - padX) / s;
-    const height = (box.height - padY) / s;
-    // The strip from the box's outer height (its padding changes with the strip), with hysteresis
-    const outer = box.height / s;
-    strip.value =
-      props.placement?.context === "toolbar" ||
-      outer < STRIP_MAX_HEIGHT + (strip.value ? 12 : 0);
-    stripTiny.value = strip.value && outer < 46;
-    narrow.value = width <= 300;
-    minimalCurrent.value = box.width / s <= 240;
-    const fontSize = (parseFloat(style.fontSize) || 14) / s;
-    const threshold = Math.max(280, fontSize * 20) + (width < 300 ? 32 : 0);
-    stacked.value = height >= threshold - (stacked.value ? 16 : 0);
-  };
-  const resize = new ResizeObserver(() => measure());
-  if (root.value) resize.observe(root.value);
-  cleanups.push(() => resize.disconnect());
-  cleanups.push(watch(() => props.placement?.size?.textScale, () => measure()));
   // The control panel's "Refresh now" (an action setting): every open Weather widget refreshes.
   if (settings) cleanups.push(settings.onAction("refreshNow", () => refresh()));
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -497,11 +473,10 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    ref="root"
     class="weather"
     :class="{
       atmosphere,
-      compact: placement?.context === 'sidebar',
+      compact: ctx.place === 'sidebar',
       'is-strip': strip,
       narrow,
       'minimal-current': minimalCurrent,
@@ -522,7 +497,7 @@ onBeforeUnmount(() => {
       <i class="sky-flash" data-gem-skin-layer="sky-flash" aria-hidden="true" />
     </div>
     <!-- The strip: one grid row high, or the toolbar (1.3.0) -->
-    <div v-if="strip" class="strip" :class="{ tiny: stripTiny }">
+    <div v-if="strip" class="strip" :class="stripFits" data-gem-skin="strip" :data-gem-state="stripTiny ? 'tiny' : undefined">
       <div
         v-if="location"
         class="strip-face"
@@ -533,6 +508,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="strip-now"
+            data-gem-skin="strip-button"
             v-gex-tooltip="stripTip"
             :aria-label="`${temp(report?.current.temperature)}${unit}. ${stripTip.detail}`"
             @click="toggleStrip"
@@ -543,6 +519,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="strip-place"
+            data-gem-skin="strip-button"
             v-gex-tooltip="locationTip"
             :aria-label="`${location.name}${region ? `, ${region}` : ''}. Change weather location.`"
             @click="openLocationPicker($event.currentTarget)"
@@ -551,7 +528,7 @@ onBeforeUnmount(() => {
             <span class="strip-sub">{{ location.name }}<template v-if="futureDays[0]"> · {{ temp(futureDays[0].high) }} / {{ temp(futureDays[0].low) }}</template></span>
           </button>
           <div v-if="report && futureDays.length > 1" class="strip-days" aria-label="Next days">
-            <span v-for="day in futureDays.slice(1, 4)" :key="day.date" class="strip-day" v-gex-tooltip="dayTip(day)">
+            <span v-for="day in futureDays.slice(1, 4)" :key="day.date" class="strip-day" data-gem-skin="strip-day" v-gex-tooltip="dayTip(day)">
               <span class="strip-day-name">{{ dayLabel(day.date) }}</span>
               <WeatherIcon class="strip-day-icon" :kind="condition(day.code).kind" :colored="colored" />
               <span>{{ temp(day.high) }}</span>
@@ -563,10 +540,11 @@ onBeforeUnmount(() => {
           v-else
           type="button"
           class="strip-forecast"
+          data-gem-skin="strip-button"
           :aria-label="`3-day forecast: ${futureDays.slice(0, 3).map((d) => `${fullDate(d.date)}, ${condition(d.code).text}, high ${temp(d.high)}, low ${temp(d.low)}`).join('; ')}. Show the current weather.`"
           @click="toggleStrip"
         >
-          <span v-for="day in futureDays.slice(0, 3)" :key="day.date" class="strip-fday" v-gex-tooltip="dayTip(day)">
+          <span v-for="day in futureDays.slice(0, 3)" :key="day.date" class="strip-fday" data-gem-skin="strip-day" v-gex-tooltip="dayTip(day)">
             <span class="strip-day-name">{{ shortDay(day.date) }}</span>
             <WeatherIcon class="strip-fday-icon" :kind="condition(day.code).kind" :colored="colored" />
             <span class="strip-hl">{{ temp(day.high) }}<span class="strip-low">{{ temp(day.low) }}</span></span>
@@ -577,13 +555,14 @@ onBeforeUnmount(() => {
           v-if="error || stale"
           type="button"
           class="strip-alert"
-          :title="`${error || 'This forecast may be out of date.'} Click to refresh.`"
+          data-gem-skin="alert"
+          v-gex-tooltip="`${error || 'This forecast may be out of date.'} Click to refresh.`"
           :aria-label="`${error || 'This forecast may be out of date.'} Refresh.`"
           :disabled="loading"
           @click="refresh"
         >!</button>
       </div>
-      <button v-else type="button" class="strip-set" @click="openLocationPicker($event.currentTarget)">
+      <button v-else type="button" class="strip-set" data-gem-skin="strip-button" @click="openLocationPicker($event.currentTarget)">
         <WeatherIcon class="strip-icon" kind="partly" :colored="colored" />
         <span>Choose a location</span>
       </button>
@@ -599,10 +578,11 @@ onBeforeUnmount(() => {
     <template v-else>
       <div class="view-heading">
         <h2 v-if="stacked">Current weather</h2>
-        <div v-else-if="minimalCurrent" class="view-switch single-view-switch">
+        <div v-else-if="minimalCurrent" class="view-switch single-view-switch" data-gem-skin="switch">
           <button
             type="button"
             class="view-toggle"
+            data-gem-skin="switch-button.single"
             :class="viewFlip"
             :style="{
               '--flip-out': `${90 * viewDirection}deg`,
@@ -614,9 +594,10 @@ onBeforeUnmount(() => {
             {{ activeView === "current" ? "Current" : "Forecast" }}
           </button>
         </div>
-        <div v-else class="view-switch" role="group" aria-label="Weather view">
+        <div v-else class="view-switch" data-gem-skin="switch" role="group" aria-label="Weather view">
           <button
             type="button"
+            data-gem-skin="switch-button"
             :aria-pressed="activeView === 'current'"
             @click="showView('current')"
           >
@@ -624,6 +605,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
+            data-gem-skin="switch-button"
             :aria-pressed="activeView === 'forecast'"
             @click="showView('forecast')"
           >
@@ -632,6 +614,7 @@ onBeforeUnmount(() => {
         </div>
         <a
           class="source"
+          data-gem-skin="source"
           role="link"
           tabindex="0"
           aria-label="Weather data by Open-Meteo — source and licence"
@@ -643,17 +626,20 @@ onBeforeUnmount(() => {
         <div
           v-if="!stacked && activeView === 'forecast'"
           class="range"
+          data-gem-skin="switch"
           role="group"
           aria-label="Forecast range"
         >
           <button
             type="button"
+            data-gem-skin="switch-button"
             :aria-pressed="range === 3"
             @click="switchRange(3)"
           >
             3 days</button
           ><button
             type="button"
+            data-gem-skin="switch-button"
             :aria-pressed="range === 7"
             @click="switchRange(7)"
           >
@@ -665,6 +651,7 @@ onBeforeUnmount(() => {
         <div v-if="!minimalCurrent" class="location-block">
           <button
             class="location"
+            data-gem-skin="location"
             type="button"
             v-gex-tooltip="locationTip"
             :aria-label="`${location.name}${region ? `, ${region}` : ''}. Change weather location.`"
@@ -705,7 +692,7 @@ onBeforeUnmount(() => {
       <p v-if="error" class="notice" role="alert">
         {{ error }}
         <span v-if="report">Showing the last available forecast.</span>
-        <button type="button" :disabled="loading" @click="refresh">
+        <button type="button" data-gem-control="button" :disabled="loading" @click="refresh">
           Try again
         </button>
       </p>
@@ -719,9 +706,10 @@ onBeforeUnmount(() => {
       >
         <div v-if="stacked" class="forecast-heading">
           <h2>Forecast</h2>
-          <div class="range" role="group" aria-label="Forecast range">
+          <div class="range" data-gem-skin="switch" role="group" aria-label="Forecast range">
             <button
               type="button"
+              data-gem-skin="switch-button"
               :aria-pressed="range === 3"
               @click="switchRange(3)"
             >
@@ -729,6 +717,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
+              data-gem-skin="switch-button"
               :aria-pressed="range === 7"
               @click="switchRange(7)"
             >
@@ -752,6 +741,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="forecast-scroll-control previous"
+              data-gem-skin="scroll-arrow"
               :disabled="!forecastHasOverflow || forecastAtStart"
               aria-label="Scroll forecast left"
               @click="scrollForecastByPage(-1)"
@@ -769,6 +759,7 @@ onBeforeUnmount(() => {
                 type="button"
                 class="day"
                 data-gem-skin="day"
+                :data-gem-key="day.date"
                 v-gex-tooltip="dayTip(day)"
                 :aria-pressed="selected === index"
                 :aria-label="`${dayTip(day).content}. ${dayTip(day).detail}`"
@@ -787,6 +778,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="forecast-scroll-control next"
+              data-gem-skin="scroll-arrow"
               :disabled="!forecastHasOverflow || forecastAtEnd"
               aria-label="Scroll forecast right"
               @click="scrollForecastByPage(1)"
@@ -796,7 +788,7 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="!visibleDays.length" class="muted">
             This saved forecast has expired.
-            <button type="button" @click="refresh">Refresh</button>
+            <button type="button" data-gem-control="button" @click="refresh">Refresh</button>
           </p>
         </div>
       </div>
@@ -815,7 +807,8 @@ onBeforeUnmount(() => {
 
 <style skin>
 /* 2.0.0 (2026-12-01): Weather's look, what a skin changes: its colours, and the sky behind it (the "Weather backdrop"
-   setting). Its layout and sizes stay in weather.css. The sky's pictures: skin-assets/, made by
+   setting). 2.2.0 (2026-12-02): and every box a user sees (switches, days, the strip's buttons and chips, the alert,
+   the location link) with its hover, press, selected and disabled looks. Its layout and sizes stay in weather.css. The sky's pictures: skin-assets/, made by
    skin-assets/weather-scenes.py (each repeats exactly: moved by one period on a loop, no seam). */
 @colours weather "Weather" at(.weather) glass {
     base "Background": fill var(--gex-widget-bg);
@@ -826,6 +819,8 @@ onBeforeUnmount(() => {
     sun "Sun icon": decor #dca632 on(base);
     cloud "Cloud icon": decor #77a5c2 on(base);
     rain "Rain icon": decor #429bd0 on(base);
+    alert "Alert": control #e7b34f on(base);
+    on-alert "Text on the alert": #1b1200 on(alert);
 }
 
 /* Its slots, and its states: the weather now and the night, on the widget's root (every slot inside follows them) */
@@ -833,13 +828,44 @@ onBeforeUnmount(() => {
 @slot temperature "Temperature";
 @slot forecast-panel "Forecast panel";
 @slot day "Forecast day";
+@slot switch "View and range switches";
+@slot switch-button "Switch buttons";
+@slot switch-button.single "Current / Forecast (narrow)";
+@slot location "Location";
+@slot source "Data source (ⓘ)";
+@slot scroll-arrow "Forecast arrows";
+@slot strip "Strip" states(tiny "One line");
+@slot strip-button "Strip buttons";
+@slot strip-day "Strip days";
+@slot alert "Out of date (!)";
 @slot sky "Sky";
 @slot sky-fx "Sun, rain and snow";
 @slot sky-flash "Lightning";
 
 /* The text reads on any sky */
 panel { text-shadow: 0 1px 3px #00000080; }
-temperature { font-variant-numeric: tabular-nums; }
+temperature { font-variant-numeric: tabular-nums; letter-spacing: -2px; }
+temperature:disabled { opacity: 60%; }
+
+/* 2.2.0: its boxes (were weather.css), the same look */
+switch { background-color: var(--my-panel); border-radius: 7px; }
+switch-button { border-radius: 7px; }
+switch-button:selected { background-color: var(--my-text); color: var(--my-base); }
+switch-button.single { background-color: var(--my-text); color: var(--my-base); }
+location:hover { text-decoration: underline; }
+source { color: var(--my-muted); }
+forecast-panel { background-color: var(--my-panel); border-radius: 9px; }
+day { border: 1px solid #00000000; border-radius: 7px; }
+day:hover { background-color: mix(var(--my-panel) 90%, var(--my-text)); }
+day:selected { border-color: theme(accent); background-color: mix(var(--my-panel) 94%, var(--my-text)); }
+scroll-arrow:disabled { opacity: 55%; }
+strip-button { border-radius: 7px; }
+strip-button:hover { background-color: var(--my-panel); }
+strip-day { background-color: var(--my-panel); border-radius: 7px; }
+strip-day:tiny { background-color: none; }
+alert { background-color: var(--my-alert); color: var(--my-on-alert); border-radius: 50%; }
+alert:hover { background-color: mix(var(--my-alert) 75%, #ffffff); }
+alert:disabled { opacity: 60%; }
 
 /* ── The sky: the moves (one period each: no seam) ── */
 @keyframes drift { from { translate: 0 0; } to { translate: -512px 0; } }

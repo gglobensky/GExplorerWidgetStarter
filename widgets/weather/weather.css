@@ -1,18 +1,12 @@
 .weather {
-  /* 2.0.0 (2026-12-01): its colours are its skin's (@colours weather in Widget.vue: --my-*); the names below stay for
-     WeatherSetup.vue and the rules here */
-  --weather-base: var(--my-base, var(--gex-widget-bg, #19222e));
-  --weather-fg: var(--my-text, var(--gex-fg, #edf3fa));
-  --weather-border: var(--my-edge, var(--gex-border, #526477));
-  --weather-panel: var(--my-panel, color-mix(in srgb, var(--weather-base) 93%, var(--weather-fg)));
-  --weather-muted: var(--my-muted, color-mix(in srgb, var(--weather-fg) 74%, var(--weather-base)));
-  --weather-sun: var(--my-sun, #dca632);
-  --weather-cloud: var(--my-cloud, #77a5c2);
-  --weather-rain: var(--my-rain, #429bd0);
+  /* 2.2.0 (2026-12-02): GEM Shell's conversion standard (claude/plan-2026-12-01-widget-conversion.md): the colours are
+     read as --my-* directly (the --weather-* aliases are gone); what a user sees as a box, and every hover, press,
+     selected and disabled look, is the skin's (Widget.vue's <style skin>); the layout reads GEM Shell's context (classes
+     set in Widget.vue from ctx: no container queries). Here: structure, the glass-capable fill, the text colours. */
   position: relative;
   isolation: isolate;
-  color: var(--weather-fg);
-  background: var(--weather-base);
+  color: var(--my-text);
+  background: var(--my-base);   /* glass-capable: its fill stays here */
   font:
     14px/1.4 var(--gex-font, "Segoe UI", sans-serif);
   border-radius: 14px;
@@ -20,7 +14,6 @@
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  container-type: inline-size;
   box-sizing: border-box;
   padding: 10px 12px;
   display: flex;
@@ -58,19 +51,18 @@ input {
 }
 button {
   cursor: pointer;
-  border: 1px solid var(--weather-border);
-  background: var(--weather-panel);
-  border-radius: 7px;
+  border: 0;
+  background: none;
   padding: 5px 9px;
 }
 button:disabled {
   cursor: default;
-  opacity: 0.6;
 }
+/* The keyboard's focus ring: kept here for every button (GEM Shell draws none by default yet: proposed) */
 button:focus-visible,
 input:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--gex-accent, #65b6f4);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 h2,
@@ -83,7 +75,7 @@ h2 {
 }
 .muted,
 .facts {
-  color: var(--weather-muted);
+  color: var(--my-muted);
 }
 .view-heading {
   display: flex;
@@ -97,34 +89,22 @@ h2 {
   display: flex;
   gap: 2px;
   flex: none;
-  border-radius: 7px;
-  background: var(--weather-panel);
   padding: 2px;
 }
 .view-switch button,
 .range button {
-  border: 0;
-  background: transparent;
   font-size: 12px;
   padding: 4px 7px;
-}
-.view-switch button[aria-pressed="true"],
-.range button[aria-pressed="true"] {
-  background: var(--weather-fg);
-  color: var(--weather-base);
 }
 .single-view-switch {
   perspective: 900px;
 }
 .single-view-switch .view-toggle {
   min-width: calc(var(--gex-px, 1px) * 66);
-  background: var(--weather-fg);
-  color: var(--weather-base);
   backface-visibility: hidden;
   transform-origin: center;
 }
 .source {
-  color: var(--weather-muted);
   text-decoration: none;
   cursor: pointer;
   font-size: 15px;
@@ -152,12 +132,7 @@ h2 {
   font-size: 16px;
   font-weight: 600;
   padding: 0;
-  border: 0;
-  background: transparent;
   text-align: left;
-}
-.location:hover {
-  text-decoration: underline;
 }
 .location-block .muted {
   font-size: 12px;
@@ -170,11 +145,7 @@ h2 {
 .temperature {
   font-size: 46px;
   line-height: 1.05;
-  letter-spacing: -2px;
-  font-variant-numeric: tabular-nums;
   padding: 0;
-  border: 0;
-  background: transparent;
 }
 .temperature span {
   font-size: 25px;
@@ -203,8 +174,6 @@ h2 {
   margin-bottom: 6px;
 }
 .forecast-body {
-  border-radius: 9px;
-  background: var(--weather-panel);
   backface-visibility: hidden;
   transform-origin: center;
   padding: 3px;
@@ -239,17 +208,7 @@ h2 {
   gap: 4px;
   min-width: 0;
   padding: 6px 2px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 7px;
   font-size: 12px;
-}
-.day[aria-pressed="true"] {
-  border-color: var(--gex-accent, #65b6f4);
-  background: color-mix(in srgb, var(--weather-panel) 94%, var(--weather-fg));
-}
-.day:hover {
-  background: color-mix(in srgb, var(--weather-panel) 90%, var(--weather-fg));
 }
 .high-low {
   white-space: nowrap;
@@ -285,60 +244,54 @@ h2 {
     transform: rotateY(0);
   }
 }
-@container (max-width: 300px) {
-  .view-heading {
-    flex-wrap: wrap;
-  }
-  .source {
-    display: none;
-  }
-  .single-view-switch {
-    margin-inline: auto;
-  }
-  .range {
-    margin-left: 0;
-  }
-  .temperature {
-    font-size: 38px;
-  }
-  .location {
-    font-size: 14px;
-  }
-  .weather.minimal-current .hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .forecast-viewport {
-    display: grid;
-    grid-template-columns: 24px minmax(0, 1fr) 24px;
-    gap: 3px;
-    align-items: stretch;
-  }
-  .forecast-scroll-control {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    font-size: 23px;
-    line-height: 1;
-  }
-  .forecast-scroll-control:disabled {
-    opacity: 0.55;
-  }
-  .days,
-  .days.seven {
-    display: flex;
-    gap: 0;
-    padding: 2px;
-    scroll-snap-type: x mandatory;
-    scroll-behavior: smooth;
-  }
-  .day {
-    flex: 0 0 100%;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-  }
+/* Narrow (2.2.0: the box at 100 % text up to 324 px, Widget.vue; was a container query at 300 px of content) */
+.weather.narrow .view-heading {
+  flex-wrap: wrap;
+}
+.weather.narrow .source {
+  display: none;
+}
+.weather.narrow .single-view-switch {
+  margin-inline: auto;
+}
+.weather.narrow .range {
+  margin-left: 0;
+}
+.weather.narrow .temperature {
+  font-size: 38px;
+}
+.weather.narrow .location {
+  font-size: 14px;
+}
+.weather.narrow.minimal-current .hero {
+  grid-template-columns: minmax(0, 1fr);
+}
+.weather.narrow .forecast-viewport {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 24px;
+  gap: 3px;
+  align-items: stretch;
+}
+.weather.narrow .forecast-scroll-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 23px;
+  line-height: 1;
+}
+.weather.narrow .days,
+.weather.narrow .days.seven {
+  display: flex;
+  gap: 0;
+  padding: 2px;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+}
+.weather.narrow .day {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 @media (prefers-reduced-motion: reduce) {
   .flip-out,
@@ -360,7 +313,7 @@ h2 {
   gap: 10px;
   min-width: 0;
   height: 100%;
-  container-type: size;
+  container-type: size;   /* for its icons' cqh sizes (no query reads it) */
   perspective: 900px;
 }
 /* The face that flips (1.3.1): current weather / 3-day forecast */
@@ -375,14 +328,8 @@ h2 {
   transform-origin: center;
 }
 .strip button {
-  border: 0;
-  background: transparent;
   padding: 2px 4px;
-  border-radius: 7px;
   min-width: 0;
-}
-.strip button:hover:not(:disabled) {
-  background: var(--weather-panel);
 }
 .strip-now {
   display: flex;
@@ -405,7 +352,7 @@ h2 {
   font-size: 0.55em;
   font-weight: 500;
   margin-left: 1px;
-  color: var(--weather-muted);
+  color: var(--my-muted);
 }
 .strip-place {
   display: flex;
@@ -429,7 +376,7 @@ h2 {
 }
 .strip-sub {
   font-size: 12px;
-  color: var(--weather-muted);
+  color: var(--my-muted);
 }
 .strip-days {
   display: flex;
@@ -441,13 +388,11 @@ h2 {
   align-items: center;
   gap: 4px;
   padding: 2px 6px;
-  border-radius: 7px;
-  background: var(--weather-panel);
   font-size: 11px;
   white-space: nowrap;
 }
 .strip-day-name {
-  color: var(--weather-muted);
+  color: var(--my-muted);
 }
 .strip .strip-day-icon {
   width: 1.3em;    /* 1.5.2: from the text size (was 18px) */
@@ -456,25 +401,18 @@ h2 {
 .strip .strip-alert {
   flex: none;
   padding: 0;
-  border: 0;
   width: 1.3em;
   height: 1.3em;
-  border-radius: 50%;
   display: grid;
   place-items: center;
   font-size: 12px;
   font-weight: 700;
-  color: #1b1200;
-  background: #e7b34f;
 }
 .strip-set {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
-}
-.strip .strip-alert:hover:not(:disabled) {
-  background: #f2c76a;
 }
 /* The forecast side: three days sharing the width */
 .strip-forecast {
@@ -492,8 +430,6 @@ h2 {
   flex: 1 1 0;
   min-width: 0;
   height: 100%;
-  border-radius: 8px;
-  background: var(--weather-panel);
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
@@ -508,37 +444,26 @@ h2 {
 .strip-low {
   margin-left: 4px;
   font-weight: 400;
-  color: var(--weather-muted);
+  color: var(--my-muted);
 }
-/* Tiny (toolbar at its lowest): one text line */
-.strip.tiny .strip-sub {
+/* Tiny (toolbar at its lowest): one text line (the strip's state "tiny"; its chips' look: the skin's strip-day:tiny) */
+.strip[data-gem-state~="tiny"] .strip-sub {
   display: none;
 }
-.strip.tiny .strip-day-name {
+.strip[data-gem-state~="tiny"] .strip-day-name {
   display: none;
 }
-.strip.tiny .strip-fday {
-  background: transparent;
+/* Narrower (2.2.0: classes from the box at 100 % text, Widget.vue; were container queries on the strip): the days go
+   first, then the text (icon + temperature stay); on the forecast side the lows go, then the day names */
+.strip.no-days .strip-days {
+  display: none;
 }
-/* Narrower: the days go first, then the text (icon + temperature stay) */
-@container (max-width: 470px) {
-  .strip-days {
-    display: none;
-  }
+.strip.no-place .strip-place {
+  display: none;
 }
-@container (max-width: 190px) {
-  .strip-place {
-    display: none;
-  }
+.strip.no-low .strip-low {
+  display: none;
 }
-/* Forecast side, narrow: the lows go, then the day names */
-@container (max-width: 330px) {
-  .strip-low {
-    display: none;
-  }
-}
-@container (max-width: 230px) {
-  .strip-forecast .strip-day-name {
-    display: none;
-  }
+.strip.no-day-names .strip-forecast .strip-day-name {
+  display: none;
 }

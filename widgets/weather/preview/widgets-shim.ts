@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 // Isolated-preview stand-in for the host's public composable. Production keeps
 // gexplorer/widgets external and receives the real implementation from GEM Shell.
@@ -87,4 +87,16 @@ export function useScrollHints(options: {
   })
 
   return { hasOverflow, atStart, atEnd, scrollByPage, update, scheduleUpdate }
+}
+
+// NEW (2.2.0, 2026-12-02): GEM Shell's context (useGemContext): main.ts provides it, as WidgetHost does
+export type GemContext = {
+  readonly size: 's' | 'm' | 'l'
+  readonly shape: 'wide' | 'tall' | 'square'
+  readonly place: 'grid' | 'sidebar' | 'toolbar' | 'embedded' | 'dialog' | 'window'
+  readonly variant: Readonly<Record<string, string>>
+  readonly box: { readonly width: number; readonly height: number }
+}
+export function useGemContext(): GemContext {
+  return inject<GemContext>('gemContext')!
 }
