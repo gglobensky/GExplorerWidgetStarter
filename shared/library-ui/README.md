@@ -99,6 +99,13 @@ All of them are generic over your item type (`<script setup generic="T extends L
 
 ## History
 
+- **4.2.0 (2026-12-04):** a box is a box (GEM Shell's `claude/libraries-conversion-design.md` 2.A). `LibraryCase` has
+  `.glu-case-box`: its front (the shell), its spine on the left with the title printed down it (`.glu-case-spine`)
+  and its top edge (`.glu-case-top`), folded back in 3D. On the shelf it stands turned 14° (`--glu-case-turn`; the
+  pick-up starts from it), seen from a little above; pointed at, focused or selected it slides out toward you
+  face-on (no lift any more). Thickness by kind (`--glu-case-thick`): a DVD 13 px, a PC big box 30 px, a video case
+  11 px. Slots `case-spine` and `case-edge` (the case's states `bigbox` and `video` reach them: cardboard for a big
+  box). The old side strip (`.glu-case-depth`) is gone. The floor's small boxes stay flat.
 - **4.1.0 (2026-12-04):** taking a box off the shelf is a pull and turn (`fly.ts`; GEM Shell's
   `claude/libraries-conversion-design.md` 2.C): the copy first comes out of the shelf toward you (in depth, never
   upward), then turns face-on as it travels and grows to the open case; putting it away plays it backwards and it

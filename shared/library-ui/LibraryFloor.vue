@@ -497,7 +497,9 @@ defineExpose({ jumpTo })
 @slot unit-post "Department sides";
 @slot unit-back "Department back";
 @slot set-sign "Set signs";
-@slot case "Boxes";
+@slot case "Boxes" states(bigbox "PC big boxes", video "Video cases");
+@slot case-spine "Box spines";
+@slot case-edge "Box tops";
 @slot store-page "Store page" controls(own);
 @slot picker "Lists" controls(own);
 @slot search "Search box" controls(own);
@@ -541,6 +543,12 @@ shelf {
 unit-post { background-image: linear-gradient(90deg, #00000088, var(--my-unit-edge) 40%, #00000066); }
 unit-back { background-color: var(--my-unit-back); box-shadow: inset 0 20px 30px #000000aa, 0 18px 30px #00000088; }
 set-sign { background-color: var(--my-sign-board); border-radius: 2px; color: var(--my-sign); text-shadow: 0 0 6px var(--my-sign-glow); }
+
+/* A box's spine (the title printed down it) and its top edge: dark plastic; a PC big box's, printed cardboard */
+case-spine { background-color: #15191d; background-image: linear-gradient(90deg, #00000066, #ffffff12 45%, #00000066); color: #c9d1d6; }
+case-spine:bigbox { background-color: #6b4f2e; background-image: linear-gradient(90deg, #00000055, #ffffff14 50%, #00000055); color: #f1e6d2; }
+case-edge { background-color: #101418; background-image: linear-gradient(#ffffff14, #00000044); }
+case-edge:bigbox { background-color: #5e4528; }
 
 /* The ⚙ menu's choices (a look, a view): cards, the chosen one in the accent */
 choice { background-color: #ffffff06; border: 1px solid #ffffff16; border-radius: 7px; color: var(--my-text); }

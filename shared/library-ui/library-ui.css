@@ -51,14 +51,12 @@
 .glu-shelf-edge { position:relative; height:9px; margin:-1px 0 0; clip-path:polygon(var(--glu-shelf-skew) 0,100% 0,calc(100% - var(--glu-shelf-skew)) 100%,0 100%); }   /* 4.0.0: the shelf slot */
 .glu-shelf-edge::after { content:""; position:absolute; right:4px; bottom:-5px; left:4px; height:7px; border-radius:0 0 50% 50%; background:#0007; filter:blur(4px); }
 .glu-case { --glu-case-w:132px; position:relative; flex:0 0 var(--glu-case-w); width:var(--glu-case-w); padding:0 0 20px; border:0; background:transparent; text-align:left; cursor:pointer; scroll-snap-align:start; perspective:800px; }
-.glu-case-depth { position:absolute; z-index:0; top:36px; left:6px; display:block; width:calc(100% - 1px); aspect-ratio:2/3; border:1px solid #050708; border-radius:3px 8px 8px 3px; background:linear-gradient(90deg,#11161a 0 83%,#303a40 84% 94%,#090b0d 95%); box-shadow:5px 7px 12px #000b; transform:translateX(3px) skewY(-.8deg); transition:transform 170ms ease,box-shadow 170ms ease; }
 .glu-case-body { position:relative; z-index:1; display:block; width:100%; transform-origin:bottom center; transition:transform 170ms ease; }
 .glu-case-shell { position:relative; z-index:1; display:block; width:100%; aspect-ratio:2/3; overflow:hidden; border:2px solid #0a0d10; border-radius:3px 6px 6px 3px; background:#27333c; box-shadow:-3px 2px 0 #050607,0 8px 15px #0008,inset -3px 0 #ffffff0d; transform:rotateY(-2.5deg); transform-origin:bottom center; transition:transform 170ms ease, box-shadow 170ms ease, border-color 170ms ease; }
 .glu-case-shell::before { content:""; position:absolute; z-index:2; inset:0 auto 0 0; width:5px; background:linear-gradient(90deg,#fff2,transparent); }
 .glu-case-shine { position:absolute; z-index:3; inset:0; background:linear-gradient(118deg, transparent 8%, #fff0 34%, #fff3 43%, #fff0 51%, transparent 80%); transform:translateX(-90%); transition:transform 280ms ease; }
-.glu-case:hover .glu-case-body, .glu-case:focus-visible .glu-case-body, .glu-case.selected .glu-case-body { transform:translateY(-7px) scale(1.035); }
+/* 4.2.0: a box pointed at slides out of the shelf face-on (.glu-case-box, below): no lift */
 .glu-case:hover .glu-case-shell, .glu-case:focus-visible .glu-case-shell, .glu-case.selected .glu-case-shell { transform:rotateY(0); border-color:color-mix(in srgb, var(--glu-accent) 65%, #101820); box-shadow:-3px 3px 0 #050607, 0 14px 22px #000b, 0 0 0 1px color-mix(in srgb,var(--glu-accent) 35%,transparent); }
-.glu-case:hover .glu-case-depth,.glu-case:focus-visible .glu-case-depth,.glu-case.selected .glu-case-depth { box-shadow:7px 13px 18px #000d; transform:translate(5px,-5px) skewY(-.8deg); }
 .glu-case:hover .glu-case-shine { transform:translateX(90%); }
 .glu-case-copy { position:relative; z-index:4; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:end; min-height:34px; padding:0 3px 6px; overflow:hidden; color:var(--glu-fg); background:transparent; text-shadow:0 1px 3px #000; }
 .glu-case-copy strong { display:-webkit-box; overflow:hidden; font-size:10px; font-weight:650; line-height:1.15; letter-spacing:.01em; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
@@ -176,7 +174,6 @@
 .glu-case-bigbox .glu-case-shell::before { width:3px; background:linear-gradient(90deg,#fff3,transparent); }
 .glu-case-bigbox .glu-case-shine { background:linear-gradient(118deg,transparent 10%,#fff0 36%,#ffffff1a 44%,#fff0 52%,transparent 80%); }
 .glu-case-bigbox:hover .glu-case-shell,.glu-case-bigbox:focus-visible .glu-case-shell,.glu-case-bigbox.selected .glu-case-shell { box-shadow:-5px 4px 0 color-mix(in srgb,var(--glu-box-side,#8a6a3e) 55%,#0b0806),0 15px 24px #000b,0 0 0 1px color-mix(in srgb,var(--glu-accent) 35%,transparent); }
-.glu-case-bigbox:hover .glu-case-depth,.glu-case-bigbox:focus-visible .glu-case-depth,.glu-case-bigbox.selected .glu-case-depth { transform:translate(8px,-5px) skewY(-1.6deg); }
 /* No art: a plain cardboard box (the widget prints the title on it through the marks slot). */
 .glu-case-bigbox .glu-artwork.placeholder { background-image:linear-gradient(160deg,#4a3b2b,#2a2119 60%,#1c1610); }
 .glu-case-bigbox .glu-artwork.placeholder::before { inset:6% 7%; border:1px solid #ffffff1c; border-radius:1px; background:none; }
@@ -392,13 +389,9 @@ button.glu-sd-rating:hover,button.glu-sd-rating:focus-visible { border-color:var
 .gem-library-surface .glu-floor-focus-set { margin:16px 0 0; padding:6px 10px; }
 .gem-library-surface .glu-floor-focus-set small { opacity:.75; }
 
-/* Boxes: no turning; a side face (the depth slab, moved to the box's right side) and a contact shadow */
-.gem-library-surface .glu-case { perspective:none; }
+/* Boxes: a contact shadow under each (4.2.0: their faces and their turn, the end of this file) */
+.gem-library-surface .glu-case { perspective:900px; perspective-origin:50% -30%; }   /* 4.2.0: seen from a little above */
 .gem-library-surface .glu-case-shell, .gem-library-surface .glu-case:hover .glu-case-shell, .gem-library-surface .glu-case:focus-visible .glu-case-shell, .gem-library-surface .glu-case.selected .glu-case-shell { transform:none; }
-.gem-library-surface .glu-case-depth { top:auto; bottom:21px; left:auto; right:-8px; width:8px; height:calc(var(--glu-case-w) * 1.5 - 2px); aspect-ratio:auto; border:0; border-radius:0; background:linear-gradient(90deg, #08080a, #24242a); box-shadow:inset 3px 0 6px #0008; transform:skewY(-30deg); transform-origin:left top; transition:transform 170ms ease; }
-/* It follows the box when it's pulled out (the body lifts 7px and grows 3.5% from its bottom centre) */
-.gem-library-surface .glu-case:hover .glu-case-depth, .gem-library-surface .glu-case:focus-visible .glu-case-depth, .gem-library-surface .glu-case.selected .glu-case-depth { box-shadow:inset 3px 0 6px #0008; transform:translate(calc(var(--glu-case-w) * .0175), -7px) skewY(-30deg) scaleY(1.035); }
-.gem-library-surface .glu-case-bigbox .glu-case-depth { right:-10px; width:10px; background:linear-gradient(90deg, color-mix(in srgb, var(--glu-box-side, #8a6a3e) 45%, #000), color-mix(in srgb, var(--glu-box-side, #8a6a3e) 75%, #000)); }
 .gem-library-surface .glu-case-body::after { content:""; position:absolute; z-index:0; left:-4px; right:-12px; bottom:-6px; height:9px; border-radius:50%; background:#000; filter:blur(4px); opacity:.75; transition:opacity 170ms ease, transform 170ms ease; }
 .gem-library-surface .glu-case-bigbox .glu-case-shell { box-shadow:inset 0 0 0 1px #0007, inset 2px 0 0 #fff3; }
 .gem-library-surface .glu-case-shell { box-shadow:inset 0 0 0 1px #0007, inset 3px 0 0 #fff2; }
@@ -464,5 +457,20 @@ button.glu-sd-rating:hover,button.glu-sd-rating:focus-visible { border-color:var
 .gem-library-surface .glu-floor-rack[data-gem-state~="featured"] .glu-floor-rack-poster .glu-poster-copy strong { color:#1d1712; }
 .glu-floor-focus-title { display:flex; align-items:center; gap:10px; min-width:0; }
 /* 3.9.1: a skinned video case's side: the skinned box side (sized for portrait boxes) cut to the landscape case */
-.gem-library-surface .glu-case.glu-case-video .glu-case-depth { top:auto; bottom:17px; left:auto; right:-8px; width:8px; height:calc(var(--glu-case-w) / 1.42 - 2px); aspect-ratio:auto; border:0; border-radius:0; background:linear-gradient(90deg,#08080a,#24242a); transform:skewY(-30deg); }
-.gem-library-surface .glu-case.glu-case-video:hover .glu-case-depth, .gem-library-surface .glu-case.glu-case-video:focus-visible .glu-case-depth, .gem-library-surface .glu-case.glu-case-video.selected .glu-case-depth { transform:translate(calc(var(--glu-case-w) * .0175), -7px) skewY(-30deg) scaleY(1.035); }
+
+/* ── 4.2.0: a box is a box (GEM Shell's claude/libraries-conversion-design.md 2.A) ─────────────────────────────────────
+   Its front (the shell), its spine on the left (the title printed down it) and its top edge, folded back in 3D; it
+   stands turned on the shelf (--glu-case-turn: fly.ts starts from it) and slides out toward you, face-on, when it's
+   pointed at, focused or selected. The spine's and the edge's look: the case-spine and case-edge slots. */
+.glu-case { --glu-case-turn:14deg; --glu-case-thick:13px; }
+.glu-case.glu-case-bigbox { --glu-case-thick:30px; }
+.glu-case.glu-case-video { --glu-case-thick:11px; }
+.glu-case-body { transform-style:preserve-3d; }   /* the case's perspective reaches the box through it */
+.glu-case-box { position:relative; z-index:1; display:block; transform:rotateY(var(--glu-case-turn)); transform-origin:50% 50%; transform-style:preserve-3d; transition:transform 220ms cubic-bezier(.2,.7,.2,1); }
+.glu-case:hover .glu-case-box, .glu-case:focus-visible .glu-case-box, .glu-case.selected .glu-case-box { transform:translateZ(22px) rotateY(0deg); }
+.glu-case-spine { position:absolute; top:0; left:calc(-1 * var(--glu-case-thick)); display:flex; width:var(--glu-case-thick); height:100%; align-items:center; justify-content:center; overflow:hidden; backface-visibility:hidden; transform:rotateY(-90deg); transform-origin:100% 50%; pointer-events:none; }
+.glu-case-spine b { overflow:hidden; max-height:92%; font:800 7px/1 "Segoe UI", system-ui, sans-serif; letter-spacing:.08em; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; writing-mode:vertical-rl; }
+.glu-case-bigbox .glu-case-spine b { font-size:10px; }
+.glu-case-video .glu-case-spine b { font-size:6px; }
+.glu-case-top { position:absolute; top:calc(-1 * var(--glu-case-thick)); left:0; display:block; width:100%; height:var(--glu-case-thick); backface-visibility:hidden; transform:rotateX(90deg); transform-origin:50% 100%; pointer-events:none; }
+@media (prefers-reduced-motion:reduce) { .glu-case-box { transition:none; } }
