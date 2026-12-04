@@ -88,10 +88,11 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, blocks,
 
     const pictures = new Map()   // ref -> bytes
     let total = 0
-    const picture = (url) => {
+    // CHANGED (2026-12-03): a file of the block's folder (the widget's, or a shared library's: its look's pictures)
+    const pictureIn = (base) => (url) => {
         if (/^[a-z]+:/i.test(url) || url.startsWith('/') || url.startsWith('\\')) throw new Error(`url(${url}): a picture is a file of the widget's folder (skin-assets/…).`)
-        const file = path.resolve(dir, url)
-        const inside = path.relative(dir, file)
+        const file = path.resolve(base, url)
+        const inside = path.relative(base, file)
         if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) throw new Error(`url(${url}): a picture is a file of the widget's folder.`)
         if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`url(${url}): no such file (${path.relative(root, file).split(path.sep).join('/')}).`)
         const bytes = fs.readFileSync(file)
@@ -107,10 +108,10 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, blocks,
     }
 
     // NEW (T3): a font of the widget's folder, as GEM Shell reads it, and what it says of its licence
-    const fontFile = (url) => {
+    const fontFileIn = (base) => (url) => {   // CHANGED (2026-12-03): of the block's folder
         if (/^[a-z]+:/i.test(url) || url.startsWith('/') || url.startsWith('\\')) throw new Error(`url(${url}): a font is a file of the widget's folder (skin-assets/…).`)
-        const file = path.resolve(dir, url)
-        const inside = path.relative(dir, file)
+        const file = path.resolve(base, url)
+        const inside = path.relative(base, file)
         if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) throw new Error(`url(${url}): a font is a file of the widget's folder.`)
         if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`url(${url}): no such file (${path.relative(root, file).split(path.sep).join('/')}).`)
         const bytes = fs.readFileSync(file)
@@ -142,7 +143,7 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, blocks,
     const keyframesOfWidget = new Set([...knownKeyframes, ...blocks.flatMap(b => [...b.content.matchAll(/@keyframes\s+([a-z][a-z0-9-]*)/g)].map(m => m[1]))])
     for (const b of blocks) {
         try {
-            const one = compileSkinCss(b.content, { file: b.file, lineOffset: b.line - 1, manifest, customize, picture, font: fontFile, limits: skinLimits(), keyframesElsewhere: keyframesOfWidget })
+            const one = compileSkinCss(b.content, { file: b.file, lineOffset: b.line - 1, manifest, customize, picture: pictureIn(b.dir ?? dir), font: fontFileIn(b.dir ?? dir), limits: skinLimits(), keyframesElsewhere: keyframesOfWidget })
             body = mergeBodies(body, one, b.file, problems)
         } catch (e) {
             if (e instanceof SkinCssError) problems.push(...e.problems)

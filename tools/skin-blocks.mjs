@@ -31,8 +31,17 @@
 //       a variant (was the data-gem-skin-variant tags): its options, the first the default. The widget renders the
 //       one its skin chose: v-if on useGemContext().variant.<name> (GEM Shell's single source of truth)
 //
+//   NEW (2026-12-03, GEM Shell's libraries batch 2; claude/shell-changes-2026-12-03-skin-family.md):
+//   @family <name>;
+//       the SKIN FAMILY the widget belongs to (one name, as a slot's): every widget of a family wears the others' skins
+//       on GEM Shell's Skins page ("From the <widget>"), their slots matched by name. Written in a shared library's
+//       block, it holds for every widget wearing that library's look (the Game Shop and the Video Club: gem-store).
+//
 // The build (tools/widget.mjs, skinBlocks plugin):
 //   - reads every .vue file of the widget's folder (tests/ and node_modules/ apart) for its <style skin> block;
+//   - NEW (2026-12-03): and of every shared library the widget imports (@shared/<name>, and the libraries those use):
+//     a library's look is its widgets' (one source for the Game Shop's and the Video Club's); its pictures and fonts
+//     are files of the library's folder;
 //   - takes the blocks out of the components (their lines kept blank: the template's lines don't move): they are the
 //     build's, not the browser's;
 //   - gives entry.ts its `customize` (from the @colours; entry.ts writes none any more), each value's enabledWhen
@@ -45,6 +54,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parse } from 'vue/compiler-sfc'
 import postcss from 'postcss'
+import { closure, LibraryError } from './libs.mjs'   // NEW (2026-12-03): the shared libraries' looks
 const SKIN_NAME = /^[a-z][a-z0-9-]{0,39}$/
 const MAX_GROUPS = 20, MAX_VALUES = 40
 // FIX (R3, 2026-11-30): a block starts a line, as an SFC's blocks do (a comment naming "<style skin>" isn't one)
@@ -67,10 +77,38 @@ export function vueFilesOf(dir) {
     return out
 }
 
-/** Each <style skin> block of <dir>'s components: [{ file (short), content, line (its first line in the file) }]. */
-export function skinBlocksOf(dir, root = process.cwd()) {
+/**
+ * NEW (2026-12-03): the folders of the shared libraries <dir>'s widget imports (@shared/<name> in its files, and the
+ * libraries those use), checked as the build checks them.
+ */
+export function libraryDirsOf(dir, root = process.cwd()) {
+    const names = new Set()
+    const walk = (d) => {
+        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+            if (e.isDirectory()) { if (e.name !== 'tests' && e.name !== 'node_modules' && e.name !== 'preview' && !e.name.startsWith('.')) walk(path.join(d, e.name)) }
+            else if (/\.(vue|ts|js|mjs)$/.test(e.name)) {
+                const text = fs.readFileSync(path.join(d, e.name), 'utf8')
+                for (const m of text.matchAll(/['"`]@shared\/([a-z0-9]+(?:-[a-z0-9]+)*)['"`/]/g)) names.add(m[1])
+            }
+        }
+    }
+    walk(dir)
+    const dirs = new Map()
+    for (const n of [...names].sort()) {
+        try { for (const [k, lib] of closure(root, n)) dirs.set(k, lib.dir) }
+        catch (e) { if (!(e instanceof LibraryError)) throw e }   // the libraries' own check says it (tools/libs.mjs)
+    }
+    return [...dirs.values()]
+}
+
+/**
+ * Each <style skin> block of <dir>'s components: [{ file (short), content, line (its first line in the file), dir (the
+ * folder its pictures and fonts are files of: the widget's, or NEW 2026-12-03 a shared library's) }]. <libraryDirs>:
+ * the shared libraries' folders whose components' blocks are the widget's too (libraryDirsOf).
+ */
+export function skinBlocksOf(dir, root = process.cwd(), libraryDirs = []) {
     const blocks = [], problems = []
-    for (const file of vueFilesOf(dir)) {
+    for (const [file, owner] of [...vueFilesOf(dir).map(f => [f, dir]), ...libraryDirs.flatMap(d => vueFilesOf(d).map(f => [f, d]))]) {
         const source = fs.readFileSync(file, 'utf8')
         const short = path.relative(root, file).split(path.sep).join('/')
         let descriptor
@@ -79,7 +117,7 @@ export function skinBlocksOf(dir, root = process.cwd()) {
         if (skins.length > 1) problems.push(`${short}: ${skins.length} <style skin> blocks: one a component.`)
         for (const s of skins) {
             if (s.scoped || s.module || (s.lang && s.lang !== 'css')) problems.push(`${short}:${s.loc.start.line}: <style skin> is plain (no scoped, module or lang): GEM Shell draws it.`)
-            blocks.push({ file: short, content: s.content, line: s.loc.start.line })
+            blocks.push({ file: short, content: s.content, line: s.loc.start.line, dir: owner })
         }
     }
     if (fs.existsSync(path.join(dir, 'skin.css')))
@@ -103,6 +141,7 @@ export function declarationsOf(blocks) {
     const slots = new Map()   // NEW (2026-12-01): @slot, name -> { label, states: [{ name, label }], where }
     const dataColours = new Set()   // NEW (2026-12-01): the colours from data (<name> "<Label>": data;)
     const widgetValues = new Map()   // NEW (2026-12-02): @values, name -> { label, kind: 'yes-no' | 'number', min, max, group, where }
+    let family = null, familyAt = null   // NEW (2026-12-03): @family
     const quoted = (s) => /"([^"]{1,60})"/.exec(s ?? '')?.[1] ?? null
     for (const b of blocks) {
         let root
@@ -114,6 +153,12 @@ export function declarationsOf(blocks) {
             else if (node.type === 'atrule' && node.name === 'variant' && node.params.includes(':')) variant(node, at)
             else if (node.type === 'atrule' && node.name === 'slot') slot(node, at)   // NEW (2026-12-01)
             else if (node.type === 'atrule' && node.name === 'values') valuesBlock(node, at)   // NEW (2026-12-02)
+            else if (node.type === 'atrule' && node.name === 'family') {   // NEW (2026-12-03)
+                const name = node.params.trim()
+                if (!SKIN_NAME.test(name)) problems.push(`${at(node)}: @family <name>; (a name as a slot's: [a-z][a-z0-9-], 40 at most).`)
+                else if (family && family !== name) problems.push(`${at(node)}: @family ${name}: the widget is in "${family}" already (${familyAt}): one family.`)
+                else { family = name; familyAt ??= at(node) }
+            }
         })
         // which slots use which colour (a rule's selectors: <slot>[:state][::part])
         root.walkRules(rule => {
@@ -242,7 +287,7 @@ export function declarationsOf(blocks) {
     for (const g of customize) if (g.when && !variants.get(g.when.variant)?.options.some(o => o.id === g.when.is)) problems.push(`@colours ${g.id}: when(${g.when.variant} ${g.when.is}): no such variant option (@variant).`)
     for (const g of customize) for (const v of g.values) if (v.when && !variants.get(v.when.variant)?.options.some(o => o.id === v.when.is)) problems.push(`@colours ${g.id}: ${v.name} when(${v.when.variant} ${v.when.is}): no such variant option (@variant).`)
     for (const [n] of widgetValues) if (values.has(n)) problems.push(`@values: "${n}" is a colour's name too (they share --my-${n}).`)
-    return { customize, values, groups, variants, uses, slots, dataColours, widgetValues, problems }   // CHANGED (2026-12-01): slots (@slot), dataColours; (2026-12-02) widgetValues
+    return { customize, values, groups, variants, uses, slots, dataColours, widgetValues, family, problems }   // CHANGED (2026-12-01): slots (@slot), dataColours; (2026-12-02) widgetValues; (2026-12-03) family
 }
 
 /**
@@ -279,7 +324,7 @@ export function injectCustomize(code) {
  * the skin manifest (null until generateBundle). Exposes blocks() and declarations().
  */
 export function skinBlocks({ dir, root = process.cwd(), entry, manifest = () => null }) {
-    let blocks = [], decls = null, serve = false
+    let blocks = [], decls = null, serve = false, libraryDirs = []   // CHANGED (2026-12-03): the shared libraries' folders
     const norm = (p) => path.resolve(p).toLowerCase()
     return {
         name: 'gem-skin-blocks',
@@ -287,11 +332,12 @@ export function skinBlocks({ dir, root = process.cwd(), entry, manifest = () => 
         configResolved(config) { serve = config.command === 'serve' },
         buildStart() {
             try {
-                blocks = skinBlocksOf(dir, root)
+                libraryDirs = libraryDirsOf(dir, root)
+                blocks = skinBlocksOf(dir, root, libraryDirs)
                 decls = declarationsOf(blocks)
                 if (decls.problems.length) throw new SkinBlockError(decls.problems)
             } catch (e) { this.error(e instanceof SkinBlockError ? `the widget's <style skin> blocks:\n  ${e.problems.join('\n  ')}` : String(e?.message ?? e)) }
-            for (const f of vueFilesOf(dir)) this.addWatchFile(f)
+            for (const f of [dir, ...libraryDirs].flatMap(d => vueFilesOf(d))) this.addWatchFile(f)
         },
         transform(code, id) {
             if (id.includes('\0')) return null
@@ -299,11 +345,11 @@ export function skinBlocks({ dir, root = process.cwd(), entry, manifest = () => 
             if (file.endsWith('.vue') && !id.includes('?')) {
                 if (!BLOCK().test(code)) return null
                 // NEW (2026-12-02; GEM Shell's claude/widget-boilerplate-design.md 3): a component outside the widget's
-                // folder (a shared library's) had its look stripped and never collected, silently. Until shared
-                // libraries carry their looks (designed with the libraries' port), the build says so.
-                const inside = path.relative(dir, file)
-                if (!inside || inside.startsWith('..') || path.isAbsolute(inside))
-                    this.error(`${path.relative(root, file)}: a <style skin> block in a component outside the widget's folder (a shared library's) isn't collected into a skin yet: keep the look in the widget's own components for now.`)
+                // folder had its look stripped and never collected, silently: the build says so. CHANGED (2026-12-03):
+                // a shared library's the widget imports is collected (buildStart): only another place is refused.
+                const within = (d) => { const r = path.relative(d, file); return !!r && !r.startsWith('..') && !path.isAbsolute(r) }
+                if (!within(dir) && !libraryDirs.some(within))
+                    this.error(`${path.relative(root, file)}: a <style skin> block in a component outside the widget's folder and its shared libraries isn't collected into a skin.`)
                 return { code: stripSkinBlocks(code), map: null }
             }
             if (entry && norm(file) === norm(entry)) {

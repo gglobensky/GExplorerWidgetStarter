@@ -682,7 +682,7 @@ export function writeManifestLine(file, manifest) {
  * The plugin: reads each .vue file's tags as it's loaded; .manifest(): the last build's (null: no tags).
  * CHANGED (W5-2): <entry> (the widget's entry.ts): its consumed points' skin names, read again on every bundle.
  */
-export function skinManifest({ root = process.cwd(), entry = null, declared = () => undefined, slots = () => undefined, values = () => undefined, hasLook = () => true } = {}) {   // CHANGED (2026-12-02): hasLook, whether the widget has a <style skin> block (its untagged controls count only then)   // CHANGED (2026-12-02): values, the @values   // CHANGED (R2): declared, the <style skin> blocks' variants; (2026-12-01) slots, their @slot
+export function skinManifest({ root = process.cwd(), entry = null, declared = () => undefined, slots = () => undefined, values = () => undefined, hasLook = () => true, family = () => null } = {}) {   // CHANGED (2026-12-03): family, the <style skin> blocks' @family   // CHANGED (2026-12-02): hasLook, whether the widget has a <style skin> block (its untagged controls count only then)   // CHANGED (2026-12-02): values, the @values   // CHANGED (R2): declared, the <style skin> blocks' variants; (2026-12-01) slots, their @slot
     const tagsById = new Map()
     let manifest = null
     return {
@@ -702,6 +702,8 @@ export function skinManifest({ root = process.cwd(), entry = null, declared = ()
             const counted = hasLook() ? tagsById : new Map([...tagsById].map(([id, t]) => [id, { ...t, tags: t.tags.filter(x => !x.inferred) }]))
             try { manifest = manifestOf(counted, ids, entry ? pointSkinsOf(entry, root) : undefined, declared() ?? new Map(), slots() ?? new Map(), values() ?? new Map()) }
             catch (e) { this.error(e instanceof SkinTagError ? e.message : String(e?.message ?? e)) }
+            // NEW (2026-12-03; GEM Shell's Backend/Core/WidgetSkinManifest.cs family): its skin family
+            if (manifest && family()) manifest.family = family()
         },
         manifest: () => manifest,
     }

@@ -1097,6 +1097,18 @@ slots (a card holding several) keep `data-gem-skin-states` on themselves.
 **One binding per state.** The state an element is in is `:data-gem-state`, nothing else: your scoped CSS reads
 `[data-gem-state~="open"]`, not a second `:class="{ open }"`.
 
+#### Widgets sharing skins: `@family`
+
+```css
+@family gem-store;
+```
+
+Widgets in one **skin family** wear each other's skins: on GEM Shell's Skins page, a skin made for one member shows
+under "From the <widget>" on the others' pages, and they wear it as it is, its slots matched by name (a slot one of
+them hasn't: nothing). Changed and saved on another member's page, it becomes a skin of that widget's (still in the
+family). Each widget keeps its own default skin. One family a widget; name it once (a shared library's block names it
+for every widget wearing that library's look: below).
+
 #### Colours the user can change: `@colours`
 
 ```css
@@ -1525,6 +1537,11 @@ import { MediaShelf, LibraryCase } from '@shared/library-ui'
 - An older `import … from '../../shared/x/…'` still builds, with a warning: switch it to `@shared/x`.
 - What every widget should do the same way (hidden files, the listing filter, the clipboard, prefs) is the SDK's,
   not a library's.
+- **A library's look is its widgets'.** A component of a library may hold a `<style skin>` block, as a widget's: every
+  widget importing the library (directly or through another) collects it into its own default skin, so a suite's
+  widgets get one look from one source. Its pictures and fonts are files of the library's folder
+  (`shared/<name>/skin-assets/`). The slots it declares are tagged in the library's templates; the widgets share them,
+  so a skin made for one fits the others: name a skin family there (`@family`, above) to let them wear each other's.
 
 ## Keys
 
