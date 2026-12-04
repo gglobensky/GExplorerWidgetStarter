@@ -175,7 +175,6 @@ const onRowClick = (index: number, event: MouseEvent) => {
   if ((event.target as HTMLElement).closest('.icon-btn')) return
   const track = props.displayQueue[index]
   const realIndex = props.queue.findIndex(t => t.id === track.id)
-  console.log('[ExpandedLayout] Display index:', index, 'Real index:', realIndex)
   emit('row-click', realIndex)
 }
 

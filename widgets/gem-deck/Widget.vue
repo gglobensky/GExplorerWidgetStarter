@@ -569,7 +569,6 @@ function hydrateFromHandle() {
 // ===== LIFECYCLE =====
 
 onMounted(async () => {
-    console.log('[gem-deck] mounted with sourceId:', props.sourceId)
     state.music.addEventListener('play', onMediaPlay)
     state.music.addEventListener('pause', onMediaPause)
     state.music.addEventListener('timeupdate', onTimeUpdate)
@@ -609,9 +608,7 @@ onMounted(async () => {
 
 
 async function onWidgetAction(msg: any) {
-    console.log('[gem-deck] handler fired, sourceId:', props.sourceId)
     if (msg.topic !== 'widget:action') return
-    console.log('[gem-deck] widget:action received', msg.payload)
 
     const { actionId, tokens, args } = msg.payload
     // The selection's audio files and playlists (the host filtered it by the actions'
