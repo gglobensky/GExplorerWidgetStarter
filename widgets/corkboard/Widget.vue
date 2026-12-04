@@ -9,7 +9,7 @@
     In Add widget ▸ Removed (sdk.previewKind() 'removed'): the board when the copy kept one, else its pad (its page).
 -->
 <template>
-    <button v-if="context === 'toolbar'" ref="toolBtn" class="cb-toolbtn" :class="{ open: popOpen }" type="button"
+    <button v-if="context === 'toolbar'" ref="toolBtn" class="cb-toolbtn" data-gem-skin="quick-note" :class="{ open: popOpen }" type="button"
             title="Quick note (GEM Corkboard)" aria-label="Quick note" @click="togglePad">📝</button>
     <template v-else-if="layout === 'wait'"></template>
     <Pad v-else-if="layout === 'pad'" ref="padRef" :config="config" can-board @board="showBoard" />

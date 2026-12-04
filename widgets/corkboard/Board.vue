@@ -10,24 +10,24 @@
 <template>
     <div ref="boardEl" class="cb-board" tabindex="0" aria-label="Board"
          @dblclick="onDbl" @contextmenu="onCtx" @wheel.passive="onWheel" @keydown="onKey" @dragover="onDragOver" @drop="onDrop">
-        <div v-if="group" class="cb-crumbs">
+        <div v-if="group" class="cb-crumbs" data-gem-skin="crumbs">
             <button class="cb-crumb" type="button" data-drop="root" :class="{ 'drop-target': drag?.mode === 'crumb' }"
                     title="Back to the board. Drop a stack here to take it out of the group." @click="desk.leaveGroup()">‹ {{ boardTitle }}</button>
-            <span class="cb-head" :class="'p-' + group.pin"></span>
-            <span class="cb-gtitle">{{ group.name }}</span>
+            <span class="cb-head" data-gem-skin="pin" :class="'p-' + group.pin"></span>
+            <span class="cb-gtitle" data-gem-skin="hand">{{ group.name }}</span>
             <span v-if="groupDue" class="cb-due" :class="'s-' + groupDue.state" :title="'Due ' + groupDue.long">{{ groupDue.short }}</span>
         </div>
 
-        <div v-for="c in cards" :key="c.it.id" class="cb-item" :data-id="c.it.id" :data-kind="c.it.kind"
+        <div v-for="c in cards" :key="c.it.id" class="cb-item" data-gem-skin="card" :data-gem-state="cardState(c)" :data-id="c.it.id" :data-kind="c.it.kind"
              :class="cardClass(c)" :style="cardStyle(c)" tabindex="0" role="button" :aria-label="ariaOf(c.it)"
              :title="c.look !== 'full' ? desk.labelOf(c.it) : ''"
              @pointerdown="down($event, c.it)" @keydown.enter.prevent="openItem(c.it)" @keydown.space.prevent="openItem(c.it)">
             <template v-if="c.it.kind === 'stack'">
-                <div class="cb-paper">
-                    <template v-if="c.look === 'tiny'"><span class="cb-ini">{{ initials(c.it.name) }}</span></template>
-                    <div v-else-if="c.look === 'title'" class="cb-ttl">{{ c.it.name }}</div>
+                <div class="cb-paper" data-gem-skin="note" :data-gem-value="c.it.notes.length">
+                    <template v-if="c.look === 'tiny'"><span class="cb-ini" data-gem-skin="hand">{{ initials(c.it.name) }}</span></template>
+                    <div v-else-if="c.look === 'title'" class="cb-ttl" data-gem-skin="hand">{{ c.it.name }}</div>
                     <template v-else>
-                        <div class="cb-tape">{{ c.it.name }}</div>
+                        <div class="cb-tape" data-gem-skin="tape">{{ c.it.name }}</div>
                         <div class="cb-ptitle"><span v-if="c.it.numbered && top(c.it).num" class="cb-pnum">#{{ top(c.it).num }}</span> {{ noteLabel(top(c.it)) || 'Empty note' }}</div>
                         <div class="cb-pprev">
                             <div v-for="(l, i) in previewLines(c.it, c.h)" :key="i" :class="{ d: l.done }">{{ l.text }}</div>
@@ -39,32 +39,32 @@
                 <div v-if="c.it.flags.length" class="cb-flags">
                     <span v-for="f in c.it.flags" :key="f" class="cb-flag" :style="{ '--fc': `var(--cb-fl-${f})` }" :title="FLAG_NAMES[f]"></span>
                 </div>
-                <span v-if="dueOf(c.it)" class="cb-spin"><span class="cb-head p-red"></span><span class="cb-due" :class="'s-' + dueOf(c.it)!.state">{{ dueOf(c.it)!.short }}</span></span>
+                <span v-if="dueOf(c.it)" class="cb-spin"><span class="cb-head p-red" data-gem-skin="pin"></span><span class="cb-due" :class="'s-' + dueOf(c.it)!.state">{{ dueOf(c.it)!.short }}</span></span>
                 <span v-if="'rect' in c.it.place" class="cb-resize" title="Drag to make it bigger or smaller"
                       @pointerdown.stop="resizeDown($event, c.it)"></span>
             </template>
             <template v-else-if="c.it.kind === 'photo'">
-                <div class="cb-print" :style="printStyle(c, c.it)">
+                <div class="cb-print" data-gem-skin="print" :style="printStyle(c, c.it)">
                     <div class="cb-pimg"><img :src="c.it.url" alt="" draggable="false" /><svg v-ink="c.it.ink" :viewBox="`0 0 1000 ${Math.round(1000 * c.it.h / Math.max(1, c.it.w))}`" preserveAspectRatio="none" aria-hidden="true"></svg></div>
-                    <div v-if="c.look === 'full' && c.it.caption" class="cb-pcap">{{ c.it.caption }}</div>
-                    <span class="cb-head cb-ppin p-red"></span>
+                    <div v-if="c.look === 'full' && c.it.caption" class="cb-pcap" data-gem-skin="hand">{{ c.it.caption }}</div>
+                    <span class="cb-head cb-ppin p-red" data-gem-skin="pin"></span>
                     <span v-if="'rect' in c.it.place" class="cb-resize" title="Drag to make it bigger or smaller (it keeps its shape)"
                           @pointerdown.stop="resizeDown($event, c.it)"></span>
                 </div>
             </template>
             <template v-else>
                 <div class="cb-gpapers">
-                    <span v-for="(col, i) in groupColors(c.it)" :key="i" class="cb-gp" :class="'c-' + col" :style="{ '--r': [-7, 6, -2][i] + 'deg', '--dx': [-8, 8, 0][i] + 'px', '--dy': [5, 2, -2][i] + 'px' }"></span>
+                    <span v-for="(col, i) in groupColors(c.it)" :key="i" class="cb-gp" data-gem-skin="group-paper" :class="'c-' + col" :style="{ '--r': [-7, 6, -2][i] + 'deg', '--dx': [-8, 8, 0][i] + 'px', '--dy': [5, 2, -2][i] + 'px' }"></span>
                 </div>
-                <div v-if="c.look !== 'tiny'" class="cb-gcard"><div class="cb-gname">{{ c.it.name }}</div><div class="cb-gmeta">{{ members(c.it) }} stack{{ members(c.it) === 1 ? '' : 's' }}</div></div>
-                <span class="cb-gpin" :class="'p-' + c.it.pin"><span class="cb-head"></span><span v-if="dueOf(c.it) && c.look !== 'tiny'" class="cb-due" :class="'s-' + dueOf(c.it)!.state">{{ dueOf(c.it)!.short }}</span></span>
+                <div v-if="c.look !== 'tiny'" class="cb-gcard" data-gem-skin="group-card"><div class="cb-gname" data-gem-skin="hand">{{ c.it.name }}</div><div class="cb-gmeta">{{ members(c.it) }} stack{{ members(c.it) === 1 ? '' : 's' }}</div></div>
+                <span class="cb-gpin" :class="'p-' + c.it.pin"><span class="cb-head" data-gem-skin="pin"></span><span v-if="dueOf(c.it) && c.look !== 'tiny'" class="cb-due" :class="'s-' + dueOf(c.it)!.state">{{ dueOf(c.it)!.short }}</span></span>
                 <span v-if="c.look === 'tiny'" class="cb-badge">{{ members(c.it) }}</span>
             </template>
         </div>
 
-        <div v-if="!items.length" class="cb-empty">{{ group ? 'Drop stacks on the pin, or double-click to add one here' : 'Double-click anywhere to start a note' }}</div>
+        <div v-if="!items.length" class="cb-empty" data-gem-skin="hand">{{ group ? 'Drop stacks on the pin, or double-click to add one here' : 'Double-click anywhere to start a note' }}</div>
 
-        <div v-if="pageCount > 1 || drag" class="cb-pager" role="group" aria-label="Pages">
+        <div v-if="pageCount > 1 || drag" class="cb-pager" data-gem-skin="pager" role="group" aria-label="Pages">
             <button class="cb-parr" type="button" aria-label="Previous page" :disabled="page <= 0" @click="flip(-1)">‹</button>
             <template v-if="dots <= 8">
                 <button v-for="i in dots" :key="i" class="cb-pdot" type="button" :data-page="i - 1"
@@ -359,7 +359,40 @@ function down(e: PointerEvent, it: Item) {
     }
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel)
 }
-function finish(it: Item) { it.z = ++desk.d.value.z; it.tilt = rndTilt(); desk.save() }
+function finish(it: Item) { it.z = ++desk.d.value.z; it.tilt = rndTilt(); desk.save(); mark(it.id, 'settling', 450) }
+
+// ── 0.6.0: motion (the skin's: BoardApp.vue's <style skin>; here only which moment each card is in) ─────────
+// placed: it has just come onto this page of this view (pinned, made, brought back by Undo); settling: just dropped
+// after a drag; removing: being taken off (the store waits for it: desk.leaving); turn-next / turn-prev: the page
+// has just turned. Nothing of it changes where anything is; with "reduce motion" GEM Shell plays none of it.
+const motion = ref(new Map<string, string>())
+function mark(id: string, state: string, ms: number) {
+    const m = new Map(motion.value); m.set(id, state); motion.value = m
+    setTimeout(() => {
+        if (motion.value.get(id) !== state) return
+        const n = new Map(motion.value); n.delete(id); motion.value = n
+    }, ms)
+}
+const turning = ref('')
+let turningT: ReturnType<typeof setTimeout> | undefined
+function cardState(c: Card): string | undefined {
+    const s = [drag.value?.id === c.it.id && drag.value.moved ? 'lifted' : '', motion.value.get(c.it.id) ?? '',
+        desk.leaving.value.has(c.it.id) ? 'removing' : '', turning.value].filter(Boolean)
+    return s.length ? s.join(' ') : undefined
+}
+/** What this view's page showed last: a card that wasn't there has just arrived (not on a page turned to, nor another view). */
+let shownView = '', shownPage = -1, shown = new Set<string>()
+watch(() => [desk.d.value.board, desk.d.value.group, page.value, cards.value.map(c => c.it.id).join('|')] as const, ([board, grp, p, ids]) => {
+    const view = `${board}:${grp ?? ''}`, now = new Set(ids ? ids.split('|') : [])
+    if (view === shownView && p !== shownPage && shownPage >= 0) {
+        turning.value = p > shownPage ? 'turn-next' : 'turn-prev'
+        if (turningT) clearTimeout(turningT)
+        turningT = setTimeout(() => { turning.value = '' }, 360)
+    } else if (view === shownView && p === shownPage) {
+        for (const id of now) if (!shown.has(id) && drag.value?.id !== id) mark(id, 'placed', 1000)
+    }
+    shownView = view; shownPage = p; shown = now
+}, { flush: 'post', immediate: true })
 
 // ── Resizing a stack or a picture (its corner) ─────────────────────────────
 /**

@@ -1,6 +1,6 @@
 <!-- widgets/corkboard/dialogs/DueDialog.vue: "Pick a date…" for a stack or a group (a centred popover). -->
 <template>
-    <form class="cb-dlg" @submit.prevent="save">
+    <form class="cb-dlg" data-gem-skin="dialog" @submit.prevent="save">
         <input ref="dateEl" v-model="d" type="date" aria-label="Due date" />
         <div class="cb-row"><span class="cb-sp"></span>
             <button class="cb-btn" type="button" @click="close()">Cancel</button>

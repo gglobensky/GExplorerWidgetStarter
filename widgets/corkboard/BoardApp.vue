@@ -6,10 +6,10 @@
 -->
 <template>
     <div ref="rootEl" class="cb-root" :class="['surf-' + (board?.surface ?? 'cork'), { narrow }]" tabindex="-1" @paste="onPaste">
-        <div class="cb-bar">
+        <div class="cb-bar" data-gem-skin="bar">
             <button ref="boardBtn" class="cb-boardchip" type="button" :title="`Boards (${desk.d.value.boards.length})`" @click="boardMenu">
                 <span class="cb-bsw" :class="'surf-' + board?.surface"></span>
-                <span class="cb-bt">{{ board?.title || 'Untitled board' }}</span>
+                <span class="cb-bt" data-gem-skin="hand">{{ board?.title || 'Untitled board' }}</span>
                 <span v-if="due" class="cb-bdue" :title="`${due} due today or late`">{{ due }}</span>
                 <span class="cb-caret">▾</span>
             </button>
@@ -33,6 +33,7 @@
             <button ref="moreBtn" class="cb-ib" type="button" title="More" aria-label="More" @click="appMenu">⋯</button>
         </div>
         <div class="cb-main">
+            <i class="cb-surface" data-gem-skin="board" aria-hidden="true"></i>
             <template v-if="desk.ready.value">
                 <StackView v-if="focusedId" ref="stackView" :key="focusedId" />
                 <template v-else>
@@ -463,3 +464,108 @@ onBeforeUnmount(() => { if (closeT) clearTimeout(closeT); offs.forEach(f => f())
 
 <!-- not scoped: the dialogs (GEM Shell popovers) use the same cb-* classes -->
 <style src="./corkboard.css"></style>
+
+<style skin>
+/* 0.6.0 (2026-12-04; GEM Shell's claude/corkboard-conversion-design.md): the Corkboard's look, its default skin: the
+   board's surface, the bar, the stacks (paper and tape), the pictures (prints), the groups, the pins, the handwriting
+   (Caveat) and the motion. The board's surface, a paper's and a pin's colours are the user's choices (data colours: the
+   widget hands them over); paper stays paper-coloured in every theme. The open stack, the picture view, the pad and the
+   dialogs keep their own controls and look (areas; corkboard.css). */
+@font-face {
+    font-family: "Caveat";
+    src: url(skin-assets/Caveat-VariableFont_wght.ttf) format("truetype");
+    font-weight: 400 700;
+    -gem-license: "SIL Open Font License 1.1";
+    -gem-license-url: "https://openfontlicense.org";
+    -gem-copyright: "Copyright 2014 The Caveat Project Authors";
+}
+
+@colours frame "The board's frame" {
+    text "Text": theme(fg);
+    muted "Quiet text": theme(muted);
+    chrome "Bar": fill theme(bg);
+    field "Fields": fill theme(surface1);
+    line "Lines": decor theme(border);
+    accent "Accent": control theme(accent);
+}
+@colours board "The board" {
+    surface "Surface": data;
+    fleck "Surface flecks": data;
+    light "Surface light": data;
+    paper "Paper": data;
+    pin "Pin": data;
+}
+
+@slot board "Board surface";
+@slot bar "Top bar" controls(own);
+@slot card "Things on the board" states(lifted "Picked up", placed "Just placed", settling "Just dropped", removing "Being taken off", turn-next "Page turned on", turn-prev "Page turned back");
+@slot note "Stacks";
+@slot tape "Stack names";
+@slot print "Pictures";
+@slot group-paper "Groups' papers";
+@slot group-card "Groups' cards";
+@slot pin "Pins";
+@slot hand "Handwriting";
+@slot tab "A stack's tabs";
+@slot crumbs "Group bar" controls(own);
+@slot pager "Pages" controls(own);
+@slot stack "An open stack" controls(own);
+@slot photo "A picture, open" controls(own);
+@slot pad "The pad" controls(own);
+@slot dialog "Dialogs" controls(own);
+@slot quick-note "Quick note button";
+
+board {
+    background-color: var(--my-surface);
+    background-image: radial-gradient(circle at 30% 40%, var(--my-fleck) 0px 1px, transparent 1.6px) 0 0 / 9px 11px,
+        radial-gradient(circle at 70% 70%, var(--my-light) 0px 1px, transparent 1.6px) 0 0 / 13px 7px,
+        radial-gradient(circle at 50% 10%, var(--my-fleck) 0px 0.8px, transparent 1.4px) 0 0 / 17px 19px;
+}
+bar { background-color: var(--my-chrome); border-bottom: 1px solid var(--my-line); }
+
+note { background-color: var(--my-paper); background-image: linear-gradient(135deg, transparent 86%, #00000012); box-shadow: 0 1px 1px #0000001f, 0 9px 14px -9px #1e120661; }
+note:lifted { box-shadow: 0 20px 30px -12px #1e120661; }
+tape { background-color: #ffffff94; box-shadow: 0 1px 1px #00000012; font-family: "Caveat"; -gem-text-size: 112%; }
+print { background-color: #fbfaf6; box-shadow: 0 1px 1px #0000001f, 0 6px 14px -6px #1e120661; transform-origin: 50% 0%; }
+print:lifted { box-shadow: 0 20px 30px -12px #1e120661; }
+group-paper { background-color: var(--my-paper); box-shadow: 0 1px 2px #00000033, 0 6px 10px -6px #1e120661; }
+group-card { background-color: #f7f5ef; box-shadow: 0 1px 2px #0000002e; }
+pin { background-color: var(--my-pin); background-image: radial-gradient(circle at 35% 30%, #ffffffbf 0% 16%, transparent 24%); border-radius: 50%; box-shadow: 0 2px 3px #00000061; }
+hand { font-family: "Caveat"; -gem-text-size: 112%; }
+
+/* Motion: a picture pinned drops on the board, its pin pressed in, and swings once on it; a stack made lands; a note
+   added nudges its stack; a card dropped settles; one taken off loses its pin and lifts away; turning the page slides
+   them in; a new tab slides into its stack. */
+@keyframes cb-drop { from { translate: 0px -16px; scale: 108%; opacity: 0%; } 55% { translate: 0px 2px; scale: 99%; opacity: 100%; } to { translate: 0px 0px; scale: 100%; } }
+@keyframes cb-swing { from { rotate: 4deg; } 35% { rotate: -2.5deg; } 65% { rotate: 1.2deg; } 85% { rotate: -0.4deg; } to { rotate: 0deg; } }
+@keyframes cb-pin-in { from { translate: 0px -6px; scale: 150%; opacity: 0%; } 70% { translate: 0px 0px; scale: 90%; opacity: 100%; } to { scale: 100%; } }
+@keyframes cb-nudge { from { translate: 0px -3px; rotate: -1.5deg; } 50% { rotate: 1deg; } to { translate: 0px 0px; rotate: 0deg; } }
+@keyframes cb-settle { from { translate: 0px -3px; rotate: 0deg; } 45% { translate: 0px 1px; rotate: 1.6deg; } 75% { rotate: -0.6deg; } to { translate: 0px 0px; rotate: 0deg; } }
+@keyframes cb-lift-off { to { translate: 0px -14px; scale: 104%; opacity: 0%; } }
+@keyframes cb-pin-out { to { translate: 0px -10px; scale: 130%; opacity: 0%; } }
+@keyframes cb-from-next { from { translate: 40px 0px; opacity: 0%; } to { translate: 0px 0px; opacity: 100%; } }
+@keyframes cb-from-prev { from { translate: -40px 0px; opacity: 0%; } to { translate: 0px 0px; opacity: 100%; } }
+@keyframes cb-tab-in { from { translate: 8px 0px; opacity: 30%; } to { translate: 0px 0px; opacity: 100%; } }
+
+note:placed { animation: cb-drop 380ms ease-out; }
+print:placed { animation: cb-drop 380ms ease-out, cb-swing 620ms ease-out 340ms; }
+group-paper:placed { animation: cb-drop 380ms ease-out; }
+group-card:placed { animation: cb-drop 380ms ease-out; }
+pin:placed { animation: cb-pin-in 260ms ease-out 300ms both; }
+note:changed { animation: cb-nudge 320ms ease-out; }
+card:settling { animation: cb-settle 420ms ease-out; }
+note:removing { animation: cb-lift-off 260ms ease-in forwards; }
+print:removing { animation: cb-lift-off 260ms ease-in forwards; }
+group-paper:removing { animation: cb-lift-off 260ms ease-in forwards; }
+group-card:removing { animation: cb-lift-off 260ms ease-in forwards; }
+pin:removing { animation: cb-pin-out 140ms ease-in forwards; }
+note:turn-next { animation: cb-from-next 300ms ease-out; }
+note:turn-prev { animation: cb-from-prev 300ms ease-out; }
+print:turn-next { animation: cb-from-next 300ms ease-out; }
+print:turn-prev { animation: cb-from-prev 300ms ease-out; }
+group-paper:turn-next { animation: cb-from-next 300ms ease-out; }
+group-paper:turn-prev { animation: cb-from-prev 300ms ease-out; }
+group-card:turn-next { animation: cb-from-next 300ms ease-out; }
+group-card:turn-prev { animation: cb-from-prev 300ms ease-out; }
+tab:arrived { animation: cb-tab-in 200ms ease-out; }
+</style>

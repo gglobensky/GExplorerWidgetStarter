@@ -389,7 +389,20 @@ export function createDesk(sdk: WidgetSdk, copyId?: string) {
         else s.active = s.notes[Math.min(i, s.notes.length - 1)]
         save(); told('Note deleted', true)
     }
-    function deleteStack(s: Stack) {
+    // ── 0.6.0: taken off the board after a moment (its card plays the skin's "removing": the pin out, the card lifted
+    // away), so the board doesn't just drop it. With "reduce motion" at once. Undo is as before.
+    const leaving = ref(new Set<string>())
+    function takeOff(id: string, then: () => void) {
+        if (leaving.value.has(id)) return
+        if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) { then(); return }
+        leaving.value = new Set(leaving.value).add(id)
+        setTimeout(() => {
+            const s = new Set(leaving.value); s.delete(id); leaving.value = s
+            then()
+        }, 280)
+    }
+    function deleteStack(s: Stack) { takeOff(s.id, () => deleteStackNow(s)) }
+    function deleteStackNow(s: Stack) {
         snapshot()
         d.value.stacks = d.value.stacks.filter(x => x !== s)
         s.notes.forEach(forgetNote)
@@ -438,7 +451,8 @@ export function createDesk(sdk: WidgetSdk, copyId?: string) {
         if (d.value.group === g.id) d.value.group = null
         save(); told(`Ungrouped “${g.name}”`, true)
     }
-    function deleteGroup(g: Group) {
+    function deleteGroup(g: Group) { takeOff(g.id, () => deleteGroupNow(g)) }
+    function deleteGroupNow(g: Group) {
         snapshot()
         for (const s of d.value.stacks.filter(x => x.group === g.id)) s.notes.forEach(forgetNote)
         d.value.stacks = d.value.stacks.filter(x => x.group !== g.id)
@@ -538,7 +552,8 @@ export function createDesk(sdk: WidgetSdk, copyId?: string) {
     function openPhoto(id: string) { const p = photoById(id); if (!p) return; p.z = ++d.value.z; d.value.photo = id; save() }
     function closePhoto() { d.value.photo = null; save() }
     function setCaption(p: Photo, text: string) { p.caption = text.replace(/\s+/g, ' ').slice(0, PHOTO_CAPTION_MAX); save() }
-    function deletePhoto(p: Photo) {
+    function deletePhoto(p: Photo) { takeOff(p.id, () => deletePhotoNow(p)) }
+    function deletePhotoNow(p: Photo) {
         snapshot()
         d.value.photos = d.value.photos.filter(x => x !== p)
         if (d.value.photo === p.id) d.value.photo = null
@@ -552,7 +567,7 @@ export function createDesk(sdk: WidgetSdk, copyId?: string) {
     const learned = (id: string) => (d.value.learned[id] ?? 0) >= 3
 
     return {
-        d, ready, geo, tick, load, save, flush, snapshot, told,
+        d, ready, geo, tick, load, save, flush, snapshot, told, leaving,
         missing, noteEdited, onNoteEdited, release,
         board, focused, openGroupObj, stackById, groupById, photoById, itemById, viewStacks, viewGroups, viewPhotos, viewItems, activeNote,
         openPhotoObj, addPhoto, openPhoto, closePhoto, setCaption, deletePhoto, labelOf,

@@ -7,13 +7,13 @@
     note opened are this copy's (its view), kept after a restart.
 -->
 <template>
-    <div ref="rootEl" class="cb-pad" :class="{ torn: tearing, opened: !!opened, 'in-pop': inPop }" @keydown="onKey">
+    <div ref="rootEl" class="cb-pad" data-gem-skin="pad" :class="{ torn: tearing, opened: !!opened, 'in-pop': inPop }" @keydown="onKey">
         <div class="cb-pad-bar">
             <template v-if="opened">
                 <button class="cb-ib" type="button" title="Back to my page" aria-label="Back to my page" @click="closeOpened()">←</button>
-                <span class="cb-pad-where" :title="opened.where">{{ opened.where }}</span>
+                <span class="cb-pad-where" data-gem-skin="hand" :title="opened.where">{{ opened.where }}</span>
             </template>
-            <span v-else class="cb-pad-where">Quick note</span>
+            <span v-else class="cb-pad-where" data-gem-skin="hand">Quick note</span>
             <span class="cb-sp"></span>
             <button ref="openBtn" class="cb-ib" type="button" title="Open a note of any board here" aria-label="Open a note" @click="openMenu">▤</button>
             <button v-if="canBoard" class="cb-ib" type="button" title="Show the full board here" aria-label="Show the full board" @click="emit('board')">▦</button>

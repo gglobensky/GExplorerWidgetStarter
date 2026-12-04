@@ -1,6 +1,6 @@
 <!-- widgets/corkboard/dialogs/GroupDialog.vue: a group's name and its pin's due date (a centred popover). -->
 <template>
-    <form class="cb-dlg" @submit.prevent="save">
+    <form class="cb-dlg" data-gem-skin="dialog" @submit.prevent="save">
         <label class="cb-fl">Name
             <input ref="nameEl" v-model="n" type="text" maxlength="40" placeholder="Release 1.0" />
         </label>

@@ -8,9 +8,9 @@
       - The caption is written under it, as on the print. Esc or ✕: back to the board.
 -->
 <template>
-    <section ref="rootEl" class="cb-photo" tabindex="-1" aria-label="Picture" @keydown="onKey" @keyup="onKeyUp">
+    <section ref="rootEl" class="cb-photo" data-gem-skin="photo" tabindex="-1" aria-label="Picture" @keydown="onKey" @keyup="onKeyUp">
         <header class="cb-ph-head">
-            <input ref="capEl" class="cb-ph-cap" type="text" :value="photo.caption" placeholder="Write a caption" aria-label="Caption"
+            <input ref="capEl" class="cb-ph-cap" data-gem-skin="hand" type="text" :value="photo.caption" placeholder="Write a caption" aria-label="Caption"
                    :maxlength="PHOTO_CAPTION_MAX" spellcheck="true" @input="onCaption" @keydown.escape.stop.prevent="capEl?.blur()" @keydown.enter.prevent="capEl?.blur()" />
             <span class="cb-sp"></span>
             <div class="cb-zoom" role="group" aria-label="Zoom">

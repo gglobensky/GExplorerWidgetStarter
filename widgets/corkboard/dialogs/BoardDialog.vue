@@ -1,6 +1,6 @@
 <!-- widgets/corkboard/dialogs/BoardDialog.vue: a new board, or this one renamed / recoloured (a centred popover). -->
 <template>
-    <form class="cb-dlg" @submit.prevent="save">
+    <form class="cb-dlg" data-gem-skin="dialog" @submit.prevent="save">
         <label class="cb-fl">Title, if you want one
             <input ref="titleEl" v-model="t" type="text" maxlength="40" placeholder="Untitled board" />
         </label>

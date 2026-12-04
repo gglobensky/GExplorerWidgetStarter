@@ -2,7 +2,7 @@
      The open stack's ⋯ (a popover under the button): name, colour, paper, numbering, flags, due date, export,
      delete. What the right-click menu offers too, for a left click. -->
 <template>
-    <div class="cb-panel">
+    <div class="cb-panel" data-gem-skin="dialog">
         <label class="cb-fl">Stack name
             <input v-model="name" type="text" maxlength="40" @input="setName" />
         </label>

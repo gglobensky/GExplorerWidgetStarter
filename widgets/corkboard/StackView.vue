@@ -9,15 +9,15 @@
       Esc: back to the board (or the group).
 -->
 <template>
-    <div ref="rootEl" class="cb-focus" :class="{ compact }" @keydown="onKey">
+    <div ref="rootEl" class="cb-focus" data-gem-skin="stack" :class="{ compact }" @keydown="onKey">
         <nav v-if="!compact" class="cb-dock" aria-label="Stacks">
             <button class="cb-dk-back" type="button" :title="group ? 'Back to the group (Esc)' : 'Back to the board (Esc)'" aria-label="Back" @click="desk.closeStack()">▦</button>
-            <button v-for="x in dockStacks" :key="x.id" class="cb-dicon" :class="['c-' + x.color, { on: x.id === stack.id }]" :data-id="x.id"
+            <button v-for="x in dockStacks" :key="x.id" class="cb-dicon" data-gem-skin="hand" :class="['c-' + x.color, { on: x.id === stack.id }]" :data-id="x.id"
                     type="button" :title="x.name" :aria-label="`${x.name}, ${x.notes.length} notes`" :style="{ '--tilt': x.tilt + 'deg' }"
                     @click="desk.openStack(x.id)" @contextmenu.prevent="dockCtx($event, x)">
                 {{ initials(x.name) }}<span class="cb-badge">{{ x.notes.length }}</span>
                 <span v-if="x.flags.length" class="cb-flags"><span v-for="f in x.flags" :key="f" class="cb-flag" :style="{ '--fc': `var(--cb-fl-${f})` }"></span></span>
-                <span v-if="x.due" class="cb-head p-red"></span>
+                <span v-if="x.due" class="cb-head p-red" data-gem-skin="pin"></span>
             </button>
             <button class="cb-dk-add" type="button" title="New stack. Drop a tab here to move a note into a new stack." aria-label="New stack" @click="newStack">＋</button>
         </nav>
@@ -26,10 +26,10 @@
             <div class="cb-sheetwrap" :class="['c-' + stack.color, 'paper-' + stack.paper]">
                 <section class="cb-sheet" aria-label="Note" @contextmenu="onSheetCtx">
                     <header class="cb-sh-head">
-                        <span ref="nameEl" class="cb-sh-name" title="Double-click to rename" @dblclick="rename">{{ stack.name }}</span>
+                        <span ref="nameEl" class="cb-sh-name" data-gem-skin="hand" title="Double-click to rename" @dblclick="rename">{{ stack.name }}</span>
                         <span v-if="stack.numbered && note.num" class="cb-sh-num">#{{ note.num }}</span>
                         <span class="cb-sh-pos">{{ index + 1 }}/{{ stack.notes.length }}</span>
-                        <button v-if="note.title" class="cb-sh-note" type="button" title="The note's title (on its tab): click to change it" @click="titleNote(note.id)">{{ note.title }}</button>
+                        <button v-if="note.title" class="cb-sh-note" data-gem-skin="hand" type="button" title="The note's title (on its tab): click to change it" @click="titleNote(note.id)">{{ note.title }}</button>
                         <span class="cb-chips">
                             <button v-for="f in stack.flags" :key="f" class="cb-chip" type="button" :style="{ '--fc': `var(--cb-fl-${f})` }" :title="FLAG_NAMES[f] + ': click for the stack’s options'" @click="panel"><span class="cb-fd"></span><span class="cb-cl">{{ FLAG_NAMES[f] }}</span></button>
                             <button v-if="due" class="cb-chip" :class="'s-' + due.state" type="button" :title="'Due ' + due.long + ': click for the stack’s options'" @click="panel"><span class="cb-head p-red"></span><span class="cb-cl">{{ due.short }}</span></button>
@@ -55,7 +55,7 @@
                     </footer>
                 </section>
                 <nav ref="tabsEl" class="cb-tabs" :class="{ numbered: stack.numbered }" aria-label="Notes in this stack">
-                    <button v-for="(id, i) in stack.notes" :key="id" class="cb-tab" :class="{ on: id === stack.active, lifting: tabDrag?.id === id, 'ins-before': tabDrag?.ins === i }"
+                    <button v-for="(id, i) in stack.notes" :key="id" :data-gem-key="id" class="cb-tab" data-gem-skin="tab" :class="{ on: id === stack.active, lifting: tabDrag?.id === id, 'ins-before': tabDrag?.ins === i }"
                             type="button" :data-note="id" :title="titleOf(id) + ' (double-click: its title)'" @pointerdown="tabDown($event, id)" @dblclick="titleNote(id)" @contextmenu.prevent="tabCtx($event, id)">
                         <span class="cb-tn">{{ stack.numbered && notes[id]?.num ? '#' + notes[id].num : i + 1 }}</span>
                         <span class="cb-tl">{{ titleOf(id) }}</span>

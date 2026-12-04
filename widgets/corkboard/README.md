@@ -2,6 +2,21 @@
 
 Sticky notes on a cork board, for the GEM Shell grid (a quarter of the screen or less) and the sidebar.
 
+**0.6.0 (2026-12-04): its look as a skin, more motion** (GEM Shell's `claude/corkboard-conversion-design.md`)
+- **The board's look is GEM Shell's skin** (`BoardApp.vue`'s `<style skin>`, the default skin): the surface (a layer,
+  `.cb-surface`, fading with Widget backgrounds), the bar, the stacks (their paper and tape), the pictures (the
+  prints), the groups, the pins. Each is on the Skins page; Customize has the frame's colours (the theme's). The board's
+  surface, a paper's and a pin's colours stay your choices (data colours the skin paints with); paper stays
+  paper-coloured in every theme.
+- **Handwriting in Caveat** (SIL OFL 1.1, `skin-assets/`, carried by the skin): it was Windows' Ink Free / Segoe
+  Print, which a skin can't carry and Linux doesn't have.
+- **Motion** (the skin's; nothing with "reduce motion"): a picture pinned drops onto the board, its pin pressed in, and
+  swings once on it; a new stack lands; a note added nudges its stack; a card dropped after a drag settles; one taken
+  off loses its pin and lifts away (the store takes it off 0.28 s later: `desk.leaving`); turning the page slides the
+  cards in; a new tab slides into the open stack.
+- The open stack, the picture view, the pad and the dialogs keep their own controls and look (areas: `corkboard.css`).
+- The chrome's colours are the skin's (`var(--my-text)`, `--my-accent`…: the `--cb-fg` / `--cb-accent` aliases are gone).
+
 **0.5.0 (2026-11-22): the pad, and every copy in step**
 - **A quick-note pad** (`Pad.vue`): a small notepad you tear pages from.
   - **Sidebar:** the pad (📝) by default; the header's layout button switches to the **full board** (▦), and the pad's ▦ too. The full board in the sidebar has a height of its own now (it showed only its bar: the sidebar sizes a widget to its content, and the board has none of its own).
