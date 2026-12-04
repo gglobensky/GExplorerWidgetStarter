@@ -11,7 +11,10 @@
 //   - slot `behind`: behind the box, in its frame (a disc sliding out);
 //   - slot `overlay`: over the whole page (a picture shown big).
 // The Game Shop uses it (0.5.0); the Video Club keeps its own LibraryDetail for now and can move onto it.
+// 4.4.0 (2026-12-04): the box has volume: its front and back stand apart by its thickness (depth: a share of its
+// width), its spine (the title down it) and opening edge between them, so turning it over turns a box.
 import { computed, ref, watch } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import ArtworkFrame from './ArtworkFrame.vue'
 import type { LibraryItem } from './types'
 
@@ -23,7 +26,9 @@ const props = withDefaults(defineProps<{
   flipped?: boolean
   /** The box's shape: 2/3 (a DVD, a big box). */
   ratio?: number
-}>(), { flipped: false, ratio: 2 / 3 })
+  /** 4.4.0: the box's thickness, a share of its width (a DVD 0.1, a PC big box 0.2). */
+  depth?: number
+}>(), { flipped: false, ratio: 2 / 3, depth: 0.1 })
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'update:flipped', value: boolean): void
@@ -46,6 +51,10 @@ let revision = 0
  * only used when the art can't be read in time (FALLBACK_MS) or at all, instead of first, for one frame or more.
  */
 const sampled = new Map<string, Palette>()
+/** 4.4.0: the box's width (its thickness follows it). */
+const stage = ref<HTMLElement | null>(null)
+const stageWidth = ref(0)
+observeSize(stage, size => { stageWidth.value = size.width })
 const FALLBACK_MS = 220
 let fallbackTimer: ReturnType<typeof setTimeout> | undefined
 const style = computed(() => ({
@@ -53,6 +62,7 @@ const style = computed(() => ({
   '--store-accent': palette.value.accent,
   '--store-text': palette.value.text,
   '--glu-sd-ratio': String(props.ratio),
+  ...(stageWidth.value ? { '--glu-sd-thick': `${Math.max(6, Math.round(stageWidth.value * props.depth))}px` } : {}),
 }))
 
 function hash(value: string) {
@@ -126,7 +136,7 @@ function flip() { emit('update:flipped', !props.flipped) }
       <aside class="glu-sd-controls" aria-label="Controls"><slot name="controls" /></aside>
       <div class="glu-sd-wrap">
         <slot name="behind" />
-        <div class="glu-sd-stage">
+        <div ref="stage" class="glu-sd-stage">
           <button
             type="button"
             class="glu-sd-case"
@@ -140,6 +150,8 @@ function flip() { emit('update:flipped', !props.flipped) }
               <slot name="front" />
             </span>
             <span class="glu-sd-face glu-sd-back"><slot name="back" /></span>
+            <span class="glu-sd-spine" aria-hidden="true"><b>{{ item.title }}</b></span>
+            <span class="glu-sd-edge" aria-hidden="true"></span>
           </button>
           <slot name="stage" />
         </div>

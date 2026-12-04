@@ -18,7 +18,7 @@
 .gl-search input::placeholder { color:var(--glu-muted); }
 .gl-search button { padding:0; line-height:1; border:0; color:var(--glu-muted); background:transparent; cursor:pointer; font-size:17px; }
 .gl-tools { display:flex; justify-self:end; align-items:center; gap:7px; }
-.gl-activity { display:flex; flex:0 0 auto; align-items:center; gap:7px; min-height:22px; padding:3px 16px; color:var(--glu-muted); background:#0b1117; font-size:10px; }
+.gl-activity { position:absolute; z-index:8; right:0; bottom:0; left:0; display:flex; align-items:center; gap:7px; min-height:22px; padding:3px 16px; border-top:1px solid #ffffff10; color:var(--glu-muted); background:#0b1117e6; font-size:10px; }   /* 0.24.1: over the shelves at the foot (in the flow, appearing for a moment pushed them down and back: the jerk opening a game) */
 .gl-activity>span { color:var(--glu-accent); animation:gl-spin 900ms linear infinite; }
 
 /* The shop */

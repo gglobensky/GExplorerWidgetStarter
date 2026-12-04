@@ -474,3 +474,14 @@ button.glu-sd-rating:hover,button.glu-sd-rating:focus-visible { border-color:var
 .glu-case-video .glu-case-spine b { font-size:6px; }
 .glu-case-top { position:absolute; top:calc(-1 * var(--glu-case-thick)); left:0; display:block; width:100%; height:var(--glu-case-thick); backface-visibility:hidden; transform:rotateX(90deg); transform-origin:50% 100%; pointer-events:none; }
 @media (prefers-reduced-motion:reduce) { .glu-case-box { transition:none; } }
+/* ── 4.4.0: the store page's box has volume (Guillaume: "while it spins it looks like it has volume") ─────────────────
+   Its front and back stand apart by its thickness (--glu-sd-thick: StoreDetail's measure of the box times its depth),
+   its spine (the title printed down it, in the box's colours) and its opening edge join them: turned over, it's a box
+   turning, not a card. */
+.glu-sd-case { --glu-sd-thick:24px; }
+.glu-sd-front { transform:translateZ(calc(var(--glu-sd-thick) / 2)); }
+.glu-sd-back { transform:rotateY(180deg) translateZ(calc(var(--glu-sd-thick) / 2)); }
+.glu-sd-spine, .glu-sd-edge { position:absolute; top:0; bottom:0; left:calc(var(--glu-sd-thick) / -2); display:flex; width:var(--glu-sd-thick); align-items:center; justify-content:center; overflow:hidden; border-radius:4px; backface-visibility:hidden; -webkit-backface-visibility:hidden; pointer-events:none; }
+.glu-sd-spine { color:var(--store-text); background:linear-gradient(90deg,color-mix(in srgb,var(--store-base) 50%,#000),var(--store-base) 50%,color-mix(in srgb,var(--store-base) 50%,#000)); box-shadow:inset 0 0 0 1px #0008; transform:rotateY(-90deg); }
+.glu-sd-spine b { overflow:hidden; max-height:90%; font:800 clamp(8px,calc(var(--glu-sd-thick) * .42),15px)/1 "Segoe UI",system-ui,sans-serif; letter-spacing:.1em; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; writing-mode:vertical-rl; }
+.glu-sd-edge { left:calc(100% - var(--glu-sd-thick) / 2); background:linear-gradient(90deg,#08090b,color-mix(in srgb,var(--store-base) 35%,#14181b) 50%,#08090b); box-shadow:inset 0 0 0 1px #0008; transform:rotateY(90deg); }

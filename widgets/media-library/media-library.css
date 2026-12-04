@@ -22,7 +22,7 @@
 .media-library-search input::placeholder { color:var(--glu-muted); }
 .media-library-search button { padding:0; line-height:1; border:0; color:var(--glu-muted); background:transparent; cursor:pointer; font-size:17px; }
 .media-library-tools { display:flex; justify-self:end; align-items:center; gap:7px; }
-.media-library-activity { position:relative; display:flex; flex:0 0 auto; align-items:center; gap:7px; min-height:24px; padding:3px 16px; overflow:hidden; border-bottom:1px solid #ffffff10; color:var(--glu-muted); background:#0b1117b0; font-size:10.5px; white-space:nowrap; }
+.media-library-activity { position:absolute; z-index:8; right:0; bottom:0; left:0; display:flex; align-items:center; gap:7px; min-height:24px; padding:3px 16px; overflow:hidden; border-top:1px solid #ffffff10; color:var(--glu-muted); background:#0b1117b0; font-size:10.5px; white-space:nowrap; }
 .media-library-activity>span:first-child { display:inline-block; color:var(--glu-accent); animation:media-library-spin 900ms linear infinite; }
 .media-library-activity>span:nth-child(2) { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .media-library-activity>i { position:absolute; bottom:0; left:0; height:2px; background:linear-gradient(90deg,var(--glu-accent),var(--glu-warm)); transition:width 300ms ease; }

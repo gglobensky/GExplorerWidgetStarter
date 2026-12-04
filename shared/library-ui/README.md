@@ -99,6 +99,16 @@ All of them are generic over your item type (`<script setup generic="T extends L
 
 ## History
 
+- **4.4.0 (2026-12-04):** 4.3.0's aisle is taken back (Guillaume: "I preferred when the racks appeared straight"; and
+  scrolling between racks had become unreliable): no side panels, no turn, the racks' 1.5° lean and clipping as in
+  4.2.0. Instead the store page's box has volume: `StoreDetail` (`depth`: a share of its width, 0.1 by default) stands
+  its front and back apart by its thickness, with its spine (the title down it, in the box's colours) and its opening
+  edge between them, so turning it over turns a box.
+- **4.3.0 (2026-12-04):** racks with depth, an aisle in perspective (GEM Shell's `claude/libraries-conversion-design.md`
+  2.B). A rack is a cabinet: side panels folded back from its edges (`.glu-floor-rack-side`, the `rack-side` slot;
+  "Rack sides" is now "Rack uprights"), no longer clipped. The aisle turns each rack with its place in it (±10°: on
+  the right it faces left, in the middle you), by a CSS scroll-driven animation on its `rotate` (`view(inline)`);
+  without them the racks stand flat (the old 1.5° lean is gone). Nothing with "reduce motion".
 - **4.2.0 (2026-12-04):** a box is a box (GEM Shell's `claude/libraries-conversion-design.md` 2.A). `LibraryCase` has
   `.glu-case-box`: its front (the shell), its spine on the left with the title printed down it (`.glu-case-spine`)
   and its top edge (`.glu-case-top`), folded back in 3D. On the shelf it stands turned 14° (`--glu-case-turn`; the

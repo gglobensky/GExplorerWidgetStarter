@@ -160,6 +160,7 @@ watch(flipped, value => { if (!value) editing.value = null })
     class="gl-store-detail"
     :class="{ launching }"
     :item="game"
+    :depth="0.2"
     :kicker="game.genres[0] ? `From ${game.genres[0]}` : 'GEM Game Shop'"
     @close="emit('close')"
   >
