@@ -125,8 +125,10 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, blocks,
             pictures.set(ref, bytes)
         }
         // Its licence: what the font says, else a licence text beside it
-        const folder = path.dirname(file), base = path.basename(file).replace(/\.[^.]+$/, '')
-        const textFile = [`${base}.LICENSE.txt`, 'LICENSE.txt', 'OFL.txt'].map(n => path.join(folder, n)).find(f => fs.existsSync(f))
+        // FIX (2026-12-04): its own name was `base`, the folder's parameter's: every skin with a font failed ("Cannot access
+        // 'base' before initialization", 2026-12-03's change)
+        const folder = path.dirname(file), stem = path.basename(file).replace(/\.[^.]+$/, '')
+        const textFile = [`${stem}.LICENSE.txt`, 'LICENSE.txt', 'OFL.txt'].map(n => path.join(folder, n)).find(f => fs.existsSync(f))
         const text = textFile ? fs.readFileSync(textFile, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim() : null
         const name = knownLicense(facts.licenseDescription, facts.licenseUrl) ?? (text ? knownLicense(text, null) : null)
             ?? facts.licenseDescription?.split('\n')[0].trim() ?? (text ? text.split('\n')[0].trim().slice(0, 120) : null)
