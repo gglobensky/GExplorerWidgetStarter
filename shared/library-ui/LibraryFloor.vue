@@ -21,7 +21,7 @@
 // 3.11.0: a poster's `bars` (a little chart) and `flag` (a sticker); a shelf's `dim` (faded, dusty: put away).
 // 3.12.0: `end-reached` (the department scrolled near its end) and the `focus-end` slot under its last row.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useScrollHints } from 'gexplorer/widgets'
+import { useScrollHints, observeSize } from 'gexplorer/widgets'
 import ArtworkFrame from './ArtworkFrame.vue'
 import LibraryCase from './LibraryCase.vue'
 import type { LibraryCaseVariant, LibraryFloorRow, LibraryItem, LibraryShelf } from './types'
@@ -88,7 +88,6 @@ const fitRows = ref(FEATURED_ROWS)
 const root = ref<HTMLElement | null>(null)
 const rackScroller = ref<HTMLElement | null>(null)
 const columns = ref(6)
-let observer: ResizeObserver | null = null
 
 const titles = (count: number) => `${count} ${count === 1 ? 'title' : 'titles'}`
 const rowCountText = (row: LibraryFloorRow<T>) => props.rowCount ? props.rowCount(row) : titles(row.total)
@@ -286,16 +285,15 @@ function measureRows() {
 // The racks change (a scan, a sort, the floor reopened): measured again once drawn
 watch(() => [props.activeShelf?.id, props.shelves.length, featuredShelves.value.length], () => { void nextTick(measureRows) })
 
+// 3.12.1 (2026-12-03): GEM Shell's observeSize (with the widget's box); was its own ResizeObserver
+observeSize(root, () => measure())
 onMounted(() => {
-  observer = new ResizeObserver(measure)
-  if (root.value) observer.observe(root.value)
   measure()
   document.addEventListener('scroll', onAnyScroll, { capture: true, passive: true })
   window.addEventListener('resize', onAnyScroll, { passive: true })
   root.value?.addEventListener('animationend', onAnyScroll)
 })
 onBeforeUnmount(() => {
-  observer?.disconnect()
   if (spotlightTimer) clearTimeout(spotlightTimer)
   if (windowFrame) cancelAnimationFrame(windowFrame)
   document.removeEventListener('scroll', onAnyScroll, { capture: true })

@@ -77,6 +77,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, inject, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import type { WidgetSdk, FavoriteTreeNode, TabItem } from 'gexplorer/widgets'
 import { folderName, isFolderPath, samePath, type Consoles, type Tab } from './consoles'
 
@@ -267,18 +268,17 @@ async function favorites() {
 }
 
 let releaseKeys: (() => void) | null = null
-let sizeObs: ResizeObserver | null = null
 onMounted(() => {
     const el = termEl.value
     if (!el) return
     con.attach(el)
     releaseKeys = con.captureKeys(el)
-    sizeObs = new ResizeObserver(() => { width.value = el.parentElement?.clientWidth ?? width.value })
-    if (el.parentElement) sizeObs.observe(el.parentElement)
 })
+// 2026-12-03: GEM Shell's observeSize (with the widget's box, at the pace the page can take while it resizes)
+observeSize(termEl, () => con.fitNow())
+observeSize(() => termEl.value?.parentElement, (_s, el) => { width.value = (el as HTMLElement).clientWidth })
 onBeforeUnmount(() => {
     releaseKeys?.()
-    sizeObs?.disconnect()
     if (termEl.value) con.detach(termEl.value)
 })
 

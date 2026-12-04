@@ -960,6 +960,7 @@ const ctx = useGemContext()
 // ctx.place    'grid' | 'sidebar' | 'toolbar' | 'embedded' | 'dialog' | 'window'
 // ctx.variant  { style: 'ring', ... }   the option of each variant your skin chose (each declared one has a value)
 // ctx.box      { width, height }        your box at 100 % text
+// ctx.settled  { width, height }        the same, as of the last resize's end (for your layout switches)
 ```
 
 - **GEM Shell is the one source of truth.** It's reactive (a resize, a skin change, the Skins page's stage update it),
@@ -991,7 +992,9 @@ observeSize(listEl, (size, el) => { columns.value = Math.floor(size.width / 120)
 - The target is an element, a ref or a getter (a new element is observed instead). It stops with your component;
   outside a setup, call the returned stop.
 - **Your size class and shape change when a resize ends**, not during it (`ctx.box` follows during it): a layout
-  switch happens once, when the user lets go.
+  switch happens once, when the user lets go. For your own layout switches (thresholds of your own), read
+  **`ctx.settled`**: the box as of the last resize's end. Fine sizing (columns, a canvas) follows `observeSize`.
+- The build warns about a `new ResizeObserver` in your widget.
 - GEM Shell's own parts measure this way too: the virtual lists, `<gex-scroll-area>`, tab strips, marquees.
 
 ### Variants: choices rendered with `v-if`

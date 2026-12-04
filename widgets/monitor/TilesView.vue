@@ -113,8 +113,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, inject, onMounted, onBeforeUnmount } from 'vue'
-import { gridSnapshot, gridDrag, gridResize, gridFirstFree } from 'gexplorer/widgets'
+import { ref, computed, watch, inject, onBeforeUnmount } from 'vue'
+import { gridSnapshot, gridDrag, gridResize, gridFirstFree, observeSize } from 'gexplorer/widgets'
 import type { WidgetSdk, MonitorSet, GridRect, GridSizeLimits } from 'gexplorer/widgets'
 import Gauge from './Gauge.vue'
 import Spark from './Spark.vue'
@@ -580,19 +580,12 @@ async function addTile() {
 
 function resetTiles() { save(fresh(USUAL)) }
 
-let obs: ResizeObserver | null = null
-onMounted(() => {
-    if (!rootEl.value) return
-    const measure = () => {
-        width.value = rootEl.value?.clientWidth || width.value
-        height.value = rootEl.value?.clientHeight || height.value
-    }
-    measure()
-    obs = new ResizeObserver(measure)
-    obs.observe(rootEl.value)
+// 2026-12-03: GEM Shell's observeSize (with the widget's box, at the pace the page can take while it resizes)
+observeSize(rootEl, (_s, el) => {
+    width.value = (el as HTMLElement).clientWidth || width.value
+    height.value = (el as HTMLElement).clientHeight || height.value
 })
 onBeforeUnmount(() => {
-    obs?.disconnect()
     release?.()
     window.removeEventListener('pointermove', onMove)
 })

@@ -9,6 +9,7 @@
 // goes there). 0.20.0: the height, the tab and ⤢ kept per copy (Widget.vue saves them: `saved` in, `save` out).
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import type { CompactSaved } from './compactState'
 import ListTabs from './ListTabs.vue'
 import { listPart, type ListTab } from './listTabs'
@@ -44,16 +45,8 @@ const SNAP = 12
 
 const root = ref<HTMLElement | null>(null)
 const size = ref({ w: 0, h: 0 })
-let obs: ResizeObserver | null = null
-watch(root, el => {
-  obs?.disconnect()
-  if (!el) return
-  const measure = () => { size.value = { w: el.clientWidth, h: el.clientHeight } }
-  measure()
-  obs = new ResizeObserver(measure)
-  obs.observe(el)
-}, { flush: 'post' })
-onBeforeUnmount(() => obs?.disconnect())
+// 2026-12-03: GEM Shell's observeSize (with the widget's box)
+observeSize(root, (_s, el) => { size.value = { w: (el as HTMLElement).clientWidth, h: (el as HTMLElement).clientHeight } })
 
 // 0.21.0: and Description (YouTube's description: the channel, Subscribe, likes), as in the hub's tiles
 const tab = ref<ListTab>(props.saved?.tab ?? 'upNext')

@@ -13,6 +13,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, 
 // 0.16.0: the placement (sidebar: the compact player)
 const props = defineProps<{ placement?: { context?: string } }>()
 import type { WidgetSdk } from 'gexplorer/widgets'
+import { observeSize, useGemContext } from 'gexplorer/widgets'
 // 1.0 (0.10.0): the racks are gone; library-ui stays for its look (its stylesheet: the bar's pickers)
 import '@shared/library-ui'
 import { TAGS_DOC, addTag, readTags, tagNamed, toggleTag as toggleChannel } from './core/tags'
@@ -1411,20 +1412,21 @@ const ribbonChannel = ref<string | null>(null)
 const RIBBON = { width: 1600, height: 265 }
 const rootEl = ref<HTMLElement | null>(null)
 const rootH = ref(1000)
-let rootObs: ResizeObserver | null = null
-watch(rootEl, el => {
-  rootObs?.disconnect()
-  if (!el) return
-  rootObs = new ResizeObserver(() => {
-    rootH.value = el.clientHeight
-    // 0.11.0: the layout for the widget's size (not before it's measured)
-    if (el.clientWidth > 0) {
-      const size = sizeFor(el.clientWidth, layoutSize.value)
-      if (size !== layoutSize.value) { layoutSize.value = size; showSizeLayout() }
-    }
-  })
-  rootObs.observe(el)
-}, { flush: 'post' })
+// 2026-12-03: GEM Shell's observeSize (with the widget's box, at the pace the page can take while it resizes); was its
+// own ResizeObserver. The layout for the widget's size changes when a resize ends (GEM Shell's settled box), not mid-drag.
+const gemCtx = useGemContext()
+function fitSizeLayout() {
+  const el = rootEl.value
+  // 0.11.0: the layout for the widget's size (not before it's measured)
+  if (!el || el.clientWidth <= 0) return
+  const size = sizeFor(el.clientWidth, layoutSize.value)
+  if (size !== layoutSize.value) { layoutSize.value = size; showSizeLayout() }
+}
+observeSize(rootEl, (_s, el) => {
+  rootH.value = (el as HTMLElement).clientHeight
+  if (!gemCtx.settled.width) fitSizeLayout()        // outside GEM Shell (a preview): at once
+})
+watch(() => [gemCtx.settled.width, gemCtx.settled.height], () => nextTick(fitSizeLayout))
 const ribbonShown = computed(() => ribbonLook.value !== 'off' && rootH.value >= 420)
 watch(playingChannel, c => {
   if (!c || c.id === ribbonChannel.value) return
@@ -1564,7 +1566,6 @@ onBeforeUnmount(() => {
   // 0.3.0: what's pending is saved now
   if (saveTimer2) { clearTimeout(saveTimer2); saveTimer2 = null; void saveMemory() }
   if (ledgerTimer) { clearTimeout(ledgerTimer); ledgerTimer = null; void saveLedger() }
-  rootObs?.disconnect()
   stopWatching()
   state?.release()
   surface?.dispose()

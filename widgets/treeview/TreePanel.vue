@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useScrollHints } from 'gexplorer/widgets'
+import { useScrollHints, observeSize } from 'gexplorer/widgets'
 import { TreeController, key, label, newState, within, type Node, type Root, type RootSource, type TreeMemory, type TreeRow } from './tree'
 import TreeColumn from './TreeColumn.vue'
 import './tree.css'
@@ -463,10 +463,10 @@ const { hasOverflow: selectorHasOverflow, atStart: selectorAtStart, atEnd: selec
   deps: () => `${selector.value}:${query.value}:${groups.value.map(group => group.roots.length).join(':')}`,
   minPageStep: 60,
 })
-let scrollObserver: ResizeObserver | undefined, panelObserver: ResizeObserver | undefined
-watch(scroll, el => { scrollObserver?.disconnect(); if (el) { scrollObserver = new ResizeObserver(() => viewport.value = el.clientHeight); scrollObserver.observe(el); viewport.value = el.clientHeight } })
-watch(panel, el => { panelObserver?.disconnect(); if (el) { panelObserver = new ResizeObserver(() => panelWidth.value = el.clientWidth); panelObserver.observe(el); panelWidth.value = el.clientWidth } })
-onBeforeUnmount(() => { saveScroll(); closeCountProbes(); scrollObserver?.disconnect(); panelObserver?.disconnect(); controller.close() })
+// 0.6.5 (2026-12-03): GEM Shell's observeSize (with the widget's box, at the pace the page can take while it resizes)
+observeSize(scroll, (_s, el) => { viewport.value = (el as HTMLElement).clientHeight })
+observeSize(panel, (_s, el) => { panelWidth.value = (el as HTMLElement).clientWidth })
+onBeforeUnmount(() => { saveScroll(); closeCountProbes(); controller.close() })
 /** The folder the keys' commands act on (0.5.2): the focused one, else the tree's focus, else its root. */
 function commandTarget(): string {
   return focused.value || narrowNode.value?.path || activePath.value

@@ -7,7 +7,7 @@
 //     the disc that slides out on Play, the ✎ artwork button, renaming the title (T).
 //   - classic: the details page (glu-detail), the Video Club's own.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { startRename } from 'gexplorer/widgets'
+import { startRename, observeSize } from 'gexplorer/widgets'
 import { ArtworkFrame, StoreDetail, formatYear } from '@shared/library-ui'
 import { extraDisplayName, formatCue, formatRuntime, type MovieItem } from './movie-types'
 
@@ -67,7 +67,6 @@ let stallTimer: number | undefined
 const extrasPanel = ref<HTMLElement | null>(null)
 const extrasPage = ref(0)
 const extrasPerPage = ref(3)
-let extrasObserver: ResizeObserver | undefined
 const extrasPages = computed(() => Math.max(1, Math.ceil((props.item.extras?.length ?? 0) / extrasPerPage.value)))
 const pagedExtras = computed(() => (props.item.extras ?? []).slice(extrasPage.value * extrasPerPage.value, (extrasPage.value + 1) * extrasPerPage.value))
 const EXTRA_GAP = 12
@@ -99,15 +98,11 @@ function onExtrasWheel(event: WheelEvent) {
   lastExtrasWheel = now
   turnExtras(event.deltaY > 0 ? 1 : -1)
 }
-watch(extrasPanel, element => {
-  extrasObserver?.disconnect()
-  extrasObserver = undefined
-  const aside = (element as HTMLElement | null)?.closest('.glu-sd-side') as HTMLElement | null | undefined
-  if (!aside || typeof ResizeObserver === 'undefined') return
-  extrasObserver = new ResizeObserver(() => measureExtras())
-  extrasObserver.observe(aside.parentElement ?? aside)
-  measureExtras()
-})
+// 2026-12-03: the extras' row through GEM Shell's observeSize (with the widget's box); was its own ResizeObserver
+observeSize(() => {
+  const aside = (extrasPanel.value as HTMLElement | null)?.closest('.glu-sd-side') as HTMLElement | null | undefined
+  return aside ? aside.parentElement ?? aside : null
+}, () => measureExtras())
 watch(() => props.item.id, () => { extrasPage.value = 0 })
 watch(extrasPages, count => { if (extrasPage.value >= count) extrasPage.value = count - 1 })
 
@@ -370,7 +365,6 @@ watch(() => [props.item.id, props.previewStreamUrl] as const, () => {
 }, { immediate:true })
 
 onBeforeUnmount(() => {
-  extrasObserver?.disconnect()
   window.clearTimeout(previewTimer)
   window.clearTimeout(ejectTimer)
   window.clearTimeout(stallTimer)

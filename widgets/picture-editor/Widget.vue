@@ -125,6 +125,7 @@ import {
     beginInk, drawInk, undoInk, beginInkZone, drawInkZones, readInkText,
     type WidgetSdk, type InkStroke, type InkLook, type InkUndo, type InkMode, type InkZone, type TextLanguage,
 } from 'gexplorer/widgets'
+import { observeSize } from 'gexplorer/widgets'
 import { encodePicture, formatOf, type Crop } from './encode'
 
 const sdk = inject<WidgetSdk>('widgetSdk')!
@@ -690,7 +691,6 @@ function onKey(e: KeyboardEvent) {
 function onKeyUp(e: KeyboardEvent) { if (e.key === ' ') spaceDown.value = false }
 
 // ── Size ────────────────────────────────────────────────────────────────────
-let ro: ResizeObserver | null = null
 function measure() {
     const st = stageEl.value
     if (!st) return
@@ -703,12 +703,11 @@ onMounted(async () => {
     win?.setTitle(name)
     restore()
     await load()
-    ro = new ResizeObserver(measure)
-    if (stageEl.value) ro.observe(stageEl.value)
     rootEl.value?.focus({ preventScroll: true })
 })
+// 2026-12-03: GEM Shell's observeSize (with the widget's box); was its own ResizeObserver
+observeSize(stageEl, () => measure())
 onBeforeUnmount(() => {
-    ro?.disconnect()
     if (src.value) URL.revokeObjectURL(src.value)
     if (keepTimer !== null) window.clearTimeout(keepTimer)
     win?.setDraft(null)

@@ -330,6 +330,25 @@ function filesOf(dir) {
     return out
 }
 
+// ── Measuring hint (2026-12-03) ────────────────────────────────────────────────
+// A widget measures its elements with GEM Shell's observeSize ('gexplorer/widgets'): delivered with the widget's box,
+// at the pace the page can take while it resizes, exact when it stops. Its own ResizeObserver reacts every frame of a
+// drag and makes the page lay out again (the sidebar's drag lagged). A warning, not an error (README, Measuring your
+// elements).
+function checkSizes(type, dir) {
+    for (const file of filesOf(dir)) {
+        const text = fs.readFileSync(file, 'utf8')
+        if (!text.includes('ResizeObserver')) continue
+        text.split(/\r?\n/).forEach((line, i) => {
+            if (/^\s*(\/\/|\*)/.test(line)) return
+            if (/\bnew\s+ResizeObserver\b/.test(line)) {
+                log(`${type}: ${rel(file)}:${i + 1} makes its own ResizeObserver: measure with observeSize from `
+                    + "'gexplorer/widgets' instead (README, Measuring your elements).")
+            }
+        })
+    }
+}
+
 function checkKeys(type, dir) {
     for (const file of filesOf(dir)) {
         const text = fs.readFileSync(file, 'utf8')
@@ -384,6 +403,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
     const dir = widgetDir(type)
     checkId(type, dir)
     checkKeys(type, dir)
+    checkSizes(type, dir)
     const checked = review(type, dir, allow)
     const targets = doInstall ? installDirs() : null      // before building: a wrong setting fails first
     const { build: viteBuild } = await dep('vite')

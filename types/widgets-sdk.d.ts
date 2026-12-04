@@ -2411,6 +2411,8 @@ declare module 'gexplorer/widgets' {
         readonly variant: Readonly<Record<string, string>>
         /** Your box at 100 % text (placement.size.fit), for your own decisions (a page shown from 150 x 72...). */
         readonly box: { readonly width: number; readonly height: number }
+        /** NEW (2026-12-03): your box at 100 % text as of the last resize's end (box follows a resize; this holds until it ends). Base your own layout switches on it: they happen once, when the user lets go. 0 x 0 outside GEM Shell. */
+        readonly settled: { readonly width: number; readonly height: number }
     }
     /** entry.ts `sizes` (px at 100 % text): s when either side is below `s.below`; l when both reach `l.from`. */
     export type WidgetSizes = {

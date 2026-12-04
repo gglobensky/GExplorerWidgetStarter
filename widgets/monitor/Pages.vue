@@ -17,6 +17,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import Pager from './Pager.vue'
 
 const props = withDefaults(defineProps<{ tick?: number; label?: string; gap?: number }>(), { label: 'Pages', gap: 8 })
@@ -70,13 +71,13 @@ function keys(e: KeyboardEvent) {
 }
 
 watch(() => props.tick, () => measure())
-let ro: ResizeObserver | null = null
+// 2026-12-03: the view and its pages through GEM Shell's observeSize (with the widget's box)
+let pageStops: (() => void)[] = []
 onMounted(() => {
     measure()
-    ro = new ResizeObserver(() => measure())
-    if (view.value) ro.observe(view.value)
-    if (track.value) for (const c of Array.from(track.value.children)) ro.observe(c)
+    if (track.value) for (const c of Array.from(track.value.children)) pageStops.push(observeSize(c, () => measure()))
 })
-onBeforeUnmount(() => ro?.disconnect())
+observeSize(view, () => measure())
+onBeforeUnmount(() => { for (const stop of pageStops) stop(); pageStops = [] })
 defineExpose({ go, measure })
 </script>

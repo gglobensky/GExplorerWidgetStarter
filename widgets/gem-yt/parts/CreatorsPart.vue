@@ -5,7 +5,7 @@
 // spacing is the hub grid's. Which channels and in what order is the bar's (Tag, Show, Order, the search: Widget.vue).
 // Says which tiles are in view (range), so Widget.vue asks their pictures and reads the channels it doesn't know yet.
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { createListFlow, lanesFor, useVirtualFlow, type WidgetSdk } from 'gexplorer/widgets'
+import { createListFlow, lanesFor, useVirtualFlow, observeSize, type WidgetSdk } from 'gexplorer/widgets'
 import { agoShort, compact } from '../core/items'
 import type { Tag } from '../core/tags'
 import type { CreatorCard } from './cards'
@@ -35,15 +35,8 @@ const rowsEl = shallowRef<HTMLElement | null>(null)
 const bindSizer = (el: any) => { sizerEl.value = (el as HTMLElement) ?? null }
 const bindRows = (el: any) => { rowsEl.value = (el as HTMLElement) ?? null }
 const width = ref(0)
-let sizeObs: ResizeObserver | null = null
-watch(scrollEl, el => {
-  sizeObs?.disconnect()
-  sizeObs = null
-  if (!el || typeof ResizeObserver === 'undefined') return
-  width.value = el.clientWidth
-  sizeObs = new ResizeObserver(() => { width.value = el.clientWidth })
-  sizeObs.observe(el)
-}, { flush: 'post' })
+// 2026-12-03: GEM Shell's observeSize (with the widget's box)
+observeSize(scrollEl, (_s, el) => { width.value = (el as HTMLElement).clientWidth })
 
 const lanes = computed(() => lanesFor(Math.max(0, width.value - 2 * gap), CELL, gap))
 const flow = createListFlow({ order: () => 'rows', lanes: () => lanes.value })
@@ -91,7 +84,7 @@ function onKey(ev: KeyboardEvent, c: CreatorCard) {
   if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); emit('open', c.id) }
 }
 
-onBeforeUnmount(() => { sizeObs?.disconnect(); menu?.close() })
+onBeforeUnmount(() => { menu?.close() })
 </script>
 
 <template>

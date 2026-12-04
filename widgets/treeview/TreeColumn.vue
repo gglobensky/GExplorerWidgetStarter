@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useScrollHints } from 'gexplorer/widgets'
+import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
+import { useScrollHints, observeSize } from 'gexplorer/widgets'
 import { key, within, type Node, type TreeRow } from './tree'
 
 const props = defineProps<{
@@ -85,18 +85,12 @@ function focusColumn(event: FocusEvent) {
 }
 function onScroll() { scrollTop.value = scroll.value?.scrollTop || 0 }
 const { hasOverflow, atStart, atEnd, scrollByPage } = useScrollHints({ scrollEl: scroll, axis: 'y', deps: () => `${props.rows.length}:${viewport.value}`, minPageStep: 60 })
-let observer: ResizeObserver | undefined
-watch(scroll, element => {
-  observer?.disconnect()
-  if (!element) return
-  observer = new ResizeObserver(() => viewport.value = element.clientHeight)
-  observer.observe(element); viewport.value = element.clientHeight
-})
+// 2026-12-03: GEM Shell's observeSize (with the widget's box)
+observeSize(scroll, (_s, element) => { viewport.value = (element as HTMLElement).clientHeight })
 watch(() => props.focused, async path => {
   const row = props.rows.find(candidate => candidate.type === 'node' && key(candidate.node.path) === key(path || ''))
   if (row) await move(row)
 })
-onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>

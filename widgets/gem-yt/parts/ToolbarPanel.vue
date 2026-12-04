@@ -2,7 +2,8 @@
 // GEM YT 0.18.0: the toolbar's panel (sdk.ui().openPopover from the strip's ▣ or ☰). A head (what's playing, the view
 // switch, the list's tabs) and a body: GEM YT moves its page over the body (surface.moveTo) and places YouTube's own
 // player or list there (page regions). Not watching a video: the whole page, to pick one.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import ListTabs from './ListTabs.vue'
 import type { ListTab } from './listTabs'
 
@@ -31,16 +32,9 @@ const size = computed(() => {
 })
 
 const body = ref<HTMLElement | null>(null)
-let obs: ResizeObserver | null = null
-onMounted(() => {
-  const el = body.value
-  if (!el) return
-  const report = () => props.onBody(el, el.clientWidth, el.clientHeight)
-  obs = new ResizeObserver(report)
-  obs.observe(el)
-  report()
-})
-onBeforeUnmount(() => { obs?.disconnect(); props.onBody(null, 0, 0) })
+// 2026-12-03: GEM Shell's observeSize (with the widget's box)
+observeSize(body, (_s, el) => { const e = el as HTMLElement; props.onBody(e, e.clientWidth, e.clientHeight) })
+onBeforeUnmount(() => { props.onBody(null, 0, 0) })
 </script>
 
 <template>

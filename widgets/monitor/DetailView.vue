@@ -236,7 +236,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, inject, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, inject, onBeforeUnmount } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import type { WidgetSdk, MonitorSet, MonitorProcess, TabItem } from 'gexplorer/widgets'
 import Gauge from './Gauge.vue'
 import Spark from './Spark.vue'
@@ -453,15 +454,8 @@ function measureProcs() {
     const n = Math.max(3, Math.floor(room / rh))
     if (n !== perPage.value) perPage.value = n
 }
-let procObs: ResizeObserver | null = null
-watch(procBody, el => {
-    procObs?.disconnect()
-    procObs = null
-    if (!el) return
-    procObs = new ResizeObserver(() => measureProcs())
-    procObs.observe(el)
-    void nextTick(measureProcs)
-})
+// 2026-12-03: GEM Shell's observeSize (with the widget's box)
+observeSize(procBody, () => measureProcs())
 let procWheelAt = 0
 function procWheel(e: WheelEvent) {
     if (procPages.value < 2 || Math.abs(e.deltaY) < 4) return
@@ -471,7 +465,6 @@ function procWheel(e: WheelEvent) {
     procWheelAt = now
     procPage.value = Math.max(0, Math.min(procPages.value - 1, procPage.value + (e.deltaY > 0 ? 1 : -1)))
 }
-onBeforeUnmount(() => procObs?.disconnect())
 // a row's height can change once the readings fill it
 watch(() => store.st.tick, () => { if (tab.value === 'processes') measureProcs() })
 const heat = (v: number) => v >= 50 ? 'hot' : v >= 15 ? 'warm' : ''
@@ -540,11 +533,5 @@ async function chooseInterval() {
     else if (id) props.onInterval?.(Number(id))
 }
 
-let obs: ResizeObserver | null = null
-onMounted(() => {
-    if (!rootEl.value) return
-    obs = new ResizeObserver(() => { width.value = rootEl.value?.clientWidth ?? width.value; height.value = rootEl.value?.clientHeight ?? height.value })
-    obs.observe(rootEl.value)
-})
-onBeforeUnmount(() => obs?.disconnect())
+observeSize(rootEl, (_s, el) => { width.value = (el as HTMLElement).clientWidth; height.value = (el as HTMLElement).clientHeight })
 </script>

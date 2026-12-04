@@ -40,7 +40,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import type { WidgetSdk, GridRect, TabItem } from 'gexplorer/widgets'
 import type { Project } from './project'
 import {
@@ -168,10 +169,7 @@ function onUp() {
     if (p) emit('change', setTiles(props.layout, page.value.id, p))
 }
 
-let obs: ResizeObserver | null = null
-onMounted(() => {
-    obs = new ResizeObserver(() => { if (root.value) height.value = root.value.clientHeight })
-    if (root.value) { obs.observe(root.value); height.value = root.value.clientHeight }
-})
-onBeforeUnmount(() => { obs?.disconnect(); window.removeEventListener('pointermove', onMove) })
+// 2026-12-03: GEM Shell's observeSize (with the widget's box)
+observeSize(root, (_s, el) => { height.value = (el as HTMLElement).clientHeight })
+onBeforeUnmount(() => { window.removeEventListener('pointermove', onMove) })
 </script>

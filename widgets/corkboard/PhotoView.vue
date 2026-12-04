@@ -47,10 +47,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, inject, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { ref, computed, inject, onMounted, nextTick, watch } from 'vue'
 import { SHARED } from './shared'
 import { PHOTO_CAPTION_MAX, clamp, CB_LOOK, type Photo, type InkTool } from './model'
-import { beginInk, drawInk, type InkGesture } from 'gexplorer/widgets'
+import { beginInk, drawInk, observeSize, type InkGesture } from 'gexplorer/widgets'
 
 const sh = inject(SHARED)!
 const desk = sh.desk
@@ -165,7 +165,6 @@ const hints = computed<Hint[]>(() => {
 })
 
 // ── Size ────────────────────────────────────────────────────────────────────
-let ro: ResizeObserver | null = null
 function measure() {
     const st = stageEl.value; if (!st) return
     view.value = { w: st.clientWidth, h: st.clientHeight }
@@ -173,11 +172,10 @@ function measure() {
 }
 onMounted(() => {
     measure(); redraw()
-    ro = new ResizeObserver(measure)
-    if (stageEl.value) ro.observe(stageEl.value)
     rootEl.value?.focus({ preventScroll: true })
 })
-onBeforeUnmount(() => ro?.disconnect())
+// 2026-12-03: GEM Shell's observeSize (with the widget's box); was its own ResizeObserver
+observeSize(stageEl, () => measure())
 // Undo (Widget.vue) and the desk put back: the ink again
 watch(() => desk.tick.value, () => nextTick(redraw))
 

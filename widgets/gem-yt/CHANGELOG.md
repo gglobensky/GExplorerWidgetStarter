@@ -3,6 +3,7 @@
 YouTube in GEM Shell. Newest first. Before 1.0 (0.10.0), GEM YT mode showed your channels on racks; they were replaced
 by the pages (Feed, Creators, Discover, a channel's page, the watch page in tiles).
 
+- **0.24.3** (2026-12-03): Measures itself with GEM Shell's observeSize (with its box, at the pace the page can take while it resizes; were its own ResizeObservers); the watch layout for its size changes when a resize ends
 - **0.24.2** (2026-11-26): Rules 2026.11.26.3: the site's name ("YouTube") for GEM Shell's sentences (the challenge window says YouTube, not youtube)
 - **0.24.1** (2026-11-26): Rules 2026.11.26.2: YouTube's "are you human" page (google.com/sorry) declared; GEM Shell shows it in a window of its own and GEM YT's reads wait until it's answered (a channel met by it isn't taken as empty)
 - **0.24.0** (2026-11-26): Scanning your channels: GEM Shell reads each channel not read yet once, as a job (6 to 30 s apart, even with GEM YT closed; its card in the operations tray has Pause and Stop), then only new subscriptions; a chip in the bar says how far it got, and coming back takes what it read meanwhile from GEM Shell's cache. The slow survey waits while it runs

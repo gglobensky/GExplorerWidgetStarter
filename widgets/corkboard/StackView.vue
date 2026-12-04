@@ -71,6 +71,7 @@
 
 <script setup lang="ts">
 import { ref, computed, inject, watch, onMounted, onBeforeUnmount, nextTick, markRaw } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import { SHARED } from './shared'
 import { NoteEditor } from './editor'
 import StackPanel from './dialogs/StackPanel.vue'
@@ -346,7 +347,6 @@ function tabDown(e: PointerEvent, id: string) {
 
 // ── A very small view (0.2.1): the note takes it all, no dock of the other stacks (✕ goes back to them) ──
 const compact = ref(false)
-let ro: ResizeObserver | null = null
 function measureRoom() {
     const el = rootEl.value; if (!el) return
     const w = el.clientWidth, h = el.clientHeight
@@ -357,10 +357,10 @@ onMounted(() => {
     mountEditor()
     offKeys = sh.sdk.keys?.().onChange(() => { keyTick.value++ }) ?? null
     measureRoom()
-    ro = new ResizeObserver(measureRoom)
-    if (rootEl.value) ro.observe(rootEl.value)
 })
-onBeforeUnmount(() => { ro?.disconnect(); editor?.destroy(); editor = null; offKeys?.() })
+// 2026-12-03: GEM Shell's observeSize (with the widget's box); was its own ResizeObserver
+observeSize(rootEl, () => measureRoom())
+onBeforeUnmount(() => { editor?.destroy(); editor = null; offKeys?.() })
 
 defineExpose({ editorCommand, insertBlock, clearInk, removeBlock, appendText, focusSoon, redraw, titleNote, tableOp })
 </script>

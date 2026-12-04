@@ -151,7 +151,6 @@ export function createConsoles(sdk: WidgetSdk, opts: ConsolesOptions = {}) {
     })
     const active = computed(() => tabs.value.find(t => t.key === st.active) ?? null)
     let host: HTMLElement | null = null
-    let resize: ResizeObserver | null = null
 
     function touch() { tabs.value = [...tabs.value] }
     function find(key: number) { return tabs.value.find(t => t.key === key) ?? null }
@@ -521,18 +520,15 @@ export function createConsoles(sdk: WidgetSdk, opts: ConsolesOptions = {}) {
         requestAnimationFrame(() => { fitNow(); term.refresh(0, term.rows - 1) })
     }
 
+    // 2026-12-03: the view fits the terminal when its size changes (ConsoleView: GEM Shell's observeSize, with the
+    // widget's box); was a ResizeObserver here, every frame of a drag
     function attach(el: HTMLElement) {
         host = el
-        resize?.disconnect()
-        resize = new ResizeObserver(() => fitNow())
-        resize.observe(el)
         redraw()
     }
 
     function detach(el: HTMLElement) {
         if (host !== el) return
-        resize?.disconnect()
-        resize = null
         for (const child of [...el.children]) if (child.classList.contains('terminal')) el.removeChild(child)
         host = null
     }
@@ -540,7 +536,6 @@ export function createConsoles(sdk: WidgetSdk, opts: ConsolesOptions = {}) {
     function focus() { active.value?.rt.term.focus() }
 
     function dispose() {
-        resize?.disconnect()
         // The sessions keep running (GEM Shell ends them when the widget is removed); only the terminals go
         for (const t of tabs.value) {
             for (const off of t.rt.offs) { try { off() } catch { /* gone */ } }

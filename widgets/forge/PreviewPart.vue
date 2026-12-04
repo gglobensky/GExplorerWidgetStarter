@@ -69,6 +69,7 @@
 
 <script setup lang="ts">
 import { computed, inject, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 import type { DevPreviewContext, DevPreviewHandle, WidgetSdk } from 'gexplorer/widgets'
 import type { Project } from './project'
 import { previewOptsInit, type PreviewOpts } from './layout'
@@ -138,17 +139,9 @@ const frameSize = ref({ w: 0, h: 0 })
 const origin = computed(() => ({ x: cell.value.gap + pos.value.col * (cell.value.w + cell.value.gap), y: cell.value.gap + pos.value.row * (cell.value.h + cell.value.gap) }))
 const gripStyle = computed(() => ({ left: `${origin.value.x + frameSize.value.w - 7}px`, top: `${origin.value.y + frameSize.value.h - 7}px` }))
 const moveStyle = computed(() => ({ left: `${origin.value.x - 7}px`, top: `${origin.value.y + frameSize.value.h - 7}px` }))
-let frameObs: ResizeObserver | null = null
-onMounted(() => {
-    frameObs = new ResizeObserver(() => {
-        const el = frame.value, a = area.value
-        if (el) frameSize.value = { w: el.offsetWidth, h: el.offsetHeight }
-        if (a) areaSize.value = { w: a.clientWidth, h: a.clientHeight }
-    })
-    if (frame.value) frameObs.observe(frame.value)
-    if (area.value) frameObs.observe(area.value)
-})
-onBeforeUnmount(() => frameObs?.disconnect())
+// 2026-12-03: GEM Shell's observeSize (with the widget's box)
+observeSize(frame, (size) => { frameSize.value = { w: size.border.width, h: size.border.height } })
+observeSize(area, (_s, a) => { areaSize.value = { w: (a as HTMLElement).clientWidth, h: (a as HTMLElement).clientHeight } })
 function startGrip(e: PointerEvent) {
     if (e.button !== 0 || !area.value) return
     e.preventDefault()

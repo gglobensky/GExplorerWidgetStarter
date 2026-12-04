@@ -11,6 +11,7 @@ import ExpandedLayout from './ExpandedLayout.vue'
 import {
     FileRefData,
     useGemContext,
+    observeSize,
     type WidgetSdk,
     type WidgetMenuItemMessage,
 } from 'gexplorer/widgets'
@@ -154,7 +155,6 @@ function seekWhenReady(position: number): Promise<void> {
 
 // ===== LAYOUT =====
 const widgetRootEl = ref<HTMLElement | null>(null)
-const containerWidth = ref(0)
 
 // utility: common parent dir
 function commonDir(paths: string[]) {
@@ -170,46 +170,8 @@ function commonDir(paths: string[]) {
     return shared.endsWith(':') ? shared + '/' : shared || '/'
 }
 
-// rAF + idle-gated width pipeline ------------------------------------------
-let pendingWidth: number | null = null
-let rafForWidth = 0
-
-function commitWidth(w: number) {
-    if (Math.abs(w - containerWidth.value) < 1) return
-    containerWidth.value = w | 0
-}
-
-function scheduleWidth(w: number, src: 'host' | 'ro' = 'ro') {
-    pendingWidth = w | 0
-    if (props.placement?.resizePhase === 'active' && src === 'ro') return
-    if (rafForWidth) return
-    rafForWidth = requestAnimationFrame(() => {
-        rafForWidth = 0
-        if (pendingWidth != null) {
-            commitWidth(pendingWidth)
-            pendingWidth = null
-        }
-    })
-}
-
-function seedMeasureNow() {
-    const el = widgetRootEl.value
-    if (!el) return
-    const w = Math.round(el.getBoundingClientRect().width || 0)
-    if (w) scheduleWidth(w)
-}
-
-watch(() => props.placement?.resizePhase, (phase) => {
-    if (phase === 'idle' && pendingWidth != null) {
-        commitWidth(pendingWidth)
-        pendingWidth = null
-    }
-})
-// ---------------------------------------------------------------------------
-
 // 1.3.0 (2026-12-02): GEM Shell's context (the widget contract); the old hostContext was unused
 const gem = useGemContext()
-void gem
 
 const hostLayout = computed<string>(() =>
     // Priority order:
@@ -231,25 +193,21 @@ const hostWidth = computed(() => {
             ? props.width
             : 0
 })
-watch(hostWidth, (w) => {
-    if (w > 0) scheduleWidth(Math.round(w), 'host')
-})
+// 1.6.4 (2026-12-03): the layout follows GEM Shell's settled box (ctx.settled: at 100 % text, changes when a resize
+// ends): it switches once, on release. Was its own ResizeObserver and width pipeline (every frame of a drag, held
+// only where the place said it resized). Outside GEM Shell (a preview): its own width, through observeSize.
+const ownWidth = ref(0)
+observeSize(widgetRootEl, (size) => { ownWidth.value = Math.round(size.width) })
 
 const layoutClass = computed(() => {
     // 1.0.6 (2026-11-14): "as at 100 %" text (the thresholds below are at 100 %; GEM Shell's placement.size.textScale)
     const scale = props.placement?.size?.textScale || 1
-    const w = (containerWidth.value || hostWidth.value || 0) / scale
+    const w = gem.settled.width || (ownWidth.value || hostWidth.value || 0) / scale
     if (w <= 160) return 'micro'
     if (w <= 260) return 'ultra'
     if (w <= 320) return 'narrow'
     if (w <= 400) return 'medium'
     return 'wide'
-})
-
-watch(() => hostLayout.value, () => {
-    nextTick(() => {
-        if (hostLayout.value !== 'compact') seedMeasureNow()
-    })
 })
 
 // ===== DND (list reordering) =====
@@ -609,7 +567,6 @@ function hydrateFromHandle() {
 }
 
 // ===== LIFECYCLE =====
-let resizeObserver: ResizeObserver | null = null
 
 onMounted(async () => {
     console.log('[gem-deck] mounted with sourceId:', props.sourceId)
@@ -632,15 +589,6 @@ onMounted(async () => {
     bindHeaderStatus()
 
     await nextTick()
-    seedMeasureNow()
-    resizeObserver = new ResizeObserver((entries) => {
-        const e = entries[0]
-        const w = 'contentBoxSize' in e && e.contentBoxSize
-            ? (Array.isArray(e.contentBoxSize) ? e.contentBoxSize[0].inlineSize : e.contentBoxSize[0].inlineSize)
-            : e.contentRect.width
-        scheduleWidth(Math.round(w), 'ro')
-    })
-    if (widgetRootEl.value) resizeObserver.observe(widgetRootEl.value)
 
     hydrateFromHandle()
 
@@ -719,9 +667,6 @@ async function onMenuItem(m: WidgetMenuItemMessage) {
 }
 
 onBeforeUnmount(() => {
-    if (rafForWidth) cancelAnimationFrame(rafForWidth)
-    resizeObserver?.disconnect()
-
     state.music.removeEventListener('play', onMediaPlay)
     state.music.removeEventListener('pause', onMediaPause)
     state.music.removeEventListener('timeupdate', onTimeUpdate)
@@ -753,7 +698,7 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
     class="widget-root"
     v-gem-values="skinValues"
     @contextmenu="onPlayerMenu"
-    :style="{ '--widget-w': (containerWidth || hostWidth) + 'px' }"
+    :style="{ '--widget-w': (hostWidth || ownWidth) + 'px' }"
   >
     <!-- Compact Layout -->
     <CompactLayout

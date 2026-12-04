@@ -20,7 +20,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, inject, nextTick, onMounted, onBeforeUnmount, type Ref } from 'vue'
+import { ref, computed, watch, inject, nextTick, onMounted, type Ref } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 
 export type KvRow = { k: string; v: string; title?: string }
 const props = defineProps<{ rows: KvRow[]; tick?: number }>()
@@ -68,11 +69,7 @@ function measure() {
 }
 
 watch(() => [props.tick, props.rows.length, pageH?.value], () => void nextTick(measure))
-let ro: ResizeObserver | null = null
-onMounted(() => {
-    measure()
-    const card = root.value?.closest('.gm-card')
-    if (card) { ro = new ResizeObserver(() => measure()); ro.observe(card) }
-})
-onBeforeUnmount(() => ro?.disconnect())
+// 2026-12-03: its card's size through GEM Shell's observeSize (with the widget's box)
+onMounted(() => measure())
+observeSize(() => root.value?.closest('.gm-card'), () => measure())
 </script>

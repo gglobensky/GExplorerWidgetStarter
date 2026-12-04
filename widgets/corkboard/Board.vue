@@ -81,12 +81,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, computed, inject, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, inject, watch, onMounted } from 'vue'
 import type { GridRect } from 'gexplorer/widgets'
 import { SHARED } from './shared'
 import { measure, dragPreview, resizePreview, resizeTo, placeNew, cellAt } from './layout'
 import { FLAG_NAMES, dueInfo, initials, noteLabel, progress, isText, textOf, rndTilt, clamp, CB_LOOK, DEF_SPAN, type Item, type Stack, type Group, type Note, type Photo } from './model'
-import { drawInk } from 'gexplorer/widgets'
+import { drawInk, observeSize } from 'gexplorer/widgets'
 import type { Directive } from 'vue'
 
 /** The ink drawn on a pinned picture (its print shows it). */
@@ -427,18 +427,14 @@ const hint = computed(() => {
 })
 
 // ── Size ────────────────────────────────────────────────────────────────────
-let ro: ResizeObserver | null = null
 function remeasure() {
     const el = boardEl.value; if (!el) return
     desk.geo.value = measure(el.clientWidth, el.clientHeight, group.value ? 42 : 0, 30)
     geoKey.value++
 }
-onMounted(() => {
-    remeasure()
-    ro = new ResizeObserver(() => { if (!drag.value) remeasure() })
-    if (boardEl.value) ro.observe(boardEl.value)
-})
-onBeforeUnmount(() => ro?.disconnect())
+// 2026-12-03: GEM Shell's observeSize (with the widget's box); was its own ResizeObserver
+onMounted(() => remeasure())
+observeSize(boardEl, () => { if (!drag.value) remeasure() })
 watch(() => group.value?.id, () => remeasure())
 
 defineExpose({ flip, pages: () => pageCount.value })

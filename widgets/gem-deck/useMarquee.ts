@@ -1,5 +1,6 @@
 // useMarquee.ts - Marquee scroll logic for current track title
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick, type Ref } from 'vue'
+import { observeSize } from 'gexplorer/widgets'
 
 export function useMarquee(
   currentTitle: Ref<string>,
@@ -16,7 +17,10 @@ export function useMarquee(
   const marqueeDir = computed(() => config?.value?.marqueeDirection ?? 'right')
   const marqueeSpeed = computed(() => Number(config?.value?.marqueeSpeed ?? 35))
   
-  let marqueeRO: ResizeObserver | null = null
+  // 1.6.4 (2026-12-03): the box and the text through GEM Shell's observeSize (with the widget's box); was its own
+  // ResizeObserver, observed and unobserved as the marquee ran
+  observeSize(marqueeBox, () => rafBatchIfIdle(updateMarquee))
+  observeSize(marqueeCopy, () => rafBatchIfIdle(updateMarquee))
   let rafId = 0
   
   function rafBatchIfIdle(fn: () => void) {
@@ -79,14 +83,6 @@ export function useMarquee(
     box.style.setProperty('--marquee-dur', `${durSec.toFixed(3)}s`)
   }
   
-  function observeIfPossible(el: HTMLElement | null) {
-    if (el && marqueeRO) marqueeRO.observe(el)
-  }
-  
-  function unobserveIfPossible(el: HTMLElement | null) {
-    if (el && marqueeRO) marqueeRO.unobserve(el)
-  }
-  
   // Watch resize phase
   watch(() => resizePhase.value, phase => {
     if (phase === 'active') {
@@ -104,43 +100,11 @@ export function useMarquee(
   )
   
   // Watch refs
-  watch([marqueeBox, marqueeCopy], ([box, copy], [prevBox, prevCopy]) => {
-    if (marqueeRO) {
-      unobserveIfPossible(prevBox)
-      unobserveIfPossible(prevCopy)
-      observeIfPossible(box)
-      observeIfPossible(copy)
-    }
+  watch([marqueeBox, marqueeCopy], () => {
     rafBatchIfIdle(updateMarquee)
   }, { flush: 'post' })
   
-  // Watch marquee on/off state
-  watch(marqueeOn, (running) => {
-    const box = marqueeBox.value
-    const copy = marqueeCopy.value
-    if (!marqueeRO || !box || !copy) return
-    
-    if (resizePhase.value === 'active') {
-      unobserveIfPossible(box)
-      unobserveIfPossible(copy)
-      return
-    }
-    
-    if (running) {
-      observeIfPossible(box)
-      observeIfPossible(copy)
-    } else {
-      unobserveIfPossible(box)
-      unobserveIfPossible(copy)
-    }
-  }, { flush: 'post', immediate: true })
-  
   onMounted(() => {
-    // Setup ResizeObserver
-    marqueeRO = new ResizeObserver(() => {
-      rafBatchIfIdle(updateMarquee)
-    })
-    
     // Check for reduced motion preference
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     if (mq) {
@@ -161,7 +125,6 @@ export function useMarquee(
   })
   
   onBeforeUnmount(() => {
-    marqueeRO?.disconnect()
     if (rafId) cancelAnimationFrame(rafId)
   })
   
