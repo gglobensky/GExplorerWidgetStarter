@@ -1109,6 +1109,18 @@ them hasn't: nothing). Changed and saved on another member's page, it becomes a 
 family). Each widget keeps its own default skin. One family a widget; name it once (a shared library's block names it
 for every widget wearing that library's look: below).
 
+#### Wearing a shared library's look: `@look`
+
+```css
+@look library-ui;
+```
+
+(2026-12-04) In one of your widget's blocks: the shared library's `<style skin>` blocks are your widget's too (its
+slots, colours, family and paint), drawn **under** your own: a rule of yours for one of its slots changes what it says
+and keeps the rest (the library paints the shelves' light and shadow, your block the wall's pattern), and `:root`
+gives its colours your values. Only for a library you import (`@shared/<name>`). Without it you get the library's code
+and styles, not its look (GEM YT uses library-ui's lists that way).
+
 #### Colours the user can change: `@colours`
 
 ```css
@@ -1538,10 +1550,12 @@ import { MediaShelf, LibraryCase } from '@shared/library-ui'
 - What every widget should do the same way (hidden files, the listing filter, the clipboard, prefs) is the SDK's,
   not a library's.
 - **A library's look is its widgets'.** A component of a library may hold a `<style skin>` block, as a widget's: every
-  widget importing the library (directly or through another) collects it into its own default skin, so a suite's
-  widgets get one look from one source. Its pictures and fonts are files of the library's folder
-  (`shared/<name>/skin-assets/`). The slots it declares are tagged in the library's templates; the widgets share them,
-  so a skin made for one fits the others: name a skin family there (`@family`, above) to let them wear each other's.
+  widget wearing it (`@look <name>;` in one of its own blocks, above; CHANGED 2026-12-04: was every widget importing the
+  library) collects it into its own default skin, under its own blocks, so a suite's widgets get one look from one
+  source and each its own materials. Its pictures and fonts are files of the library's folder
+  (`shared/<name>/skin-assets/`). The slots it declares are tagged in the library's templates (or the widgets': the
+  store's wall is each shop's root); the widgets share them, so a skin made for one fits the others: name a skin family
+  there (`@family`, above) to let them wear each other's. The Game Shop and the Video Club wear library-ui's.
 
 ## Keys
 

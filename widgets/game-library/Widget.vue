@@ -15,7 +15,7 @@
 // capability): online/details.ts (Steam's store, SteamGridDB with the user's key).
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import type { WidgetJob, WidgetMenuItemMessage, WidgetSdk } from 'gexplorer/widgets'
-import { boxDirectionOf, LibraryFloor, staffPicks, titleRange, yearRange, LibraryMenu, MediaShelf, moveBoxFocus, SkinEditor, SkinPicker, skinClass, skinStyle, useBoxFlight, useSkins, type LibraryShelf } from '@shared/library-ui'
+import { boxDirectionOf, LibraryFloor, staffPicks, titleRange, yearRange, LibraryMenu, MediaShelf, moveBoxFocus, useBoxFlight, type LibraryShelf } from '@shared/library-ui'
 import GameDetail from './GameDetail.vue'
 import GameMarks from './GameMarks.vue'
 import LinkGame from './LinkGame.vue'
@@ -56,20 +56,9 @@ watch(() => art.remaining.value > 0, busy => {
     if (!busy) { stocking.value = false; return }
     stockingTimer = setTimeout(() => { stockingTimer = undefined; stocking.value = art.remaining.value > 0 }, 300)
 }, { immediate: true })
-/**
- * The shop's look, a library-ui skin (0.17.0). 0.21.0: chosen in the ⚙ menu (Display ▸ Store), with the user's own
- * skins (duplicated, edited, loaded from and saved to .gemskin files): kept in 'game-library-skins', for every Game
- * Shop. The look chosen on GEM Shell's settings page before 0.21.0 is the first one's.
- */
-const skins = useSkins(sdk, { doc: 'game-library-skins', first: 'software-aisle', keepSelection: true, notify: text => snack(text, 'game-library-skins') })
-const skinId = computed(() => skins.selected.value ?? (typeof settings?.values?.skin === 'string' ? settings.values.skin : 'software-aisle'))
-/** What the shop shows: the skin being edited, else the one chosen. */
-const skin = computed(() => skins.draft.value ?? skins.find(skinId.value))
-const SKIN_HINTS: Record<string, string> = {
-    'software-aisle': 'A 90s software store: slatwall, black metal shelving, lit signs.',
-    'late-show': "The Video Club's: a plum wall, wooden shelves, neon signs.",
-    'classic': 'Plain, as before 0.17.0.',
-}
+// 0.24.0 (2026-12-04): the shop's look is a GEM Shell skin (the <style skin> block below, library-ui's, and
+// skins/*.skin.css): chosen on GEM Shell's Skins page and in Edit Layout, like any widget's. Its own skins (0.17.0 to
+// 0.23: the ⚙ menu's Display ▸ Store, 'game-library-skins') are gone.
 
 // ── What was found, and what the user keeps ──────────────────────────────────────────────────────────────────
 // 0.18.1: the cells below are transient (kept in memory across remounts, never written to disk when GEM Shell puts
@@ -858,7 +847,6 @@ onMounted(async () => {
     // The same settings as the scan kept by the lifecycle: no scan again on a remount
     if (result.value?.key !== scanKey.value) await rescan()
     offs.push(settings?.onChange((_values, key) => {
-        if (key === 'skin') return   // 0.17.0: the look (reactive): nothing to look for again
         if (key === 'online') { if (online.value) void lookUp(); void rescan().then(() => refreshOwned()); return }
         if (key === 'sgdbKey') { void sgdbKeyChanged(); return }
         if (key === 'steamKey') { void refreshOwned(true); return }
@@ -894,22 +882,22 @@ const foundText = computed(() => {
   <section
     ref="root"
     class="game-library gem-library-surface"
-    :class="[{ sidebar: placement?.context === 'sidebar' }, skinClass(skin)]"
-    :style="skinStyle(skin)"
+    :class="{ sidebar: placement?.context === 'sidebar' }"
     aria-label="GEM Game Shop"
   >
-    <header class="gl-topbar">
+    <i class="glu-wall" data-gem-skin="wall" aria-hidden="true"></i>
+    <header class="gl-topbar" data-gem-skin="bar">
       <nav class="gl-nav" aria-label="Shop navigation">
         <button type="button" class="gl-icon-button" :disabled="!openId && !query && !rackId" aria-label="Back" title="Back" @click="back">←</button>
         <ShopLogo class="gl-brand-logo" />
       </nav>
-      <div class="gl-search" role="search">
+      <div class="gl-search" data-gem-skin="search" role="search">
         <span aria-hidden="true">⌕</span>
         <input ref="searchInput" v-model="query" type="text" inputmode="search" autocomplete="off" :spellcheck="false" placeholder="Find a game" aria-label="Find a game" />
         <button v-if="query" type="button" aria-label="Clear search" @click="query = ''">×</button>
       </div>
       <div class="gl-tools">
-        <label v-if="games.length" class="glu-picker" :title="displayMode === 'shop' ? 'Go to a rack' : 'Go to a shelf'">
+        <label v-if="games.length" class="glu-picker" data-gem-skin="picker" :title="displayMode === 'shop' ? 'Go to a rack' : 'Go to a shelf'">
           <span aria-hidden="true">▦</span>
           <select :value="genreJump" aria-label="Go to a genre" @change="jumpTo(($event.target as HTMLSelectElement).value)">
             <option value="">Genres</option>
@@ -918,7 +906,7 @@ const foundText = computed(() => {
             </optgroup>
           </select>
         </label>
-        <label class="glu-picker gl-sort" title="Sort the games">
+        <label class="glu-picker gl-sort" data-gem-skin="picker" title="Sort the games">
           <span aria-hidden="true">⇅</span>
           <select :value="sortMode" aria-label="Sort the games" @change="setSortMode(($event.target as HTMLSelectElement).value as SortMode)">
             <option v-for="mode in SORT_MODES" :key="mode.id" :value="mode.id">{{ mode.label }}</option>
@@ -929,15 +917,13 @@ const foundText = computed(() => {
             <template v-if="tab === 'display'">
               <p class="glu-menu-label">Look</p>
               <div class="glu-choices" role="radiogroup" aria-label="The Game Shop's look">
-                <button type="button" role="radio" :aria-checked="displayMode === 'shop'" :class="{ active: displayMode === 'shop' }" @click="setDisplayMode('shop'); close()">
+                <button type="button" role="radio" data-gem-skin="choice" data-gem-skin-kind="button" :aria-checked="displayMode === 'shop'" @click="setDisplayMode('shop'); close()">
                   <span aria-hidden="true">⌂</span><b>Game shop</b><small>Walk the aisle of racks, by genre and by store, and open a box at the counter.</small>
                 </button>
-                <button type="button" role="radio" :aria-checked="displayMode === 'shelves'" :class="{ active: displayMode === 'shelves' }" @click="setDisplayMode('shelves'); close()">
+                <button type="button" role="radio" data-gem-skin="choice" data-gem-skin-kind="button" :aria-checked="displayMode === 'shelves'" @click="setDisplayMode('shelves'); close()">
                   <span aria-hidden="true">▤</span><b>Shelves</b><small>Scroll shelves of boxes: recently played, each genre, each store.</small>
                 </button>
               </div>
-              <div class="glu-menu-heading ruled"><p class="glu-menu-label">Store</p><small>{{ skins.all.value.length }}</small></div>
-              <SkinPicker :skins="skins" :selected="skin.id" :hints="SKIN_HINTS" name="game-library-skin" @select="skins.select" @editing="close()" />
             </template>
             <template v-else>
               <div class="glu-menu-heading"><p class="glu-menu-label">Game folders</p><small>{{ folders.length }}</small></div>
@@ -982,7 +968,6 @@ const foundText = computed(() => {
         </LibraryMenu>
       </div>
     </header>
-    <SkinEditor :skins="skins" />
     <div v-if="scanning && games.length" class="gl-activity" role="status" aria-live="polite"><span aria-hidden="true">◌</span>Looking for games…</div>
     <div v-else-if="stocking" class="gl-activity" role="status" aria-live="polite"><span aria-hidden="true">◌</span>Stocking shelves…<b class="gl-activity-count">{{ art.remaining.value }} to go</b></div>
     <div v-else-if="lookingUp && lookUpProgress" class="gl-activity" role="status" aria-live="polite">
@@ -1091,3 +1076,41 @@ const foundText = computed(() => {
 </template>
 
 <style src="./game-library.css"></style>
+
+<style skin>
+/* 0.24.0 (2026-12-04): the Game Shop's store, Software aisle (a 90s software store: warm grey slatwall, black metal
+   shelving, checkered tiles, lit header boards). The store's slots and shared paint are library-ui's (LibraryFloor.vue);
+   here, its materials and patterns. Its other looks are skins (skins/*.skin.css); the Video Club's Late show is
+   offered too (the gem-store family). */
+@look library-ui;
+
+:root {
+    --my-wall: #3a3735;
+    --my-bar: #121316;
+    --my-floor: #59564f;
+    --my-unit: #141518;
+    --my-unit-edge: #2a2d33;
+    --my-unit-back: #33363b;
+    --my-shelf-top: #6d7179;
+    --my-shelf: #3a3e45;
+    --my-shelf-shade: #17191d;
+    --my-sign-board: #e8f0f0;
+    --my-sign: #111316;
+    --my-sign-glow: #00000000;
+    --my-featured: #e05bb4;
+}
+wall {
+    background-image: radial-gradient(ellipse 60% 46% at 22% 0%, #fff6e02e, transparent 70%), radial-gradient(ellipse 60% 46% at 78% 0%, #fff6e02e, transparent 70%),
+        repeating-linear-gradient(180deg, mix(var(--my-wall) 92%, #ffffff) 0px 22px, mix(var(--my-wall) 76%, #000000) 22px 24px, mix(var(--my-wall) 86%, #ffffff) 24px 25px);
+}
+floor { background-image: conic-gradient(mix(var(--my-floor) 74%, #ffffff) 25%, var(--my-floor) 0% 50%, mix(var(--my-floor) 74%, #ffffff) 0% 75%, var(--my-floor) 0%) 0 0 / 56px 28px; }
+rack-back { background-image: radial-gradient(circle, #00000055 0px 1.4px, transparent 2px) 0 0 / 12px 12px, linear-gradient(mix(var(--my-unit-back) 96%, #ffffff), mix(var(--my-unit-back) 85%, #000000)); }
+unit-back { background-image: radial-gradient(circle, #00000055 0px 1.4px, transparent 2px) 0 0 / 12px 12px, linear-gradient(mix(var(--my-unit-back) 96%, #ffffff), mix(var(--my-unit-back) 85%, #000000)); }
+
+/* A game to link (Link to a game…): a row with its cover, the linked one in the accent */
+@slot link-result "Games to link";
+link-result { background-color: #ffffff06; border: 1px solid #00000000; border-radius: 7px; color: var(--my-text); }
+link-result:hover { background-color: #ffffff0d; border-color: mix(var(--my-accent) 55%, transparent); }
+link-result:focus-visible { background-color: #ffffff0d; border-color: mix(var(--my-accent) 55%, transparent); }
+link-result:selected { border-color: var(--my-accent); }
+</style>

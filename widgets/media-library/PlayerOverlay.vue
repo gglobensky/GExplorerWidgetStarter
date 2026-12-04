@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="media-library-player" aria-label="Video player" @pointerdown.capture="closeMenuOutside">
+  <section class="media-library-player" data-gem-skin="player" aria-label="Video player" @pointerdown.capture="closeMenuOutside">
     <header>
       <button type="button" class="glu-back-icon" aria-label="Back" title="Back" @click="emit('close')"><span aria-hidden="true">←</span></button>
       <strong>{{ item?.title || 'Preparing movie…' }}</strong>

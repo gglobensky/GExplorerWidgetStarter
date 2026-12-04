@@ -308,6 +308,8 @@ defineExpose({ jumpTo })
     <template v-if="!activeShelf">
       <header v-if="$slots.intro" class="glu-floor-intro"><slot name="intro" /></header>
       <div class="glu-floor-aisle">
+        <!-- 4.0.0: the floor the racks stand on (the floor slot) -->
+        <i class="glu-floor-carpet" data-gem-skin="floor" aria-hidden="true"></i>
         <button
           v-if="racksHaveOverflow"
           class="glu-floor-aisle-arrow previous"
@@ -322,12 +324,14 @@ defineExpose({ jumpTo })
             :key="shelf.id"
             type="button"
             class="glu-floor-rack"
-            :class="{ featured, spotlight: spotlight === shelf.id, loading: shelf.loading, dim: shelf.dim }"
+            data-gem-skin="rack"
+            :class="{ loading: shelf.loading }"
+            :data-gem-state="[featured ? 'featured' : '', spotlight === shelf.id ? 'spotlight' : '', shelf.dim ? 'dim' : ''].filter(Boolean).join(' ') || undefined"
             :data-shelf-id="shelf.id"
             :aria-label="`Browse ${shelf.title}, ${rackCounts.get(shelf.id) ?? 0} ${itemsNoun}`"
             @click="emit('select-shelf',shelf.id)"
           >
-            <span v-if="shelf.poster" class="glu-floor-rack-sign glu-floor-rack-poster">
+            <span v-if="shelf.poster" class="glu-floor-rack-sign glu-floor-rack-poster" data-gem-skin="sign">
               <span class="glu-poster-card">
                 <span class="glu-poster-pic" :class="{ round: shelf.poster.round }"><img v-if="shelf.poster.src" :src="shelf.poster.src" alt="" draggable="false" /></span>
                 <span class="glu-poster-copy"><strong>{{ shelf.title }}</strong><small>{{ shelf.poster.caption ?? titles(rackCounts.get(shelf.id) ?? 0) }}</small>
@@ -336,8 +340,8 @@ defineExpose({ jumpTo })
                 <b v-if="shelf.poster.flag" class="glu-poster-flag">{{ shelf.poster.flag }}</b>
               </span>
             </span>
-            <span v-else class="glu-floor-rack-sign"><strong>{{ shelf.title }}</strong><small>{{ titles(rackCounts.get(shelf.id) ?? 0) }}</small></span>
-            <span class="glu-floor-rack-shelves">
+            <span v-else class="glu-floor-rack-sign" data-gem-skin="sign"><strong data-gem-skin="sign-title">{{ shelf.title }}</strong><small data-gem-skin="sign-note">{{ titles(rackCounts.get(shelf.id) ?? 0) }}</small></span>
+            <span class="glu-floor-rack-shelves" data-gem-skin="rack-back">
               <span v-for="row in rackRows.get(shelf.id) ?? []" :key="row.id" class="glu-floor-rack-shelf">
                 <span v-if="row.label" class="glu-floor-rack-row-label"><b>{{ row.label }}</b><small>{{ rowCountText(row) }}</small></span>
                 <span v-else-if="rowsLabelled" class="glu-floor-rack-row-label" aria-hidden="true"></span>
@@ -345,22 +349,23 @@ defineExpose({ jumpTo })
                   <span v-for="item in row.items" :key="item.id" class="glu-floor-mini-case">
                     <ArtworkFrame :artwork="item.artwork" :alt="`${item.title} artwork`" />
                   </span>
-                  <span v-if="row.total > row.items.length" class="glu-floor-rack-more">+{{ row.total - row.items.length }} more</span>
-                  <!-- 3.1.0: a skinned shelf shows what doesn't fit as spines packed at its end (drawn by the skin's CSS only) -->
+                  <!-- 3.1.0: a shelf shows what doesn't fit as spines packed at its end -->
                   <span v-if="row.total > row.items.length" class="glu-floor-rack-spines" aria-hidden="true"><i v-for="n in Math.min(6, row.total - row.items.length)" :key="n"></i></span>
                 </span>
-                <span class="glu-floor-rack-edge" aria-hidden="true"><b v-if="row.total > row.items.length">+{{ row.total - row.items.length }}</b></span>
+                <span class="glu-floor-rack-edge" data-gem-skin="shelf" aria-hidden="true"><b v-if="row.total > row.items.length">+{{ row.total - row.items.length }}</b></span>
               </span>
-              <!-- 3.3.1: a unit shows all its shelves, the empty ones too (skinned only: classic draws rows) -->
+              <!-- 3.3.1: a unit shows all its shelves, the empty ones too -->
               <span v-for="n in Math.max(0, fitRows - (rackRows.get(shelf.id)?.length ?? 0))" :key="`empty-${n}`" class="glu-floor-rack-shelf empty" aria-hidden="true">
                 <span v-if="rowsLabelled" class="glu-floor-rack-row-label"></span>
                 <span class="glu-floor-rack-bay"></span>
-                <span class="glu-floor-rack-edge"></span>
+                <span class="glu-floor-rack-edge" data-gem-skin="shelf"></span>
               </span>
             </span>
             <span v-if="shelf.dim" class="glu-floor-rack-dust" aria-hidden="true"></span>
             <span v-if="shelf.loading" class="glu-floor-rack-loading" aria-hidden="true"><i></i>Stocking shelves…</span>
             <span class="glu-floor-rack-action">{{ featured ? 'Browse' : 'Enter department' }} <b aria-hidden="true">›</b></span>
+            <i class="glu-floor-rack-post left" data-gem-skin="rack-post" aria-hidden="true"></i>
+            <i class="glu-floor-rack-post right" data-gem-skin="rack-post" aria-hidden="true"></i>
           </button>
         </div>
         <button
@@ -384,7 +389,9 @@ defineExpose({ jumpTo })
       </header>
       <div v-if="activeShelf.loading && !departmentItems.length" class="glu-floor-focus-loading" role="status"><i aria-hidden="true"></i>Stocking shelves…</div>
       <!-- 2.7.0: a big department draws only the rows in view -->
-      <div v-if="windowed" ref="focusRows" class="glu-floor-focus-window" :style="windowStyle">
+      <div v-if="windowed" ref="focusRows" class="glu-floor-focus-window" data-gem-skin="unit-back" :style="windowStyle">
+        <i class="glu-floor-unit-post left" data-gem-skin="unit-post" aria-hidden="true"></i>
+        <i class="glu-floor-unit-post right" data-gem-skin="unit-post" aria-hidden="true"></i>
         <div ref="focusBlock" class="glu-floor-focus-rows" :style="windowBlockStyle">
           <div v-for="index in windowIndices" :key="`row-${index}`" class="glu-floor-focus-row">
             <div class="glu-floor-focus-cases">
@@ -403,19 +410,21 @@ defineExpose({ jumpTo })
                 <template v-if="$slots.marks" #marks="{ item: boxed }"><slot name="marks" :item="boxed" /></template>
               </LibraryCase>
             </div>
-            <div class="glu-floor-focus-edge" aria-hidden="true"><span v-if="rowStrip?.(windowRows[index])" class="glu-floor-strip">{{ rowStrip?.(windowRows[index]) }}</span></div>
+            <div class="glu-floor-focus-edge" data-gem-skin="shelf" aria-hidden="true"><span v-if="rowStrip?.(windowRows[index])" class="glu-floor-strip">{{ rowStrip?.(windowRows[index]) }}</span></div>
           </div>
         </div>
         <div v-if="windowRows[0]" ref="sizerRow" class="glu-floor-focus-row glu-floor-focus-sizer" aria-hidden="true" inert>
           <div class="glu-floor-focus-cases">
             <LibraryCase :item="windowRows[0][0]" :variant="variant" :caption="caption" />
           </div>
-          <div class="glu-floor-focus-edge"></div>
+          <div class="glu-floor-focus-edge" data-gem-skin="shelf"></div>
         </div>
       </div>
-      <div v-else class="glu-floor-focus-rows">
+      <div v-else class="glu-floor-focus-rows" data-gem-skin="unit-back">
+        <i class="glu-floor-unit-post left" data-gem-skin="unit-post" aria-hidden="true"></i>
+        <i class="glu-floor-unit-post right" data-gem-skin="unit-post" aria-hidden="true"></i>
         <template v-for="section in sections" :key="section.id">
-        <h3 v-if="section.label" class="glu-floor-focus-set"><b>{{ section.label }}</b><small>{{ setCountText(section.count) }}</small></h3>
+        <h3 v-if="section.label" class="glu-floor-focus-set" data-gem-skin="set-sign"><b>{{ section.label }}</b><small>{{ setCountText(section.count) }}</small></h3>
         <div v-for="(row,index) in section.rows" :key="`${section.id}-${index}`" class="glu-floor-focus-row">
           <div class="glu-floor-focus-cases">
             <LibraryCase
@@ -433,7 +442,7 @@ defineExpose({ jumpTo })
               <template v-if="$slots.marks" #marks="{ item: boxed }"><slot name="marks" :item="boxed" /></template>
             </LibraryCase>
           </div>
-          <div class="glu-floor-focus-edge" aria-hidden="true"><span v-if="rowStrip?.(row)" class="glu-floor-strip">{{ rowStrip?.(row) }}</span></div>
+          <div class="glu-floor-focus-edge" data-gem-skin="shelf" aria-hidden="true"><span v-if="rowStrip?.(row)" class="glu-floor-strip">{{ rowStrip?.(row) }}</span></div>
         </div>
         </template>
       </div>
@@ -442,3 +451,99 @@ defineExpose({ jumpTo })
     </template>
   </section>
 </template>
+
+<style skin>
+/* 4.0.0 (2026-12-04): the store's look, the Game Shop's and the Video Club's (both wear it: a shared library's look is
+   its widgets'). Here: the family, the colours, the slots and the paint every skin of the store shares (light and
+   shadow, the shelves, the signs). Each shop's own block (its Widget.vue) gives the store its materials and patterns:
+   the Game Shop's is Software aisle, the Video Club's Late show; each can wear the other's (the family). */
+@family gem-store;
+
+/* The shop's UI: it follows the theme, as any widget's */
+@colours store "Store" {
+    text "Text": theme(fg);
+    muted "Quiet text": theme(muted);
+    accent "Accent": control theme(accent);
+    panel "Panels": fill theme(surface1);
+    raised "Raised panels": fill theme(surface2);
+}
+/* The shop's materials: a skin's own (hex in the shops' blocks); as designed here, the theme's (the "In your theme" skin) */
+@colours materials "Materials" {
+    wall "Wall": fill theme(bg);
+    bar "Top bar": fill theme(surface1);
+    floor "Floor": fill theme(sunken);
+    unit "Units": fill theme(surface2);
+    unit-edge "Unit edges": decor theme(surface3);
+    unit-back "Unit backs": fill theme(sunken);
+    shelf-top "Shelf tops": decor theme(surface3);
+    shelf "Shelf fronts": decor theme(surface2);
+    shelf-shade "Shade under shelves": decor theme(sunken);
+    sign-board "Sign boards": fill theme(surface2);
+    sign "Sign text": theme(fg) on(sign-board);
+    sign-glow "Sign glow": decor theme(accent);
+    featured "Featured": theme(warning);
+}
+
+@slot wall "Wall";
+@slot bar "Top bar";
+@slot floor "Floor";
+@slot rack "Racks" states(featured "Featured", spotlight "Spotlighted", dim "Put away");
+@slot rack-post "Rack sides";
+@slot rack-back "Rack backs";
+@slot sign "Rack signs";
+@slot sign-title "Rack names";
+@slot sign-note "Rack counts";
+@slot shelf "Shelves";
+@slot unit-post "Department sides";
+@slot unit-back "Department back";
+@slot set-sign "Set signs";
+@slot case "Boxes";
+@slot store-page "Store page" controls(own);
+@slot picker "Lists" controls(own);
+@slot search "Search box" controls(own);
+@slot choice "Menu choices";
+
+wall { background-color: var(--my-wall); }
+bar { background-color: var(--my-bar); -gem-fill-opacity: 95%; border-bottom: 1px solid #ffffff13; box-shadow: 0 8px 18px #00000055; }
+floor { background-color: var(--my-floor); box-shadow: inset 0 14px 18px #000000aa; }
+
+/* A rack: a unit (its body, its uprights at the sides, a base), its back panel, a lit sign across its top */
+rack {
+    background-color: var(--my-unit);
+    background-image: linear-gradient(var(--my-shelf-shade), #050505) 0 100% / 100% 30px no-repeat,
+        linear-gradient(90deg, var(--my-unit), var(--my-unit-edge) 4%, var(--my-unit) 6%, var(--my-unit) 94%, var(--my-unit-edge) 96%, var(--my-unit));
+    border-radius: 2px 2px 0 0;
+    box-shadow: 0 10px 14px -4px #000000cc, 0 18px 26px #00000077;
+    transition: box-shadow 190ms ease-out;
+}
+rack:hover { box-shadow: 0 0 0 2px var(--my-accent), 0 20px 30px #000000bb; }
+rack:focus-visible { box-shadow: 0 0 0 2px var(--my-accent), 0 20px 30px #000000bb; }
+rack:spotlight { box-shadow: 0 0 0 2px var(--my-accent), 0 20px 30px #000000bb; }
+rack-post { background-image: linear-gradient(90deg, #00000088, var(--my-unit-edge) 40%, #00000066); box-shadow: inset 0 -30px 0 #00000066; }
+rack-back { background-color: var(--my-unit-back); box-shadow: inset 0 18px 26px #000000aa; }
+sign {
+    background-color: var(--my-sign-board);
+    background-image: linear-gradient(mix(var(--my-sign-board) 92%, #ffffff), mix(var(--my-sign-board) 85%, #000000));
+    border-radius: 2px 2px 0 0;
+    box-shadow: inset 0 0 0 2px #00000088, 0 8px 14px #00000088;
+    color: var(--my-sign);
+}
+sign-title { color: var(--my-sign); text-shadow: 0 0 6px var(--my-sign-glow), 0 0 16px var(--my-sign-glow); letter-spacing: 1.8px; text-transform: uppercase; }
+sign-note { color: mix(var(--my-sign) 70%, transparent); }
+
+/* A shelf: its top face, its front edge, the shade under it */
+shelf {
+    background-image: linear-gradient(var(--my-shelf-top) 0% 30%, var(--my-shelf) 30%, var(--my-shelf-shade));
+    box-shadow: 0 9px 14px #000000bb, inset 0 5px 0 #ffffff1a;
+}
+
+/* A department: one unit seen straight on, posts at both sides, set signs over its shelves */
+unit-post { background-image: linear-gradient(90deg, #00000088, var(--my-unit-edge) 40%, #00000066); }
+unit-back { background-color: var(--my-unit-back); box-shadow: inset 0 20px 30px #000000aa, 0 18px 30px #00000088; }
+set-sign { background-color: var(--my-sign-board); border-radius: 2px; color: var(--my-sign); text-shadow: 0 0 6px var(--my-sign-glow); }
+
+/* The ⚙ menu's choices (a look, a view): cards, the chosen one in the accent */
+choice { background-color: #ffffff06; border: 1px solid #ffffff16; border-radius: 7px; color: var(--my-text); }
+choice:checked { background-color: mix(var(--my-accent) 12%, transparent); border-color: mix(var(--my-accent) 70%, #ffffff16); }
+choice:hover { border-color: mix(var(--my-accent) 45%, #ffffff16); }
+</style>

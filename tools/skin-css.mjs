@@ -260,7 +260,9 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
         }
         // NEW (2026-11-30, R2): a widget's declarations (tools/skin-blocks.mjs reads them): its colours, its variants
         // CHANGED (2026-12-01): @slot too (a widget's declarations: tools/skin-blocks.mjs reads them, not the skin)
-        if (!overlay && (node.name === 'colours' || node.name === 'slot' || node.name === 'values' || (node.name === 'variant' && node.params.includes(':')))) return
+        // FIX (2026-12-04): @family too (batch 2 read it in skin-blocks.mjs but left it here: a block naming its family stopped
+        // the default skin's build); NEW (2026-12-04) @look (skin-blocks.mjs: a library's look worn)
+        if (!overlay && (node.name === 'colours' || node.name === 'slot' || node.name === 'values' || node.name === 'family' || node.name === 'look' || (node.name === 'variant' && node.params.includes(':')))) return
         const parts = node.params.trim().split(/\s+/).filter(Boolean)
         // NEW (G3): a size's or a place's changes
         if (node.name === 'size' || node.name === 'context') {

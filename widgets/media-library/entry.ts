@@ -9,7 +9,7 @@ import tmdbLogo from './assets/tmdb-logo.png?inline'
 export default {
   api:'1.0',
   id:'media-library',
-  version:'0.17.8',   // 0.17.8 (2026-12-03): measures itself with GEM Shell's observeSize (with its box, at the pace the page can take while it resizes; was its own ResizeObservers) (and library-ui 3.12.1). 0.17.7 (2026-11-21): a title with "The Movie" TMDB doesn't find is searched again without it (after the title as it is). 0.17.6 (2026-11-15): the detail page's header is shorter and its artwork leaves room for it at large text (library-ui 3.8.5). 0.17.5 (2026-11-15): the detail page's columns and rating card stay compact at large text; the artwork ✎ hides while the back is shown (library-ui 3.8.4). 0.17.4 (2026-11-15): the detail page scrolls when it doesn't fit; the rating box grows to its stars; the edit buttons grow with the text (library-ui 3.8.3). 0.17.3 (2026-11-14): the wall and floor fade with Widget backgrounds; the search box and buttons grow with the text (library-ui 3.8.2). 0.17.2 (2026-11-14): the store's floor follows Widget backgrounds; GEM Shell's colours (library-ui 3.8.1). 0.17.1 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
+  version:'0.18.0',   // 0.18.0 (2026-12-04): the store's look is a GEM Shell skin (library-ui 4.0.0: Late show by default, as a skin too; the Game Shop's looks offered, the gem-store family), its controls GEM Shell's (the player keeps its own); ⚙ ▸ Display ▸ Store and its .gemskin files are gone (and the Write capability with them). 0.17.8 (2026-12-03): measures itself with GEM Shell's observeSize (with its box, at the pace the page can take while it resizes; was its own ResizeObservers) (and library-ui 3.12.1). 0.17.7 (2026-11-21): a title with "The Movie" TMDB doesn't find is searched again without it (after the title as it is). 0.17.6 (2026-11-15): the detail page's header is shorter and its artwork leaves room for it at large text (library-ui 3.8.5). 0.17.5 (2026-11-15): the detail page's columns and rating card stay compact at large text; the artwork ✎ hides while the back is shown (library-ui 3.8.4). 0.17.4 (2026-11-15): the detail page scrolls when it doesn't fit; the rating box grows to its stars; the edit buttons grow with the text (library-ui 3.8.3). 0.17.3 (2026-11-14): the wall and floor fade with Widget backgrounds; the search box and buttons grow with the text (library-ui 3.8.2). 0.17.2 (2026-11-14): the store's floor follows Widget backgrounds; GEM Shell's colours (library-ui 3.8.1). 0.17.1 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
   license:'PolyForm-Noncommercial-1.0.0',
   Component:Widget,
   displayName:'GEM Video Club',
@@ -23,7 +23,7 @@ export default {
     // content) the library measured 0 px tall (its size containment, for its cqh units): a blank grey box.
     sidebar:{ minHeight:260, scroll:'self' },
   },
-  defaults:{ data:{ selectedId:'', sources:[] }, view:{ atmosphere:true, skin:'late-show', displayMode:'video-club', sortMode:'title', backgroundSound:true } },
+  defaults:{ data:{ selectedId:'', sources:[] }, view:{ atmosphere:true, displayMode:'video-club', sortMode:'title', backgroundSound:true } },
   // The movie's sound going on while the library is off screen (useBackgroundPlayback.ts): its card
   // shows in the operations tray meanwhile; Stop there ends it.
   jobs:{
@@ -81,8 +81,6 @@ export default {
   },
   capabilities:[
     { cap:'Read', reason:'Lets you choose and scan one or more local media folders.' },
-    // 0.16.0: exporting a skin (⚙ ▸ Display ▸ Store ▸ Export…): only the file the user picks in GEM Shell's save dialog
-    { cap:'Write', reason:'Saves the skins you export (a .gemskin file, to share a look) to the file you choose.' },
     { cap:'Media', reason:'Reads local video metadata, extracts scene stills, and streams videos for playback and motion previews.' },
     { cap:'Network', reason:'Optionally matches local movies and episodes with TMDB metadata when you provide a token.' },
   ],

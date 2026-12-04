@@ -23,6 +23,7 @@ const CASES = 5
             v-if="index === Math.ceil(CASES / 2)"
             type="button"
             class="media-empty-case add"
+            data-gem-skin="case"
             :disabled="!canAdd"
             @click="emit('add-source')"
           >
@@ -36,7 +37,7 @@ const CASES = 5
           </span>
         </template>
       </div>
-      <div class="media-empty-club-edge" aria-hidden="true"></div>
+      <div class="media-empty-club-edge" data-gem-skin="shelf" aria-hidden="true"></div>
     </div>
     <p class="media-empty-club-help">Choose the folders that hold your movies and series. GEM Video Club finds the videos and puts them on the shelves.</p>
   </section>

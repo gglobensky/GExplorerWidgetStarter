@@ -2,6 +2,17 @@
 
 GEM Video Club establishes the shared GEM Library UI and video-store shelf experience without requiring Shell changes. With no source folder selected it shows an empty shelf of DVD cases, the middle one asking for a media folder. Once folders are selected, it scans real local video files through the public widget SDK.
 
+## What's new in 0.18.0 (2026-12-04)
+
+- The store's look is a GEM Shell skin (library-ui 4.0.0): chosen on GEM Shell's Skins page and in Edit Layout, like
+  any widget's, and customized there (its Materials: the wall, the units, the shelves, the signs). Its default is
+  Late show (`skins/late-show.skin.css` too); the Game Shop's Software aisle, Arcade night and In your theme are
+  offered, and the Game Shop can wear Late show (the `gem-store` skin family).
+- Its UI follows the theme (the accent, the text, the panels); its buttons, tabs, fields and checkboxes are GEM
+  Shell's. The movie page, the player, the lists and the search box keep their own.
+- Gone: ⚙ ▸ Display ▸ Store (the picker, the editor, Load a skin…, Export…), `media-library-skins`, a copy's
+  `view.skin` and the `.gemskin` library skins; the Write capability (it only saved exported skins).
+
 ## What's new in 0.17.0 (2026-11-02)
 
 - Labels on the department shelves (library-ui 3.6.0, `shelf-labels.ts`): under each case, TMDB's rating ("★ 7.8"),

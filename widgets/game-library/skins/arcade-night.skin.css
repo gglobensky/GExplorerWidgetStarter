@@ -1,0 +1,32 @@
+/* Skin: Arcade night
+   Author: GEM
+
+   A late arcade: a violet wall under magenta and cyan light, steel shelving, an arcade carpet (a picture, tiled),
+   neon signs. Was the Game Shop's example .gemskin (0.21.0); a GEM Shell skin now, for every store (gem-store). */
+
+:root {
+    --my-wall: #14102a;
+    --my-bar: #0b0818;
+    --my-floor: #090820;
+    --my-unit: #1a1530;
+    --my-unit-edge: #4a4478;
+    --my-unit-back: #1b1539;
+    --my-shelf-top: #d7d9ec;
+    --my-shelf: #8183a8;
+    --my-shelf-shade: #1a1530;
+    --my-sign-board: #140820;
+    --my-sign: #ffe9fb;
+    --my-sign-glow: #ff3fd0cc;
+    --my-featured: #f5e042;
+}
+wall {
+    background-image: radial-gradient(ellipse 55% 40% at 20% 0%, #ff3fd04a, transparent 70%), radial-gradient(ellipse 55% 40% at 80% 0%, #3fe8ff40, transparent 70%),
+        repeating-linear-gradient(90deg, #ffffff06 0px 2px, transparent 2px 64px), linear-gradient(mix(var(--my-wall) 92%, #ffffff), var(--my-wall) 60%, mix(var(--my-wall) 70%, #000000));
+}
+floor {
+    background-image: url(skin-assets/arcade-carpet.png), linear-gradient(mix(var(--my-floor) 99%, #ffffff), mix(var(--my-floor) 69%, #000000));
+    background-size: 128px 128px;
+    background-repeat: repeat;
+}
+rack-back { background-image: repeating-linear-gradient(0deg, #ffffff05 0px 1px, transparent 1px 6px), linear-gradient(mix(var(--my-unit-back) 97%, #ffffff), mix(var(--my-unit-back) 80%, #000000)); }
+unit-back { background-image: repeating-linear-gradient(0deg, #ffffff05 0px 1px, transparent 1px 6px), linear-gradient(mix(var(--my-unit-back) 97%, #ffffff), mix(var(--my-unit-back) 80%, #000000)); }

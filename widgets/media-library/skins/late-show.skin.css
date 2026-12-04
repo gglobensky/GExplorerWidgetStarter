@@ -1,0 +1,31 @@
+/* Skin: Late show
+   Author: GEM
+
+   The Video Club's own look, as a skin the Game Shop can wear too (the gem-store family): a plum wall under pink
+   light, walnut units, a confetti carpet, neon signs. The same as the Video Club's default. */
+
+:root {
+    --my-wall: #1f1528;
+    --my-bar: #120b17;
+    --my-floor: #11163a;
+    --my-unit: #2b1a10;
+    --my-unit-edge: #4a2e1d;
+    --my-unit-back: #2c1a11;
+    --my-shelf-top: #7a5134;
+    --my-shelf: #5a3822;
+    --my-shelf-shade: #2c1a10;
+    --my-sign-board: #22101a;
+    --my-sign: #ffe7c2;
+    --my-sign-glow: #ff9fb099;
+    --my-featured: #ffcf8a;
+}
+wall {
+    background-image: radial-gradient(ellipse 60% 46% at 22% 0%, #8a4c7a44, transparent 70%), radial-gradient(ellipse 60% 46% at 78% 0%, #8a4c7a44, transparent 70%),
+        repeating-linear-gradient(0deg, #ffffff05 0px 1px, transparent 1px 3px), linear-gradient(mix(var(--my-wall) 95%, #ffffff), var(--my-wall) 62%, mix(var(--my-wall) 74%, #000000));
+}
+floor {
+    background-image: radial-gradient(circle at 12px 14px, #e8475a 0px 2px, transparent 3px) 0 0 / 46px 30px, radial-gradient(circle at 34px 24px, #3fb7d9 0px 1.6px, transparent 2.6px) 0 0 / 52px 34px,
+        radial-gradient(circle at 22px 8px, #ffd34d 0px 1.6px, transparent 2.6px) 0 0 / 60px 26px, linear-gradient(mix(var(--my-floor) 99%, #ffffff), mix(var(--my-floor) 71%, #000000));
+}
+rack-back { background-image: repeating-linear-gradient(90deg, mix(var(--my-unit-back) 81%, #000000) 0px 1px, transparent 1px 46px); }
+unit-back { background-image: repeating-linear-gradient(90deg, mix(var(--my-unit-back) 81%, #000000) 0px 1px, transparent 1px 46px); }

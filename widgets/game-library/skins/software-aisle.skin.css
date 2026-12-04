@@ -1,0 +1,28 @@
+/* Skin: Software aisle
+   Author: GEM
+
+   The Game Shop's own look, as a skin the Video Club can wear too (the gem-store family): a 90s software store, warm
+   grey slatwall, black metal shelving, checkered tiles, lit header boards. The same as the Game Shop's default. */
+
+:root {
+    --my-wall: #3a3735;
+    --my-bar: #121316;
+    --my-floor: #59564f;
+    --my-unit: #141518;
+    --my-unit-edge: #2a2d33;
+    --my-unit-back: #33363b;
+    --my-shelf-top: #6d7179;
+    --my-shelf: #3a3e45;
+    --my-shelf-shade: #17191d;
+    --my-sign-board: #e8f0f0;
+    --my-sign: #111316;
+    --my-sign-glow: #00000000;
+    --my-featured: #e05bb4;
+}
+wall {
+    background-image: radial-gradient(ellipse 60% 46% at 22% 0%, #fff6e02e, transparent 70%), radial-gradient(ellipse 60% 46% at 78% 0%, #fff6e02e, transparent 70%),
+        repeating-linear-gradient(180deg, mix(var(--my-wall) 92%, #ffffff) 0px 22px, mix(var(--my-wall) 76%, #000000) 22px 24px, mix(var(--my-wall) 86%, #ffffff) 24px 25px);
+}
+floor { background-image: conic-gradient(mix(var(--my-floor) 74%, #ffffff) 25%, var(--my-floor) 0% 50%, mix(var(--my-floor) 74%, #ffffff) 0% 75%, var(--my-floor) 0%) 0 0 / 56px 28px; }
+rack-back { background-image: radial-gradient(circle, #00000055 0px 1.4px, transparent 2px) 0 0 / 12px 12px, linear-gradient(mix(var(--my-unit-back) 96%, #ffffff), mix(var(--my-unit-back) 85%, #000000)); }
+unit-back { background-image: radial-gradient(circle, #00000055 0px 1.4px, transparent 2px) 0 0 / 12px 12px, linear-gradient(mix(var(--my-unit-back) 96%, #ffffff), mix(var(--my-unit-back) 85%, #000000)); }

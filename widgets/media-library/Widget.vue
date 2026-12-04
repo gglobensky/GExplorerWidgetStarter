@@ -11,7 +11,7 @@ import type { MediaImage, VideoHandle, WidgetMenuItemMessage, WidgetSdk } from '
 import type { MovieItem } from './movie-types'
 import LibraryDetail from './LibraryDetail.vue'
 import ClubShelf from './ClubShelf.vue'
-import { boxDirectionOf, moveBoxFocus, SkinEditor, skinClass, skinStyle, useBoxFlight, useSkins } from '@shared/library-ui'
+import { boxDirectionOf, moveBoxFocus, useBoxFlight } from '@shared/library-ui'
 import { createLibraryContext, errorText, trace, type DetailMode, type DisplayMode, type LibraryMode } from './context'
 import { flattenLibraryExtras, nextEpisode, shelvesFor, SORT_MODES, type SortMode } from './media'
 import PlayerOverlay from './PlayerOverlay.vue'
@@ -33,7 +33,7 @@ import { useParkedPlayback, type BackgroundMode } from './useParkedPlayback'
 type MediaLibraryConfig = {
   data?: { selectedId?: string; sources?: string[]; customCovers?: Record<string,CoverPreference> }
   /** libraryMode / detailMode: before displayMode (2026-10-25), read once to pick it. */
-  view?: { atmosphere?: boolean; skin?: string; displayMode?: DisplayMode; sortMode?: SortMode; backgroundSound?: boolean; background?: BackgroundMode; libraryMode?: string; detailMode?: string }
+  view?: { atmosphere?: boolean; displayMode?: DisplayMode; sortMode?: SortMode; backgroundSound?: boolean; background?: BackgroundMode; libraryMode?: string; detailMode?: string }
 }
 const props = defineProps<{
   sourceId?: string
@@ -258,20 +258,9 @@ async function jumpToGenre() {
   browse.value?.querySelector<HTMLElement>(`[data-shelf-id="${genreJump.value}"]`)?.scrollIntoView({ behavior:'smooth', block:'start' })
 }
 
-/**
- * 0.13.0: this copy's store look (a library-ui skin; Late show by default). 0.16.0: with the user's own skins (useSkins:
- * duplicated, edited, loaded from and saved to .gemskin files), kept in 'media-library-skins' for every Video Club;
- * which one each copy shows stays its own (its view).
- */
-const skins = useSkins(sdk, { doc:'media-library-skins', first:'late-show', notify:text => ctx.snack('skins', text, 5000) })
-const skinId = life?.persistRef<string>('media-library.skin', props.config?.view?.skin ?? 'late-show') ?? ref<string>(props.config?.view?.skin ?? 'late-show')
-watch(() => props.config?.view?.skin, value => { if (value) skinId.value = value })
-/** What the copy shows: the skin being edited, else its own. */
-const skin = computed(() => skins.draft.value ?? skins.find(skinId.value))
-function setSkin(id: string) {
-  skinId.value = skins.find(id).id
-  saveView({ skin:skinId.value })
-}
+// 0.18.0 (2026-12-04): the store's look is a GEM Shell skin (the <style skin> block below, library-ui's, and
+// skins/*.skin.css): chosen on GEM Shell's Skins page and in Edit Layout, like any widget's. The Video Club's own skins
+// (0.13.0 to 0.17: ⚙ ▸ Display ▸ Store, 'media-library-skins', a copy's view.skin) are gone.
 
 function setDisplayMode(mode: DisplayMode) {
   displayMode.value = mode
@@ -750,28 +739,27 @@ onBeforeUnmount(() => {
   <section
     ref="surface"
     class="media-library gem-library-surface"
-    :class="[{ sidebar: placement?.context === 'sidebar', atmosphere: config?.view?.atmosphere !== false }, skinClass(skin)]"
-    :style="skinStyle(skin)"
+    :class="{ sidebar: placement?.context === 'sidebar', atmosphere: config?.view?.atmosphere !== false }"
     aria-label="GEM Video Club"
     @keydown="keydown"
   >
-    <SkinEditor :skins="skins" />
-    <header class="media-library-topbar">
+    <i class="glu-wall" data-gem-skin="wall" aria-hidden="true"></i>
+    <header class="media-library-topbar" data-gem-skin="bar">
       <nav class="media-library-navigation" aria-label="Library navigation">
         <button type="button" :disabled="!canNavigateBack" aria-label="Go back" title="Back" @click="navigateBack"><span aria-hidden="true">←</span></button>
         <button type="button" aria-label="Go to library home" title="Home" @click="returnHome"><span aria-hidden="true">⌂</span></button>
         <NeonSign class="media-library-brand-neon" />
       </nav>
-      <div class="media-library-search" role="search"><span aria-hidden="true">⌕</span><input ref="searchInput" v-model="query" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" :spellcheck="false" placeholder="Find a movie or genre" aria-label="Find a movie or genre" /><button v-if="query" type="button" aria-label="Clear search" @click="query = ''">×</button></div>
+      <div class="media-library-search" data-gem-skin="search" role="search"><span aria-hidden="true">⌕</span><input ref="searchInput" v-model="query" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" :spellcheck="false" placeholder="Find a movie or genre" aria-label="Find a movie or genre" /><button v-if="query" type="button" aria-label="Clear search" @click="query = ''">×</button></div>
       <div class="media-library-tools">
-        <label class="glu-picker" :title="libraryMode === 'store' ? 'Go to a rack' : 'Go to a shelf'">
+        <label class="glu-picker" data-gem-skin="picker" :title="libraryMode === 'store' ? 'Go to a rack' : 'Go to a shelf'">
           <span aria-hidden="true">▦</span>
           <select v-model="genreJump" aria-label="Jump to a genre" @change="jumpToGenre">
             <option value="">Genres</option>
             <option v-for="genre in genres" :key="genre" :value="genre.toLocaleLowerCase().split(' ').join('-')">{{ genre }}</option>
           </select>
         </label>
-        <label class="glu-picker" title="Sort titles">
+        <label class="glu-picker" data-gem-skin="picker" title="Sort titles">
           <span aria-hidden="true">⇅</span>
           <select :value="sortMode" aria-label="Sort titles" @change="setSortMode(($event.target as HTMLSelectElement).value as SortMode)">
             <option v-for="mode in SORT_MODES" :key="mode.id" :value="mode.id">{{ mode.label }}</option>
@@ -779,8 +767,6 @@ onBeforeUnmount(() => {
         </label>
         <SettingsMenu
           :display-mode="displayMode"
-          :skin="skin.id"
-          :skins="skins"
           :background-mode="backgroundMode"
           :can-show-picture="parked.available"
           :sources="sources"
@@ -794,7 +780,6 @@ onBeforeUnmount(() => {
           :tmdb-artwork-progress="covers.tmdbArtworkProgress.value"
           :tmdb="tmdbPanel"
           @display-mode="setDisplayMode"
-          @skin="setSkin"
           @background-mode="setBackgroundMode"
           @add-source="addSource"
           @remove-source="removeSource"
@@ -899,3 +884,39 @@ onBeforeUnmount(() => {
 </template>
 
 <style src="./media-library.css"></style>
+
+<style skin>
+/* 0.18.0 (2026-12-04): the Video Club's store, Late show (a video store at night: a plum wall under pink light, walnut
+   units, a confetti carpet, neon signs). The store's slots and shared paint are library-ui's (LibraryFloor.vue); here,
+   its materials and patterns. The Game Shop's looks are offered too (the gem-store family). */
+@look library-ui;
+
+:root {
+    --my-wall: #1f1528;
+    --my-bar: #120b17;
+    --my-floor: #11163a;
+    --my-unit: #2b1a10;
+    --my-unit-edge: #4a2e1d;
+    --my-unit-back: #2c1a11;
+    --my-shelf-top: #7a5134;
+    --my-shelf: #5a3822;
+    --my-shelf-shade: #2c1a10;
+    --my-sign-board: #22101a;
+    --my-sign: #ffe7c2;
+    --my-sign-glow: #ff9fb099;
+    --my-featured: #ffcf8a;
+}
+wall {
+    background-image: radial-gradient(ellipse 60% 46% at 22% 0%, #8a4c7a44, transparent 70%), radial-gradient(ellipse 60% 46% at 78% 0%, #8a4c7a44, transparent 70%),
+        repeating-linear-gradient(0deg, #ffffff05 0px 1px, transparent 1px 3px), linear-gradient(mix(var(--my-wall) 95%, #ffffff), var(--my-wall) 62%, mix(var(--my-wall) 74%, #000000));
+}
+floor {
+    background-image: radial-gradient(circle at 12px 14px, #e8475a 0px 2px, transparent 3px) 0 0 / 46px 30px, radial-gradient(circle at 34px 24px, #3fb7d9 0px 1.6px, transparent 2.6px) 0 0 / 52px 34px,
+        radial-gradient(circle at 22px 8px, #ffd34d 0px 1.6px, transparent 2.6px) 0 0 / 60px 26px, linear-gradient(mix(var(--my-floor) 99%, #ffffff), mix(var(--my-floor) 71%, #000000));
+}
+rack-back { background-image: repeating-linear-gradient(90deg, mix(var(--my-unit-back) 81%, #000000) 0px 1px, transparent 1px 46px); }
+unit-back { background-image: repeating-linear-gradient(90deg, mix(var(--my-unit-back) 81%, #000000) 0px 1px, transparent 1px 46px); }
+
+/* The player keeps its own controls (over a playing video: its look, PlayerOverlay's and media-library.css) */
+@slot player "Player" controls(own);
+</style>

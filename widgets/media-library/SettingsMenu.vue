@@ -6,7 +6,7 @@
 // acts on them. The media folders are this Video Club's own (one hub's Video Club on movies, another on vacation
 // videos), so they stay here rather than on GEM Shell's settings page.
 import { ref } from 'vue'
-import { LibraryMenu, SkinPicker, type SkinsController } from '@shared/library-ui'
+import { LibraryMenu } from '@shared/library-ui'
 import type { DisplayMode, Progress } from './context'
 import type { ScanState } from './useLibraryScan'
 import { sourceLabel } from './useLibraryScan'
@@ -16,10 +16,6 @@ import type { BackgroundMode } from './useParkedPlayback'
 
 defineProps<{
   displayMode: DisplayMode
-  /** 0.13.0: the library-ui skin's id (this copy's). */
-  skin: string
-  /** 0.16.0: the looks, built in and the user's (library-ui useSkins). */
-  skins: SkinsController
   backgroundMode: BackgroundMode
   /** GEM Shell can show the movie in the tray card (sdk.video()). */
   canShowPicture: boolean
@@ -44,15 +40,8 @@ defineProps<{
     canMatch: boolean
   }
 }>()
-/** 0.13.0: the store's built-in looks (the Video Club's first: useSkins), and a line about each. */
-const SKIN_HINTS: Record<string, string> = {
-  'late-show': 'A video store at night: plum walls, wooden shelves, neon signs, a confetti carpet.',
-  'software-aisle': "The Game Shop's: slatwall, metal shelving, lit signs.",
-  'classic': 'As before.',
-}
 const emit = defineEmits<{
   (e:'display-mode', mode:DisplayMode):void
-  (e:'skin', id:string):void
   (e:'background-mode', mode:BackgroundMode):void
   (e:'add-source'):void
   (e:'remove-source', path:string):void
@@ -96,15 +85,13 @@ defineExpose({ close, open:(tab?: string) => menu.value?.open(tab) })
       <template v-if="tab === 'display'">
         <p class="glu-menu-label">Look</p>
         <div class="glu-choices" role="radiogroup" aria-label="Library look">
-          <button type="button" role="radio" :aria-checked="displayMode === 'video-club'" :class="{ active:displayMode === 'video-club' }" @click="pickDisplayMode('video-club')">
+          <button type="button" role="radio" data-gem-skin="choice" data-gem-skin-kind="button" :aria-checked="displayMode === 'video-club'" @click="pickDisplayMode('video-club')">
             <span aria-hidden="true">⌂</span><b>Video Club</b><small>Walk the showroom aisle and open a case at the counter.</small>
           </button>
-          <button type="button" role="radio" :aria-checked="displayMode === 'classic'" :class="{ active:displayMode === 'classic' }" @click="pickDisplayMode('classic')">
+          <button type="button" role="radio" data-gem-skin="choice" data-gem-skin-kind="button" :aria-checked="displayMode === 'classic'" @click="pickDisplayMode('classic')">
             <span aria-hidden="true">▤</span><b>Classic</b><small>Scroll the shelves and read a title's details page.</small>
           </button>
         </div>
-        <div class="glu-menu-heading ruled"><p class="glu-menu-label">Store</p></div>
-        <SkinPicker :skins="skins" :selected="skin" :hints="SKIN_HINTS" name="media-library-skin" @select="id => emit('skin', id)" @editing="menu?.close()" />
         <div class="glu-menu-heading ruled"><p class="glu-menu-label">Playback</p></div>
         <div role="radiogroup" aria-label="When the Video Club is hidden">
           <label v-for="choice in BACKGROUND_CHOICES" :key="choice.id" class="glu-toggle" :class="{ disabled:choice.id === 'picture' && !canShowPicture }">

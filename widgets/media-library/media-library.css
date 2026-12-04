@@ -5,11 +5,10 @@
 
 .media-library { position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-width:0; min-height:0; overflow:hidden; border-radius:12px; container-type:size; }
 .media-library.atmosphere { background:radial-gradient(ellipse at 84% -15%,color-mix(in srgb,#c98e3d20 var(--glu-bg-alpha),transparent),transparent 38%), radial-gradient(ellipse at -12% 15%,color-mix(in srgb,var(--glu-accent) calc(18% * var(--gex-widget-bg-opacity, 1)),transparent),transparent 42%), color-mix(in srgb,var(--glu-bg) var(--glu-bg-alpha),transparent); }   /* 0.17.2: the floor fades */
-.media-library-topbar { position:sticky; z-index:9; top:0; display:grid; flex:0 0 auto; grid-template-columns:minmax(180px,1fr) minmax(190px,360px) minmax(150px,1fr); gap:18px; align-items:center; min-height:61px; padding:9px 16px; border-bottom:1px solid #ffffff13; background:var(--skin-bar, linear-gradient(#17212af5,#111820f0)); box-shadow:0 8px 18px #0005; backdrop-filter:blur(15px); }
+.media-library-topbar { position:sticky; z-index:9; top:0; display:grid; flex:0 0 auto; grid-template-columns:minmax(180px,1fr) minmax(190px,360px) minmax(150px,1fr); gap:18px; align-items:center; min-height:61px; padding:9px 16px; backdrop-filter:blur(15px); }   /* 0.18.0: its paint is the bar slot's */
 .media-library-navigation { display:flex; align-items:center; gap:5px; min-width:0; }
-.media-library-navigation>button { display:grid; width:calc(31 * var(--gex-px, 1px)); height:calc(31 * var(--gex-px, 1px)); flex:0 0 calc(31 * var(--gex-px, 1px)); line-height:1; padding:0; border:1px solid #ffffff16; border-radius:6px; color:var(--glu-fg); background:#0b1117a8; cursor:pointer; place-items:center; }
-.media-library-navigation>button:hover:not(:disabled),.media-library-navigation>button:focus-visible { border-color:color-mix(in srgb,var(--glu-accent) 55%,var(--glu-border)); color:var(--glu-accent); background:#ffffff0b; outline:0; }
-.media-library-navigation>button:disabled { opacity:.28; cursor:default; }
+.media-library-navigation>button { display:grid; width:calc(31 * var(--gex-px, 1px)); height:calc(31 * var(--gex-px, 1px)); flex:0 0 calc(31 * var(--gex-px, 1px)); line-height:1; padding:0; cursor:pointer; place-items:center; }   /* 0.18.0: GEM Shell's buttons */
+.media-library-navigation>button:disabled { cursor:default; }
 .media-library-navigation>button span { font-size:17px; line-height:1; }
 .media-library-brand-logo { position:relative; display:grid; flex:0 0 auto; margin-left:4px; padding:2px 4px 3px; color:#f0d4a1; line-height:1; text-shadow:1px 2px #05080b,0 0 12px #d8923830; transform:skew(-4deg); }
 .media-library-brand-logo::after { content:""; position:absolute; right:3px; bottom:0; left:3px; height:2px; background:linear-gradient(90deg,var(--glu-accent),var(--glu-warm)); box-shadow:0 2px #05080b; transform:skew(-18deg); }
@@ -59,7 +58,7 @@
 .media-library-empty>span { margin-bottom:10px; font-size:33px; }
 .media-library-empty strong { color:var(--glu-fg); font-size:15px; }
 .media-library-empty p { margin:4px 0 13px; font-size:11px; }
-.media-library-empty button { padding:6px 10px; border:1px solid var(--glu-border); border-radius:5px; background:var(--glu-panel); cursor:pointer; font-size:11px; }
+.media-library-empty button { padding:6px 10px; cursor:pointer; font-size:11px; }
 .media-library-scanning>span, .media-library-player-loading>span { display:inline-block; animation:media-library-spin 900ms linear infinite; }
 .media-library-player { position:absolute; z-index:14; inset:0; display:flex; min-width:0; min-height:0; flex-direction:column; background:#05080b; }
 .media-library-player header { display:grid; grid-template-columns:1fr auto 1fr; gap:12px; align-items:center; min-height:52px; padding:8px 14px; border-bottom:1px solid #ffffff13; background:#111820; }
@@ -150,7 +149,7 @@
 .media-empty-club { display:flex; min-height:100%; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:18px 8px; text-align:center; }
 .media-empty-club header p { margin:8px 0 0; color:var(--glu-muted); font-size:11px; }
 .media-empty-club-shelf { width:min(100%,620px); }
-.media-empty-club-cases { display:flex; align-items:flex-end; justify-content:center; gap:clamp(8px,2cqw,18px); padding:18px 22px 7px; border:1px solid #ffffff0b; border-bottom:0; background:linear-gradient(180deg,#05080b 0%,#121a20 22%,#0a0e12 100%); box-shadow:inset 0 13px 22px #000c; }
+.media-empty-club-cases { display:flex; align-items:flex-end; justify-content:center; gap:clamp(8px,2cqw,18px); padding:18px 22px 7px; border:1px solid #ffffff0b; border-bottom:0; background:linear-gradient(180deg,color-mix(in srgb,var(--my-unit-back) 40%,#000) 0%,var(--my-unit-back) 22%,color-mix(in srgb,var(--my-unit-back) 65%,#000) 100%); box-shadow:inset 0 13px 22px #000c; }   /* 0.18.0: a unit's back, in the skin's materials */
 .media-empty-case { position:relative; display:grid; width:clamp(58px,13cqw,92px); aspect-ratio:2/3; padding:0; border:2px solid #0a0d10; border-radius:3px 6px 6px 3px; color:#dce4e96b; background:linear-gradient(160deg,#2c353c,#161b1f 58%,#101417); box-shadow:-3px 2px 0 #050607,0 8px 15px #0008,inset -3px 0 #ffffff0d; place-items:center; }
 .media-empty-case-insert { position:absolute; inset:7% 8%; border:1px dashed #ffffff22; border-radius:2px; background:radial-gradient(circle at 50% 44%,transparent 0 8%,#ffffff17 8.5% 10%,transparent 10.5% 27%,#ffffff10 27.5% 28.5%,transparent 29%); }
 .media-empty-case small { position:absolute; right:0; bottom:12%; left:0; font-size:7px; font-weight:650; letter-spacing:.16em; text-transform:uppercase; }
@@ -159,7 +158,7 @@
 .media-empty-case.add:disabled { cursor:default; opacity:.6; }
 .media-empty-case.add b { position:relative; display:grid; width:34%; aspect-ratio:1; border-radius:50%; color:#071116; background:var(--glu-accent); font-size:clamp(14px,3cqw,22px); line-height:1; place-items:center; margin-top:-18%; }
 .media-empty-case.add strong { position:absolute; right:6%; bottom:9%; left:6%; font-size:clamp(8px,1.5cqw,11px); line-height:1.2; }
-.media-empty-club-edge { height:9px; background:linear-gradient(#3d291a,#21170f); box-shadow:0 10px 16px #000a,inset 0 1px #f0c37d45; }
+.media-empty-club-edge { height:9px; }   /* 0.18.0: the shelf slot */
 .media-empty-club-help { max-width:420px; margin:0; color:var(--glu-muted); font-size:11px; line-height:1.5; }
 @media (prefers-reduced-motion:reduce) { .media-library-scanning>span,.media-library-player-loading>span { animation:none; }
 }

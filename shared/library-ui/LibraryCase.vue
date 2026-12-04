@@ -33,6 +33,7 @@ defineSlots<{ marks?: (props: { item: T }) => any }>()
   <button
     class="glu-case"
     type="button"
+    data-gem-skin="case"
     :data-item-id="item.id"
     :class="[{ selected }, variant !== 'dvd' ? `glu-case-${variant}` : '']"
     :aria-label="label ? `Open ${item.title}, ${label}` : `Open ${item.title}`"

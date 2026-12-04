@@ -31,8 +31,15 @@ Example: the case flip, the description and genre editors and the rating stars o
 
 All of them are generic over your item type (`<script setup generic="T extends LibraryItem">`). You get your own type back in events and slots.
 
-- **`SkinPicker`** / **`SkinEditor`** (3.5.0): the looks in a shop's ⚙ menu and the skin editor; both take
-  `:skins="useSkins(…)"`. Skins are data (`skins.ts`), shared as `.gemskin` files.
+- **The store's look** (4.0.0): a GEM Shell skin. `LibraryFloor.vue`'s `<style skin>` block holds the family
+  (`gem-store`), the colours (Store: the UI's, following the theme; Materials: the wall, the units, the shelves, the
+  signs), the slots and the paint every skin shares. A widget wears it with `@look library-ui;` in its own block and
+  gives the materials their values (`:root`) and the wall, floor and backs their patterns; its root is
+  `.gem-library-surface` with `<i class="glu-wall" data-gem-skin="wall">` first, its top bar `data-gem-skin="bar"`.
+  Slots: wall, bar, floor, rack (states featured, spotlight, dim), rack-post, rack-back, sign, sign-title, sign-note,
+  shelf, unit-post, unit-back, set-sign, case, choice (the ⚙ menu's choices); areas keeping their own controls:
+  store-page (its colours from the box's art), picker (a list in its frame), search. Every other control is GEM
+  Shell's.
 - **`LibraryCase`**
   - props: `item`, `selected`, `variant` (`'dvd'` by default, `'bigbox'` for PC games);
   - events: `open(item)`, `menu(item, event)`;
@@ -92,6 +99,15 @@ All of them are generic over your item type (`<script setup generic="T extends L
 
 ## History
 
+- **4.0.0 (2026-12-04):** the store's look is a GEM Shell skin (GEM Shell's libraries batch 3, its
+  `claude/libraries-conversion-design.md`). One store: the shelving units (3.1.0's, were "skinned" only) for every
+  look; Classic is a skin in the theme's colours ("In your theme", the Game Shop's). `skins.ts`, `useSkins.ts`,
+  `SkinPicker.vue`, `SkinEditor.vue`, the `--skin-*` values, `skinClass` / `skinStyle` and the `.gemskin` library skin
+  files are gone: the looks are chosen on GEM Shell's Skins page and in Edit Layout. The UI's colours follow the theme
+  (`--glu-fg`, `--glu-accent`… are the Store colours); the materials are the skin's. A rack's `featured`, `spotlight`
+  and `dim` are its `data-gem-state`; its sides are `<i class="glu-floor-rack-post">`, a department's
+  `<i class="glu-floor-unit-post">` (were ::before / ::after); the floor is `<i class="glu-floor-carpet">`; "+N more"
+  is gone (the spines say it). The shelf view's rail and edge are in the materials too.
 - **3.12.0 (2026-11-23):** lists that go on. LibraryFloor emits `end-reached(shelfId)` when the department is
   scrolled near its end (600 px ahead; asked again when its items change, so a list still too short asks again), and
   has a `focus-end` slot under its last row; `.glu-floor-end-note` (with an `<i>` spinner) for "Loading more…". No new

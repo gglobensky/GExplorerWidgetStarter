@@ -2,6 +2,18 @@
 
 Every PC game on this computer in one shop: Steam, Epic, GOG and the games you add. Each game gets one big box, with a sticker for each store it's in, and starts in one click. The plan is `claude/plan-2026-10-31-game-library.md` in the project; the shell side is `PhotinoVue1/GAME-LIBRARY-SHELL-ADDITIONS.md`.
 
+## What's new in 0.24.0 (2026-12-04)
+
+- The shop's look is a GEM Shell skin (library-ui 4.0.0): chosen on GEM Shell's Skins page and in Edit Layout, like
+  any widget's, and customized there (its Materials: the wall, the units, the shelves, the signs). Its default is
+  Software aisle; `skins/` holds Software aisle, Arcade night (was `arcade-night.gemskin`) and In your theme (was
+  Classic: the same shelving in the theme's colours). The Video Club's Late show is offered too, and the Video Club
+  can wear the Game Shop's (the `gem-store` skin family).
+- Its UI follows the theme (the accent, the text, the panels); its buttons, tabs, fields and checkboxes are GEM
+  Shell's. The game page, the lists and the search box keep their own.
+- Gone: ⚙ ▸ Display ▸ Store (the picker, the editor, Load a skin…, Export…), `game-library-skins` and the `.gemskin`
+  library skins; the Write capability (it only saved exported skins).
+
 ## What's new in 0.23.0 (2026-11-02)
 
 - Minecraft's icon on the modpacks' boxes (a badge in the corner): taken from Minecraft's own program on this

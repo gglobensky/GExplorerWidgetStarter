@@ -1,0 +1,25 @@
+/* Skin: In your theme
+   Author: GEM
+
+   The store in GEM Shell's theme (was the libraries' Classic): the same units, shelves and signs, their materials the
+   theme's colours, a soft light from above. Follows every theme. */
+
+:root {
+    --my-wall: theme(bg);
+    --my-bar: theme(surface1);
+    --my-floor: theme(sunken);
+    --my-unit: theme(surface2);
+    --my-unit-edge: theme(surface3);
+    --my-unit-back: theme(sunken);
+    --my-shelf-top: theme(surface3);
+    --my-shelf: theme(surface2);
+    --my-shelf-shade: theme(sunken);
+    --my-sign-board: theme(surface2);
+    --my-sign: theme(fg);
+    --my-sign-glow: theme(accent);
+    --my-featured: theme(warning);
+}
+wall { background-image: radial-gradient(ellipse 60% 46% at 50% 0%, mix(theme(accent) 14%, transparent), transparent 70%); }
+floor { background-image: linear-gradient(mix(var(--my-floor) 92%, #ffffff), var(--my-floor)); }
+rack-back { background-image: linear-gradient(mix(var(--my-unit-back) 96%, #ffffff), mix(var(--my-unit-back) 88%, #000000)); }
+unit-back { background-image: linear-gradient(mix(var(--my-unit-back) 96%, #ffffff), mix(var(--my-unit-back) 88%, #000000)); }

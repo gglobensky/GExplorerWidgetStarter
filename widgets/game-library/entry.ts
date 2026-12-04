@@ -15,7 +15,7 @@ import { LOOKUP_JOB } from './online/lookup-job'
 export default {
   api: '1.0',
   id: 'game-library',
-  version: '0.23.9',   // 0.23.9 (2026-11-21): one shelf per genre whoever named it (IGDB's "Sport", Steam's "Sports": Sports); the details' look-up asked again while it runs (coming back to the Game Shop) no longer starts over: one more run afterwards for what's still due. 0.23.8 (2026-11-15): the shelves' play button stays centred at large text. 0.23.7 (2026-11-15): the detail page's header is shorter and its artwork leaves room for it at large text (library-ui 3.8.5). 0.23.6 (2026-11-15): the detail page's columns and rating card stay compact at large text (library-ui 3.8.4). 0.23.5 (2026-11-15): the detail page scrolls when it doesn't fit; its buttons grow with the text (library-ui 3.8.3). 0.23.4 (2026-11-14): the wall and floor fade with Widget backgrounds; the search box and buttons grow with the text (library-ui 3.8.2). 0.23.3 (2026-11-14): the store's floor follows Widget backgrounds; GEM Shell's colours (library-ui 3.8.1). 0.23.2 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
+  version: '0.24.0',   // 0.24.0 (2026-12-04): the store's look is a GEM Shell skin (library-ui 4.0.0: Software aisle by default; Arcade night, In your theme and Software aisle as skins; the Video Club's Late show offered too, the gem-store family), its controls GEM Shell's; the ⚙ menu's Display ▸ Store and its .gemskin files are gone (and the Write capability with them). 0.23.9 (2026-11-21): one shelf per genre whoever named it (IGDB's "Sport", Steam's "Sports": Sports); the details' look-up asked again while it runs (coming back to the Game Shop) no longer starts over: one more run afterwards for what's still due. 0.23.8 (2026-11-15): the shelves' play button stays centred at large text. 0.23.7 (2026-11-15): the detail page's header is shorter and its artwork leaves room for it at large text (library-ui 3.8.5). 0.23.6 (2026-11-15): the detail page's columns and rating card stay compact at large text (library-ui 3.8.4). 0.23.5 (2026-11-15): the detail page scrolls when it doesn't fit; its buttons grow with the text (library-ui 3.8.3). 0.23.4 (2026-11-14): the wall and floor fade with Widget backgrounds; the search box and buttons grow with the text (library-ui 3.8.2). 0.23.3 (2026-11-14): the store's floor follows Widget backgrounds; GEM Shell's colours (library-ui 3.8.1). 0.23.2 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
   license: 'PolyForm-Noncommercial-1.0.0',
   Component: Widget,
   displayName: 'GEM Game Shop',
@@ -80,8 +80,6 @@ export default {
   capabilities: [
     { cap: 'Read', reason: "Reads Steam's and Epic's lists of installed games, and your game folders, to put your games on the shelves." },
     { cap: 'Media', reason: "Shows the box art Steam keeps on this computer, and the covers and screenshots found online." },
-    // 0.21.0: exporting a skin (Display ▸ Store ▸ Export…): only the file the user picks in GEM Shell's save dialog
-    { cap: 'Write', reason: 'Saves the skins you export (a .gemskin file, to share a look) to the file you choose.' },
     { cap: 'Exec', reason: 'Starts the games you play: GOG games and the games you added start from their own program.' },
     {
       cap: 'AppLinks',
@@ -134,7 +132,6 @@ export default {
       { key: 'steamKey', type: 'secret', name: 'steamwebapi', hosts: ['api.steampowered.com'], label: 'Steam Web API key', hint: "The Steam games you own but haven't installed, and how long you've played each. Get one at steamcommunity.com/dev/apikey (signed in to Steam; any domain name will do). Your profile's game details must be public for Steam to list them.", showWhen: { key: 'online', truthy: true } },
       { key: 'owned', type: 'toggle', label: "Show the games you own but haven't installed", hint: "Shrink-wrapped, with Install (it opens the store's app). Epic's come from the launcher's own files; Steam's need the Steam Web API key.", default: true },
       { key: 'lookUp', type: 'action', label: 'Look up details again', hint: 'Now, for every game (otherwise once a month).', buttonLabel: 'Look up', whenClosed: 'queue', showWhen: { key: 'online', truthy: true } },
-      // 0.17.0: the shop's look; 0.21.0: chosen in the shop's ⚙ menu (Display ▸ Store), with the user's own skins
     ],
     groups: [
       { title: 'Stores', description: "Rockstar, EA, Ubisoft and Battle.net games are found among Windows' installed programs (GEM Shell asks once). Every store's folder is found by itself, on any drive; the folder fields are for the ones it misses.", keys: ['steam', 'steamFolder', 'epic', 'epicManifests', 'gog', 'rockstar', 'ea', 'ubisoft', 'battlenet', 'xbox', 'xboxFolders', 'curseforge', 'curseforgeFolder'] },

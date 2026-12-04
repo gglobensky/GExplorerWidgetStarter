@@ -1,17 +1,16 @@
 /* GEM Game Shop (0.2.0, 2026-10-31). The shared library's look (library-ui: boxes, shelves, the store floor) plus
    the shop's frame: a 90s computer store, teal and magenta neon instead of the Video Club's amber. Classes: gl-*. */
-.game-library { --glu-accent:var(--skin-accent, #3fd0c9); --glu-warm:var(--skin-warm, #e05bb4); --glu-box-side:#7a5a34; position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-width:0; min-height:0; overflow:hidden; border-radius:12px; container-type:size; background:radial-gradient(ellipse at 85% -20%,color-mix(in srgb,#e05bb41f var(--glu-bg-alpha),transparent),transparent 40%),radial-gradient(ellipse at -10% 20%,color-mix(in srgb,#3fd0c91a var(--glu-bg-alpha),transparent),transparent 42%),color-mix(in srgb,var(--glu-bg) var(--glu-bg-alpha),transparent); }   /* 0.23.3: the floor fades (library-ui's --glu-bg-alpha) */
+.game-library { --glu-box-side:#7a5a34; position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-width:0; min-height:0; overflow:hidden; border-radius:12px; container-type:size; background:radial-gradient(ellipse at 85% -20%,color-mix(in srgb,#e05bb41f var(--glu-bg-alpha),transparent),transparent 40%),radial-gradient(ellipse at -10% 20%,color-mix(in srgb,#3fd0c91a var(--glu-bg-alpha),transparent),transparent 42%),color-mix(in srgb,var(--glu-bg) var(--glu-bg-alpha),transparent); }   /* 0.23.3: the floor fades (library-ui's --glu-bg-alpha) */
 .game-library.sidebar { height:100vh; }
 
 /* The top bar */
-.gl-topbar { position:sticky; z-index:9; top:0; display:grid; flex:0 0 auto; grid-template-columns:minmax(150px,1fr) minmax(170px,340px) minmax(120px,1fr); gap:16px; align-items:center; min-height:58px; padding:9px 16px; border-bottom:1px solid #ffffff13; background:var(--skin-bar, linear-gradient(#141c26f5,#0f151df0)); box-shadow:0 8px 18px #0005; }
+.gl-topbar { position:sticky; z-index:9; top:0; display:grid; flex:0 0 auto; grid-template-columns:minmax(150px,1fr) minmax(170px,340px) minmax(120px,1fr); gap:16px; align-items:center; min-height:58px; padding:9px 16px; }   /* 0.24.0: its paint is the bar slot's */
 .gl-nav { display:flex; align-items:center; gap:6px; min-width:0; }
 .gl-brand { display:grid; flex:0 0 auto; margin-left:4px; line-height:1; transform:skew(-6deg); }
 .gl-brand i { color:var(--glu-warm); font:800 7px/1 Impact,"Arial Black",sans-serif; font-style:normal; letter-spacing:.3em; }
 .gl-brand b { color:#bff6f2; font:400 13px/1 Impact,"Arial Black",sans-serif; letter-spacing:.06em; white-space:nowrap; text-shadow:1px 2px #05080b,0 0 10px #3fd0c955; }
-.gl-icon-button { display:grid; width:calc(31 * var(--gex-px, 1px)); height:calc(31 * var(--gex-px, 1px)); flex:0 0 calc(31 * var(--gex-px, 1px)); line-height:1; padding:0; border:1px solid #ffffff16; border-radius:6px; color:var(--glu-fg); background:#0b1117a8; cursor:pointer; place-items:center; font-size:14px; }
-.gl-icon-button:hover:not(:disabled),.gl-icon-button:focus-visible { border-color:color-mix(in srgb,var(--glu-accent) 55%,var(--glu-border)); color:var(--glu-accent); outline:0; }
-.gl-icon-button:disabled { opacity:.35; cursor:default; }
+.gl-icon-button { display:grid; width:calc(31 * var(--gex-px, 1px)); height:calc(31 * var(--gex-px, 1px)); flex:0 0 calc(31 * var(--gex-px, 1px)); line-height:1; padding:0; cursor:pointer; place-items:center; font-size:14px; }   /* 0.24.0: GEM Shell's buttons */
+.gl-icon-button:disabled { cursor:default; }
 .gl-search { display:grid; grid-template-columns:calc(20 * var(--gex-px, 1px)) minmax(0,1fr) calc(20 * var(--gex-px, 1px)); align-items:center; min-width:0; height:calc(34 * var(--gex-px, 1px)); padding:0 7px; border:1px solid color-mix(in srgb,var(--glu-border) 75%,transparent); border-radius:7px; background:#0b1117c9; }
 .gl-search:focus-within { border-color:var(--glu-accent); box-shadow:0 0 0 1px var(--glu-accent); }
 .gl-search>span { color:var(--glu-muted); font-size:18px; line-height:1; text-align:center; }
@@ -34,7 +33,7 @@
 .gl-empty>span { margin-bottom:10px; color:var(--glu-accent); font-size:33px; }
 .gl-empty strong { color:var(--glu-fg); font-size:15px; }
 .gl-empty p { max-width:420px; margin:4px 0 13px; font-size:11px; line-height:1.45; }
-.gl-empty button { padding:6px 10px; border:1px solid var(--glu-border); border-radius:5px; background:var(--glu-panel); cursor:pointer; font-size:11px; }
+.gl-empty button { padding:6px 10px; cursor:pointer; font-size:11px; }
 .gl-empty .gl-warnings { margin-top:12px; color:var(--glu-warm); font-size:9px; }
 
 /* On a box: stickers, Play, the printed title of a box without art */
@@ -80,7 +79,7 @@ small.gl-steam-says { font-size:9px; font-weight:700; }
 .gl-sd-stores button:hover,.gl-sd-stores button:focus-visible { border-color:var(--store-accent); color:var(--store-accent); outline:0; }
 .gl-activity-note { color:var(--glu-fg); background:#1a1210; }
 .gl-activity-note>span { color:var(--glu-warm); animation:none; font-weight:800; }
-.gl-activity-note button, .gl-activity>button { margin-left:auto; padding:2px 8px; border:1px solid #fff3; border-radius:4px; color:inherit; background:transparent; cursor:pointer; font-size:10px; }
+.gl-activity-note button, .gl-activity>button { margin-left:auto; padding:2px 8px; cursor:pointer; font-size:10px; }
 .gl-activity-count { margin-left:4px; opacity:.7; }
 .gl-shot-big { position:absolute; z-index:20; inset:0; display:grid; place-items:center; align-content:center; gap:8px; padding:24px; background:#000e; cursor:zoom-out; animation:gl-detail-in 160ms ease-out both; outline:0; }
 .gl-shot-big img { max-width:100%; max-height:calc(100% - 24px); border-radius:3px; box-shadow:0 20px 50px #000; }
@@ -96,21 +95,17 @@ small.gl-steam-says { font-size:9px; font-weight:700; }
 .gl-link>header { display:grid; grid-template-columns:1fr auto; align-items:baseline; column-gap:8px; }
 .gl-link>header b { font-size:13px; }
 .gl-link>header small { grid-column:1; grid-row:2; overflow:hidden; color:var(--glu-muted); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
-.gl-link-x { grid-column:2; grid-row:1 / span 2; width:28px; height:28px; border:0; border-radius:6px; color:var(--glu-muted); background:transparent; cursor:pointer; font-size:18px; }
-.gl-link-x:hover { color:var(--glu-fg); background:#ffffff10; }
+.gl-link-x { grid-column:2; grid-row:1 / span 2; width:28px; height:28px; cursor:pointer; font-size:18px; }
 .gl-link-search { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; }
-.gl-link-search input,.gl-link-search select { min-width:0; height:30px; padding:0 8px; border:1px solid #ffffff22; border-radius:6px; color:var(--glu-fg); background:#0a1016; font:inherit; font-size:11px; }
+.gl-link-search input,.gl-link-search select { min-width:0; height:30px; padding:0 8px; font:inherit; font-size:11px; }
 .gl-link-search option { background:var(--glu-panel); }
 .gl-link button { font:inherit; }
-.gl-link-search button,.gl-link>footer button { height:30px; padding:0 12px; border:1px solid #ffffff22; border-radius:6px; color:var(--glu-fg); background:#ffffff0a; cursor:pointer; font-size:11px; }
-.gl-link-search button.primary { border-color:var(--glu-accent); color:#071116; background:var(--glu-accent); font-weight:700; }
-.gl-link button:disabled { opacity:.5; cursor:default; }
+.gl-link-search button,.gl-link>footer button { height:30px; padding:0 12px; cursor:pointer; font-size:11px; }
+.gl-link button:disabled { cursor:default; }
 .gl-link-status { min-height:14px; margin:0; color:var(--glu-muted); font-size:10px; }
 .gl-link-status.warn { color:var(--glu-warm); }
 .gl-link-results { display:grid; min-height:0; margin:0; padding:0; overflow:auto; list-style:none; gap:4px; scrollbar-width:thin; }
-.gl-link-results button { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:10px; align-items:center; width:100%; padding:5px 8px 5px 5px; border:1px solid transparent; border-radius:7px; color:var(--glu-fg); background:#ffffff06; cursor:pointer; text-align:left; }
-.gl-link-results button:hover,.gl-link-results button:focus-visible { border-color:color-mix(in srgb,var(--glu-accent) 55%,transparent); outline:0; background:#ffffff0d; }
-.gl-link-results button.linked { border-color:var(--glu-accent); }
+.gl-link-results button { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:10px; align-items:center; width:100%; padding:5px 8px 5px 5px; cursor:pointer; text-align:left; }   /* 0.24.0: the link-result slot */
 .gl-link-cover { display:grid; width:44px; height:59px; border-radius:3px; background:#0a1016 center/cover no-repeat; box-shadow:0 2px 6px #0008; place-items:center; }
 .gl-link-cover i { color:var(--glu-muted); font-size:16px; font-style:normal; }
 .gl-link-text { display:flex; min-width:0; flex-direction:column; gap:2px; }
@@ -120,7 +115,6 @@ small.gl-steam-says { font-size:9px; font-weight:700; }
 .gl-link-mark { padding:2px 6px; border-radius:9px; color:#071116; background:var(--glu-accent); font-size:9px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
 .gl-link>footer { display:flex; gap:6px; align-items:center; }
 .gl-link>footer span { flex:1; }
-.gl-link>footer .quiet { border-color:transparent; color:var(--glu-muted); background:transparent; }
 
 /* 0.11.0: IGDB's rating box: how many ratings */
 .glu-sd-rating>.gl-igdb-count { color:color-mix(in srgb,var(--store-text) 58%,transparent); font-size:8px; }

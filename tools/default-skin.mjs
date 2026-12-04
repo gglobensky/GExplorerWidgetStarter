@@ -141,10 +141,12 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, blocks,
     const problems = []
     // NEW (2026-11-30, F5): the keyframes every block declares (an animation in one component may play another's)
     const keyframesOfWidget = new Set([...knownKeyframes, ...blocks.flatMap(b => [...b.content.matchAll(/@keyframes\s+([a-z][a-z0-9-]*)/g)].map(m => m[1]))])
+    // NEW (2026-12-04): what a shared library's blocks wrote (a widget's block may draw over it: below)
+    const fromLibrary = new Set()
     for (const b of blocks) {
         try {
             const one = compileSkinCss(b.content, { file: b.file, lineOffset: b.line - 1, manifest, customize, picture: pictureIn(b.dir ?? dir), font: fontFileIn(b.dir ?? dir), limits: skinLimits(), keyframesElsewhere: keyframesOfWidget })
-            body = mergeBodies(body, one, b.file, problems)
+            body = mergeBodies(body, one, b.file, problems, { library: !!b.dir && path.resolve(b.dir) !== path.resolve(dir), fromLibrary })
         } catch (e) {
             if (e instanceof SkinCssError) problems.push(...e.problems)
             else throw new DefaultSkinError(String(e?.message ?? e))
@@ -171,13 +173,23 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, blocks,
 /**
  * NEW (R2): <b> (a component's block) put with <a> (the blocks before it): its slots, colours and variant choices
  * are its own (written twice: a problem), its opaque groups and fonts added, its overlays likewise key by key.
+ * CHANGED (2026-12-04): a widget's block may draw over what its shared library's blocks wrote (the library's blocks
+ * come first: skin-blocks.mjs), as CSS does: a slot's states field by field (a state's text look key by key), a colour
+ * or a variant choice replaced. <how>: { library (this block is a library's), fromLibrary (what libraries wrote) }.
  */
-function mergeBodies(a, b, file, problems) {
+function mergeBodies(a, b, file, problems, how = { library: false, fromLibrary: new Set() }) {
     const out = { ...a }
-    const own = (key, from, into, where) => {
+    const own = (key, from, into, where, mark = key) => {
         for (const [k, v] of Object.entries(from ?? {})) {
-            if (into[k] !== undefined) problems.push(`${file}: ${where} "${k}" is written in two components: write it once.`)
-            else into[k] = v
+            const id = `${mark}:${k}`
+            if (into[k] !== undefined && !how.library && how.fromLibrary.has(id)) {
+                into[k] = key === 'slots' ? overSlot(into[k], v) : v
+                how.fromLibrary.delete(id)   // the widget's now: a second block of the widget's writing it is a problem again
+            } else if (into[k] !== undefined) problems.push(`${file}: ${where} "${k}" is written in two components: write it once.`)
+            else {
+                into[k] = v
+                if (how.library) how.fromLibrary.add(id)
+            }
         }
     }
     // CHANGED (2026-11-30, F5): and the keyframes (were dropped: a block's @keyframes never reached the default skin)
@@ -195,8 +207,26 @@ function mergeBodies(a, b, file, problems) {
             for (const key of ['slots', 'colours', 'variants']) {
                 if (!o[key]) continue
                 into[key] = { ...(into[key] ?? {}) }
-                own(key, o[key], into[key], `${k}'s ${key === 'slots' ? 'slot' : key === 'colours' ? 'colour' : 'variant'}`)
+                own(key, o[key], into[key], `${k}'s ${key === 'slots' ? 'slot' : key === 'colours' ? 'colour' : 'variant'}`, `${k}/${key}`)
             }
+        }
+    }
+    return out
+}
+
+/**
+ * NEW (2026-12-04): slot <over> (a widget's rules) drawn over slot <under> (its library's): its own fields replace the
+ * library's, state by state (a state's text look and motion key by key); what it doesn't say stays the library's.
+ */
+function overSlot(under, over) {
+    const out = { ...under, ...over }
+    if (under.states || over.states) {
+        out.states = { ...(under.states ?? {}) }
+        for (const [s, look] of Object.entries(over.states ?? {})) {
+            const was = out.states[s] ?? {}
+            const merged = { ...was, ...look }
+            for (const k of ['text', 'motion']) if (was[k] && look[k] && typeof was[k] === 'object' && typeof look[k] === 'object' && !Array.isArray(look[k])) merged[k] = { ...was[k], ...look[k] }
+            out.states[s] = merged
         }
     }
     return out

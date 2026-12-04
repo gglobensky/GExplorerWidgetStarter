@@ -42,7 +42,7 @@ watch(seasons, options => {
     @menu="(item, event) => emit('menu', item, event)"
   >
     <template v-if="isSeriesShelf && seasons.length" #tools>
-      <label class="glu-season-filter">
+      <label class="glu-season-filter" data-gem-skin="picker">
         <span>Season</span>
         <select v-model="season" :aria-label="`Filter ${title} by season`" @change="shelf?.resetPosition()">
           <option value="all">All seasons</option>

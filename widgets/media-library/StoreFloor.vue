@@ -81,7 +81,7 @@ const setCount = (count: number) => `${count} ${count === 1 ? 'movie' : 'movies'
       <span>Browse the aisle and step closer to a genre rack.</span>
     </template>
     <template v-if="isActiveSeries && seasonOptions.length" #focus-tools>
-      <label class="media-store-season-filter">
+      <label class="media-store-season-filter" data-gem-skin="picker">
         <span>Season</span>
         <select v-model="season" :aria-label="`Filter ${activeShelf?.title} by season`">
           <option value="all">All seasons</option>

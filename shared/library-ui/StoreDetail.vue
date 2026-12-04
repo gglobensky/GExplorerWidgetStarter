@@ -116,7 +116,7 @@ function flip() { emit('update:flipped', !props.flipped) }
 </script>
 
 <template>
-  <article class="glu-sd" :style="style" :aria-label="`${item.title} details`" @keydown.esc.stop="emit('close')">
+  <article class="glu-sd" data-gem-skin="store-page" :style="style" :aria-label="`${item.title} details`" @keydown.esc.stop="emit('close')">
     <header class="glu-sd-header">
       <button type="button" class="glu-sd-back-button" aria-label="Back" title="Back" @click="emit('close')"><span aria-hidden="true">←</span></button>
       <span>{{ kicker }}</span>

@@ -36,12 +36,18 @@
 //       the SKIN FAMILY the widget belongs to (one name, as a slot's): every widget of a family wears the others' skins
 //       on GEM Shell's Skins page ("From the <widget>"), their slots matched by name. Written in a shared library's
 //       block, it holds for every widget wearing that library's look (the Game Shop and the Video Club: gem-store).
+//   NEW (2026-12-04, GEM Shell's libraries batch 3):
+//   @look <library>;
+//       the widget WEARS A SHARED LIBRARY'S LOOK: that library's <style skin> blocks are its own too, drawn under its
+//       own (the library's first: a widget's rule is drawn over its library's, as CSS does). Only in a widget's block,
+//       for a library it imports (@shared/<library>). A widget importing a library without it takes the library's
+//       code and styles, not its look (GEM YT: library-ui's lists).
 //
 // The build (tools/widget.mjs, skinBlocks plugin):
 //   - reads every .vue file of the widget's folder (tests/ and node_modules/ apart) for its <style skin> block;
-//   - NEW (2026-12-03): and of every shared library the widget imports (@shared/<name>, and the libraries those use):
-//     a library's look is its widgets' (one source for the Game Shop's and the Video Club's); its pictures and fonts
-//     are files of the library's folder;
+//   - NEW (2026-12-03): and of every shared library the widget imports (@shared/<name>, and the libraries those use)
+//     whose look it wears (CHANGED 2026-12-04: @look <library>; in one of its blocks): one source for the Game Shop's
+//     and the Video Club's; its pictures and fonts are files of the library's folder;
 //   - takes the blocks out of the components (their lines kept blank: the template's lines don't move): they are the
 //     build's, not the browser's;
 //   - gives entry.ts its `customize` (from the @colours; entry.ts writes none any more), each value's enabledWhen
@@ -104,22 +110,47 @@ export function libraryDirsOf(dir, root = process.cwd()) {
 /**
  * Each <style skin> block of <dir>'s components: [{ file (short), content, line (its first line in the file), dir (the
  * folder its pictures and fonts are files of: the widget's, or NEW 2026-12-03 a shared library's) }]. <libraryDirs>:
- * the shared libraries' folders whose components' blocks are the widget's too (libraryDirsOf).
+ * the shared libraries the widget imports (libraryDirsOf): CHANGED (2026-12-04) the blocks of those it wears (@look
+ * <library>; in one of its own blocks) are its too, collected first (the widget's rules are drawn over its libraries').
  */
 export function skinBlocksOf(dir, root = process.cwd(), libraryDirs = []) {
     const blocks = [], problems = []
-    for (const [file, owner] of [...vueFilesOf(dir).map(f => [f, dir]), ...libraryDirs.flatMap(d => vueFilesOf(d).map(f => [f, d]))]) {
-        const source = fs.readFileSync(file, 'utf8')
-        const short = path.relative(root, file).split(path.sep).join('/')
-        let descriptor
-        try { descriptor = parse(source, { filename: file }).descriptor } catch (e) { problems.push(`${short}: ${e.message}`); continue }
-        const skins = descriptor.styles.filter(s => s.attrs.skin)
-        if (skins.length > 1) problems.push(`${short}: ${skins.length} <style skin> blocks: one a component.`)
-        for (const s of skins) {
-            if (s.scoped || s.module || (s.lang && s.lang !== 'css')) problems.push(`${short}:${s.loc.start.line}: <style skin> is plain (no scoped, module or lang): GEM Shell draws it.`)
-            blocks.push({ file: short, content: s.content, line: s.loc.start.line, dir: owner })
+    const read = (files) => {
+        const out = []
+        for (const [file, owner] of files) {
+            const source = fs.readFileSync(file, 'utf8')
+            const short = path.relative(root, file).split(path.sep).join('/')
+            let descriptor
+            try { descriptor = parse(source, { filename: file }).descriptor } catch (e) { problems.push(`${short}: ${e.message}`); continue }
+            const skins = descriptor.styles.filter(s => s.attrs.skin)
+            if (skins.length > 1) problems.push(`${short}: ${skins.length} <style skin> blocks: one a component.`)
+            for (const s of skins) {
+                if (s.scoped || s.module || (s.lang && s.lang !== 'css')) problems.push(`${short}:${s.loc.start.line}: <style skin> is plain (no scoped, module or lang): GEM Shell draws it.`)
+                out.push({ file: short, content: s.content, line: s.loc.start.line, dir: owner })
+            }
+        }
+        return out
+    }
+    // CHANGED (2026-12-04): the widget's blocks say which libraries' looks it wears (@look <library>;); those
+    // libraries' blocks come first, the widget's after: a widget's rule is drawn over its library's (as CSS: the
+    // later wins), so a shop gives the shared store its own wall, floor and materials
+    const own = read(vueFilesOf(dir).map(f => [f, dir]))
+    const worn = []
+    for (const b of own) {
+        for (const m of b.content.matchAll(/@look\s+([^;{}]*);/g)) {
+            const name = m[1].trim(), line = b.line + b.content.slice(0, m.index).split('\n').length - 1
+            const lib = libraryDirs.find(d => path.basename(d) === name)
+            if (!lib) problems.push(`${b.file}:${line}: @look ${name}: the widget imports no shared library "${name}" (@shared/${name}).`)
+            else if (!worn.includes(lib)) worn.push(lib)
         }
     }
+    for (const lib of worn) {
+        const theirs = read(vueFilesOf(lib).map(f => [f, lib]))
+        for (const b of theirs) if (/@look\s/.test(b.content)) problems.push(`${b.file}: @look is a widget's (a library's look is the widgets' wearing it).`)
+        if (!theirs.length) problems.push(`shared/${path.basename(lib)}: @look ${path.basename(lib)}: the library has no <style skin> block.`)
+        blocks.push(...theirs)
+    }
+    blocks.push(...own)
     if (fs.existsSync(path.join(dir, 'skin.css')))
         problems.push(`${path.relative(root, path.join(dir, 'skin.css')).split(path.sep).join('/')}: a widget's look lives in its components now (<style skin>, README "Writing a widget's look"): move it there.`)
     if (problems.length) throw new SkinBlockError(problems)

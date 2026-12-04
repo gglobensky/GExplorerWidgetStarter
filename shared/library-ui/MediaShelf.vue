@@ -70,7 +70,7 @@ function jumpToLetter() {
       <div><h2>{{ title }}</h2><p v-if="note">{{ note }}</p></div>
       <div class="glu-shelf-tools">
         <slot name="tools" />
-        <label class="glu-alpha-jump">
+        <label class="glu-alpha-jump" data-gem-skin="picker">
           <span>A–Z</span>
           <select v-model="letter" :aria-label="`Jump through ${title} by title`" @change="jumpToLetter">
             <option value="">All</option>
@@ -99,7 +99,7 @@ function jumpToLetter() {
           <template v-if="$slots.marks" #marks="{ item: boxed }"><slot name="marks" :item="boxed" /></template>
         </LibraryCase>
       </div>
-      <div class="glu-shelf-edge" aria-hidden="true"></div>
+      <div class="glu-shelf-edge" data-gem-skin="shelf" aria-hidden="true"></div>
     </div>
   </section>
 </template>

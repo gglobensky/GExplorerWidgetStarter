@@ -84,12 +84,12 @@ onMounted(() => {
         <select v-model="platform" aria-label="Platform" :disabled="!connected">
           <option v-for="p in IGDB_PLATFORMS" :key="p.id" :value="p.id">{{ p.label }}</option>
         </select>
-        <button type="submit" class="primary" :disabled="!connected || !query.trim() || state === 'searching'">Search</button>
+        <button type="submit" class="primary" data-gem-control="button-primary" :disabled="!connected || !query.trim() || state === 'searching'">Search</button>
       </form>
       <p class="gl-link-status" :class="{ warn: state === 'error' || !connected }" role="status" aria-live="polite">{{ status }}</p>
       <ul v-if="results.length" class="gl-link-results">
         <li v-for="g in results" :key="g.id">
-          <button type="button" :class="{ linked: g.id === linkedId }" :title="g.summary || g.name" @click="emit('choose', g)">
+          <button type="button" data-gem-skin="link-result" :aria-current="g.id === linkedId || undefined" :title="g.summary || g.name" @click="emit('choose', g)">
             <span class="gl-link-cover" :style="g.cover && covers[g.cover] ? { backgroundImage: `url(${JSON.stringify(covers[g.cover])})` } : undefined" aria-hidden="true">
               <i v-if="!g.cover || !covers[g.cover]">{{ g.name.slice(0, 1) }}</i>
             </span>
