@@ -198,7 +198,7 @@
 /* 3.8.5 (2026-11-15): the artwork's height leaves room for the header, which grows with the text (no scrollbar for a few px) */
 .glu-sd-wrap { position:relative; order:2; justify-self:center; width:min(100%,460px,calc((100cqh - 86px - 26 * var(--gex-px, 1px)) * var(--glu-sd-ratio))); perspective:1400px; }
 .glu-sd-stage { position:relative; width:100%; aspect-ratio:var(--glu-sd-ratio); }
-.glu-sd-case { position:absolute; z-index:2; inset:0; width:100%; padding:0; border:0; background:transparent; cursor:pointer; transform-style:preserve-3d; transition:transform 620ms cubic-bezier(.2,.76,.2,1); }
+.glu-sd-case { position:absolute; z-index:2; inset:0; width:100%; padding:0; border:0; background:transparent; cursor:pointer; transform-style:preserve-3d; transition:transform 1100ms cubic-bezier(.45,.05,.25,1); }   /* 4.4.1: slower, so its spine shows as it turns (was 620ms) */
 .glu-sd-case.flipped { transform:rotateY(180deg); }
 .glu-sd-case:focus-visible { outline:0; }
 .glu-sd-case:focus-visible .glu-sd-face { outline:2px solid var(--store-accent); outline-offset:3px; }

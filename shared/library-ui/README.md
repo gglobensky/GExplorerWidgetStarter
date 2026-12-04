@@ -99,6 +99,9 @@ All of them are generic over your item type (`<script setup generic="T extends L
 
 ## History
 
+- **4.4.1 (2026-12-04):** the store page's box turns over more slowly (1.1 s, was 0.62 s), so its spine shows as it
+  turns. The aisle's wheel scrolls a rack at a time (GEM Shell's useScrollHints: a snapping scroller moves to its next
+  snap stop; it was snapped back short of it).
 - **4.4.0 (2026-12-04):** 4.3.0's aisle is taken back (Guillaume: "I preferred when the racks appeared straight"; and
   scrolling between racks had become unreliable): no side panels, no turn, the racks' 1.5° lean and clipping as in
   4.2.0. Instead the store page's box has volume: `StoreDetail` (`depth`: a share of its width, 0.1 by default) stands
