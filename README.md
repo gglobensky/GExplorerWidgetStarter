@@ -832,7 +832,7 @@ const w = computed(() => props.placement.size.fit?.width ?? props.placement.size
 const layout = computed(() => (w.value <= 260 ? 'narrow' : 'wide'))       // 260: as at 100 %
 ```
 
-`placement.size.textScale` is the factor (2 at 200 %): divide your own measures by it (a ResizeObserver on a part).
+`placement.size.textScale` is the factor (2 at 200 %): divide your own measures by it (`observeSize` on a part).
 In CSS, container queries do it by themselves: the build turns `@container (max-width: 260px)` into em of the text
 size, so the breakpoint moves with it (give the box `container-type: inline-size`; `@media` is the window, left as is).
 A preview's `main.ts` passing `placement.size` can read `window.__GEX_TEXT_SCALE__` (set by `--text`; else 1).
@@ -972,6 +972,27 @@ const ctx = useGemContext()
   densities). They are behaviour, not size classes.
 - **`ctx.shape`** replaces container queries on your own container for the big layout choices (face beside the
   information, or above it).
+
+### Measuring your elements: `observeSize()`
+
+```ts
+import { observeSize } from 'gexplorer/widgets'
+const listEl = ref<HTMLElement | null>(null)
+observeSize(listEl, (size, el) => { columns.value = Math.floor(size.width / 120) })
+```
+
+- **Use it instead of `new ResizeObserver(...)`.** Called in your setup, it goes with your widget: when your widget
+  resizes (the sidebar's edge dragged, its grid cell resized) it's called **together with your box** (`ctx.box`,
+  `placement.size`), **at the pace the page can take** (every frame on a light page, less often on a heavy one), and
+  with the **exact size when the resize stops**. A single change (a window maximized, a panel opened) comes at once.
+- **Your content keeps following with its CSS** between calls: only what your JS works out from a size waits.
+- **Reading sizes in the callback is free**: the layout is fresh there (`el.clientWidth`, `getBoundingClientRect()`).
+  Elsewhere, a read after a change makes the browser lay the page out again first.
+- The target is an element, a ref or a getter (a new element is observed instead). It stops with your component;
+  outside a setup, call the returned stop.
+- **Your size class and shape change when a resize ends**, not during it (`ctx.box` follows during it): a layout
+  switch happens once, when the user lets go.
+- GEM Shell's own parts measure this way too: the virtual lists, `<gex-scroll-area>`, tab strips, marquees.
 
 ### Variants: choices rendered with `v-if`
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { iconFor } from 'gexplorer/widgets'
+import { ref, computed, watch, onMounted } from 'vue'
+import { iconFor, observeSize } from 'gexplorer/widgets'
 import type { ListingEntry, ListingSortKey, ListingSortDir } from 'gexplorer/widgets'
 import { COLUMN_LABELS, COMPACT_PX, DEFAULT_SHOWN, fitColumns, type DetailCol, type DetailWeights, type OptionalCol } from './detailColumns'
 
@@ -300,8 +300,6 @@ function measure() {
   }
 }
 
-let observer: ResizeObserver | null = null
-
 /* -----------------------------------------------
    Event Handlers
 ------------------------------------------------ */
@@ -322,13 +320,10 @@ function onSurfaceClick(ev: MouseEvent)         { emit('surfaceClick', ev) }
 ------------------------------------------------ */
 onMounted(() => {
   requestAnimationFrame(measure)
-  if (typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver(() => measure())
-    if (detailsScrollEl.value) observer.observe(detailsScrollEl.value)
-    if (padEl.value) observer.observe(padEl.value)
-  }
 })
-onBeforeUnmount(() => { observer?.disconnect(); observer = null })
+// 0.17.1 (2026-12-03): GEM Shell's observeSize (with the widget's box); was its own ResizeObserver, every frame of a drag
+observeSize(detailsScrollEl, () => measure())
+observeSize(padEl, () => measure())
 watch(colW, (w) => { emit('weightsChanged', w) }, { deep: true })
 // Another folder's saved widths (the host gives each folder its own view).
 watch(() => props.initialWeights, (w) => {

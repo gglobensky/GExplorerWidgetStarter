@@ -2420,6 +2420,24 @@ declare module 'gexplorer/widgets' {
     /** Your context, in your component's setup. Outside GEM Shell (a preview): medium, square, a grid, no variant chosen. */
     export function useGemContext(): GemContext
 
+    // ── NEW (GEM Shell 2026-12-03): measuring your own elements (README "Measuring your elements") ───
+    // GEM Shell's ResizeObserver. Called in your component's setup, it goes with your widget: while your widget
+    // resizes (the sidebar's edge dragged, its grid cell resized), it's called together with your box, at the pace
+    // the page can take, and with the exact size when the resize stops. Reading sizes in the callback is free (the
+    // layout is fresh there). Use it instead of `new ResizeObserver(...)`.
+    export type ObservedSize = {
+        /** The content box (inside padding, without a scrollbar), px. */
+        width: number
+        height: number
+        /** The border box (offsetWidth / offsetHeight), px. */
+        border: { width: number; height: number }
+    }
+    export type SizeCallback = (size: ObservedSize, el: Element) => void
+    /** An element, a ref or a getter (followed: a new element is observed instead). */
+    export type SizeTarget = Element | null | undefined | import('vue').Ref<Element | null | undefined> | (() => Element | null | undefined)
+    /** Calls <cb> when <target>'s size changes (and once when first observed). Stops with your component when called in its setup; else call the returned stop. */
+    export function observeSize(target: SizeTarget, cb: SizeCallback): () => void
+
     // ── Ink kit: drawing on pictures and sketches (NEW 2026-11-05, GEM Shell H1; from Corkboard's ink.ts) ───
     // Strokes are data in their surface's units: the <svg>'s viewBox (1000 wide: ink scales with the picture; or the
     // picture's own pixels). A freehand stroke is exactly Corkboard's Stroke ({ c, w, pts, p? }): saved ink reads as it is.

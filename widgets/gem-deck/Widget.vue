@@ -984,7 +984,7 @@ row-number { opacity: 60%; }
 row-length { opacity: 80%; }
 
 /* ── 1.6.0: the variants' parts, plain in the theme's colours (a skin choosing them dresses them its way) ── */
-@keyframes deck-spin { from { rotate: -60deg; } to { rotate: 60deg; } }   /* a third of a turn: the hub repeats every 120° */
+@keyframes deck-spin { from { rotate: -180deg; } to { rotate: 180deg; } }   /* FIX (1.6.3): a whole turn (was a third: the dashed ring doesn't repeat every 120°, it jerked at each loop) */
 band-mark { opacity: 70%; }
 band-unit { opacity: 55%; }
 cassette { background-color: var(--my-field); border: 1px solid var(--my-edge); border-radius: 8px; }
@@ -998,7 +998,7 @@ tape.right { background-color: mix(var(--my-text) 25%, var(--my-base)); border-r
 reel.left, reel.right {
     border: 3px dashed var(--my-text);
     border-radius: 50%;
-    animation: deck-spin 1600ms linear infinite;
+    animation: deck-spin 4800ms linear infinite;   /* the same speed as before (a whole turn: 3 × 1600 ms) */
     -gem-play: paused;
 }
 reel.left:playing, reel.right:playing { -gem-play: running; }

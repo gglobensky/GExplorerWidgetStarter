@@ -1,0 +1,246 @@
+/* Skin: Cassette deck
+   Author: GEM
+
+   GEM Deck as a home cassette deck (GEM Shell's claude/cassette-deck-design.md): a brushed dark-grey front, the timeline
+   as a backlit AM / FM dial with a printed minute scale and a thin red needle, piano-key transport (Play stays down
+   while it plays), pilot lights on shuffle and repeat, the volume as a knob turning with the volume, a cassette with a
+   handwritten label whose reels turn while it plays and whose tape winds from left to right; the small layout a wooden
+   radio with a band dial. Quiet on purpose. Font: Caveat (the Caveat Project Authors, SIL OFL 1.1, carried). */
+
+@variant cassette shown;
+@variant scale minutes;
+@variant small radio;
+
+@font-face {
+    font-family: "Caveat";
+    src: url(skin-assets/Caveat-VariableFont_wght.ttf) format("truetype");
+    font-weight: 400 700;
+    -gem-license: "SIL Open Font License 1.1";
+    -gem-license-url: "https://openfontlicense.org";
+    -gem-copyright: "Copyright 2014 The Caveat Project Authors";
+}
+
+/* ── The deck's colours: a dark front, printed off-white, an amber backlight ── */
+:root {
+    --my-base: #2a2c2f;
+    --my-field: #1b1c1e;
+    --my-raised: #3b3e42;
+    --my-text: #ebe5d6;
+    --my-edge: #0f1011;
+    --my-accent: #e8a33d;
+}
+
+@keyframes reel-turn { from { rotate: -180deg; } to { rotate: 180deg; } }   /* a whole turn: a seamless loop */
+
+/* ── The front: brushed metal, a thin bevel ── */
+panel {
+    background-color: var(--my-base);
+    background-image: repeating-linear-gradient(90deg, #ffffff06 0px, #ffffff06 1px, #00000000 1px, #00000000 3px), linear-gradient(180deg, #ffffff10 0%, #00000000 30%, #00000026 100%);
+    border: 1px solid var(--my-edge);
+    border-radius: 6px;
+    box-shadow: inset 0 1px #ffffff1f, inset 0 -1px #00000080;
+}
+panel:drop-target { border-color: var(--my-accent); border-style: dashed; }
+
+/* ── Piano keys: chunky, they sink when pressed; Play stays down while it plays ── */
+button {
+    background-color: #33363a;
+    background-image: linear-gradient(180deg, #4b4f54 0%, #2e3134 100%);
+    border: 1px solid var(--my-edge);
+    border-radius: 3px 3px 5px 5px;
+    box-shadow: 0 3px 0 #0b0c0d, inset 0 1px #ffffff26;
+    color: var(--my-text);
+    transition: 90ms ease;
+}
+button:hover { background-image: linear-gradient(180deg, #565a60 0%, #33363a 100%); }
+button:active { translate: 0 2px; box-shadow: 0 1px 0 #0b0c0d, inset 0 1px #ffffff1a; }
+button:disabled { opacity: 45%; }
+button:on { color: var(--my-accent); }
+button:on::after {                         /* a pilot light (shuffle, repeat, the volume's popover open) */
+    content: "";
+    width: 5px;
+    height: 5px;
+    -gem-anchor: top-right;
+    -gem-offset: -4px 4px;
+    background-color: var(--my-accent);
+    border-radius: 50%;
+    box-shadow: 0 0 5px var(--my-accent);
+}
+button.play { border-color: var(--my-edge); box-shadow: 0 3px 0 #0b0c0d, inset 0 1px #ffffff26; }
+button.play:on {                           /* latched down while it plays */
+    translate: 0 2px;
+    background-image: linear-gradient(180deg, #2e3134 0%, #3a3d41 100%);
+    box-shadow: 0 1px 0 #0b0c0d, inset 0 2px 4px #00000099;
+    color: var(--my-accent);
+}
+button.play:on::after { content: none; }   /* Play shows it's down, no light */
+
+/* The volume: a round knurled knob over the button (its 🔊 under the cap), its marker turning with the volume */
+button.volume {
+    border-radius: 50%;
+    background-image: none;
+    background-color: #1b1c1e;
+    box-shadow: 0 2px 3px #000000aa;
+}
+button.volume:active { translate: 0 0; }
+button.volume::before {
+    content: "";
+    inset: 1px;
+    border-radius: 50%;
+    background-color: #3a3d41;
+    background-image: radial-gradient(circle at 40% 35%, #6a6e74 0%, #3a3d41 55%, #222427 100%);
+    box-shadow: inset 0 0 0 1px #0b0c0d, 0 0 0 1px #ffffff14;
+}
+button.volume::after {                     /* the marker: a bar as tall as the knob, centred, painted at its top: it turns about the knob's centre */
+    content: "";
+    width: 3px;
+    height: 76%;
+    -gem-anchor: center;
+    background-image: linear-gradient(180deg, var(--my-text) 0%, var(--my-text) 32%, #00000000 32%);
+    border-radius: 2px;
+    rotate: from(volume, -135deg, 135deg);
+    box-shadow: none;
+}
+button.volume:on::after {                  /* its popover open: the marker amber (the whole marker: not the pilot light's dot) */
+    width: 3px;
+    height: 76%;
+    -gem-anchor: center;
+    -gem-offset: 0px 0px;
+    background-color: none;
+    background-image: linear-gradient(180deg, var(--my-accent) 0%, var(--my-accent) 32%, #00000000 32%);
+    border-radius: 2px;
+    box-shadow: none;
+}
+
+icon-button {
+    background-color: #1b1c1e;
+    border: 1px solid var(--my-edge);
+    border-radius: 3px;
+    box-shadow: inset 0 1px #ffffff1a;
+    color: var(--my-text);
+}
+icon-button:hover { background-color: #2a2c2f; }
+icon-button:active { translate: 0 1px; }
+
+/* ── The timeline: a backlit AM / FM dial ── */
+time { color: var(--my-accent); font-family: monospace; }
+band {
+    background-color: #2c1f0c;
+    background-image: linear-gradient(180deg, #00000066 0%, #6b4a1c80 50%, #00000066 100%);
+    border: 2px solid #0b0c0d;
+    border-radius: 3px;
+    box-shadow: inset 0 2px 6px #000000cc, 0 1px #ffffff14;
+}
+band:focus-visible { outline: 2px solid var(--my-accent); outline-offset: 2px; }
+band-ticks { background-image: repeating-linear-gradient(90deg, #f3d9a64d 0px, #f3d9a64d 1px, #00000000 1px, #00000000 8px); opacity: 60%; }
+band-track { background-color: #f3d9a640; border-radius: 0; }
+band-fill { background-color: #f0b04a59; border-radius: 0; box-shadow: 0 0 6px #f0b04a66; }
+needle {                                    /* a thin red bar across the dial (the round knob gone) */
+    background-color: none;
+    box-shadow: none;
+}
+needle::before {
+    content: "";
+    width: 2px;
+    height: 26px;
+    background-color: #e0452f;
+    box-shadow: 0 0 5px #ff5a3c99;
+}
+needle:hover { scale: 100%; }
+band-mark { color: #f3d9a6; font-family: sans-serif; font-weight: 700; -gem-condense: 85%; opacity: 85%; }
+band-unit { color: #f3d9a6; font-family: sans-serif; font-weight: 700; opacity: 60%; }
+
+/* ── The cassette: a smoked shell, a handwritten label, a window, turning reels ── */
+cassette {
+    background-color: #1d1f22;
+    background-image: linear-gradient(180deg, #34373b 0%, #1d1f22 55%, #151618 100%);
+    border: 1px solid #0b0c0d;
+    border-radius: 7px;
+    box-shadow: 0 6px 14px #00000099, inset 0 1px #ffffff1f;
+}
+cassette::before {                          /* the screw at the bottom */
+    content: "";
+    width: 7px;
+    height: 7px;
+    -gem-anchor: bottom;
+    -gem-offset: 0 -7px;
+    border-radius: 50%;
+    background-image: radial-gradient(circle at 40% 35%, #a0a4aa 0%, #4a4d52 70%);
+    box-shadow: 0 1px 1px #000000aa;
+}
+cassette-label {
+    background-color: #efe6cf;
+    background-image: linear-gradient(180deg, #d9532f 0%, #d9532f 8%, #00000000 8%), repeating-linear-gradient(180deg, #00000000 0px, #00000000 10px, #c9b99a99 11px);
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px #d8cbb0;
+    color: #23306b;
+}
+cassette-label:hover { background-color: #f6efdc; }
+label-title { font-family: "Caveat"; font-weight: 700; -gem-text-size: 140%; color: #23306b; }
+label-line { font-family: "Caveat"; font-weight: 400; -gem-text-size: 130%; color: #23306b; opacity: 90%; }
+cassette-window {
+    background-color: #0d0e0f;
+    background-image: linear-gradient(180deg, #ffffff17 0%, #00000000 45%);
+    border: 2px solid #0b0c0d;
+    border-radius: 4px;
+    box-shadow: inset 0 2px 6px #000000cc;
+}
+tape.left {
+    background-color: #3b2a1f;
+    background-image: repeating-radial-gradient(circle, #4a3526 0px, #4a3526 1px, #3b2a1f 1px, #3b2a1f 3px);
+    border-radius: 50%;
+    scale: from(progress, 100%, 50%);
+}
+tape.right {
+    background-color: #3b2a1f;
+    background-image: repeating-radial-gradient(circle, #4a3526 0px, #4a3526 1px, #3b2a1f 1px, #3b2a1f 3px);
+    border-radius: 50%;
+    scale: from(progress, 50%, 100%);
+}
+reel.left, reel.right {                     /* white hubs, a hole and two bars: the turn shows */
+    background-color: #e9e4d8;
+    background-image: radial-gradient(circle, #0d0e0f 0%, #0d0e0f 30%, #00000000 32%), linear-gradient(90deg, #00000000 44%, #6a655c 44%, #6a655c 56%, #00000000 56%), linear-gradient(0deg, #00000000 44%, #6a655c 44%, #6a655c 56%, #00000000 56%);
+    border: 2px solid #bdb6a6;
+    border-radius: 50%;
+    animation: reel-turn 2400ms linear infinite;
+    -gem-play: paused;
+}
+reel.left:playing, reel.right:playing { -gem-play: running; }
+icon-button.cassette { background-color: #151618; border-color: #0b0c0d; }
+
+/* ── The queue: a printed card ── */
+queue-head { background-color: var(--my-field); border: 1px solid var(--my-edge); border-radius: 4px; }
+row { background-color: var(--my-field); box-shadow: inset 0 -1px #ffffff0d; }
+row.head { background-color: #151618; box-shadow: inset 0 -1px #ffffff14; }
+row:current { background-image: none; box-shadow: inset 0 -1px #ffffff0d, inset 3px 0 #e0452f; }
+row:current::before { content: none; }
+row:selected::after { content: ""; inset: 0; border: 1px solid var(--my-accent); }
+row-title:current { color: var(--my-text); font-weight: 700; }
+
+/* ── The small layout: a wooden radio with a band dial ── */
+panel.compact {
+    background-color: #4a2f1c;
+    background-image: repeating-linear-gradient(90deg, #00000014 0px, #00000014 2px, #00000000 2px, #00000000 7px), linear-gradient(180deg, #ffffff14 0%, #00000040 100%);
+    border: 1px solid #1f140c;
+    border-radius: 8px;
+    box-shadow: inset 0 1px #ffffff1a;
+}
+strip { background-color: #1b1c1e; border: 1px solid #0b0c0d; border-radius: 3px; color: var(--my-accent); }
+radio-dial {
+    background-color: #efe2c4;
+    background-image: linear-gradient(180deg, #ffffff40 0%, #ffffff00 40%, #0000001f 100%);
+    border: 2px solid #1b120b;
+    border-radius: 4px;
+    box-shadow: inset 0 1px 5px #00000066;
+    color: #2b2622;
+}
+radio-band.top { border-bottom: 1px solid #2b262266; font-family: sans-serif; font-weight: 700; }
+radio-band.middle { border-bottom: 1px solid #2b262266; font-family: sans-serif; font-weight: 700; }
+radio-band.bottom { font-family: sans-serif; font-weight: 700; }
+radio-band.top::before { content: "MW"; inset: 0 auto 0 0; width: 16px; opacity: 60%; }
+radio-band.top::after { content: "55   60   70   80   100   120   160"; inset: 0 0 0 18px; text-align: center; }
+radio-band.middle::before { content: "SW"; inset: 0 auto 0 0; width: 16px; opacity: 60%; }
+radio-band.middle::after { content: "6   7   9   11   13   15   17   21"; inset: 0 0 0 18px; text-align: center; }
+radio-band.bottom::before { content: "FM"; inset: 0 auto 0 0; width: 16px; opacity: 60%; }
+radio-band.bottom::after { content: "88   92   96   100   104   108"; inset: 0 0 0 18px; text-align: center; }
+radio-needle { background-color: #d8352a; box-shadow: 0 0 4px #ff3b2f99; border-radius: 1px; }

@@ -37,6 +37,7 @@ import {
   createListFlow,
   lanesFor,
   useVirtualFlow,
+  observeSize,
   useListing,
   startRename,
   useWidgetChrome,
@@ -522,29 +523,16 @@ const bindSizer = (el: any) => { sizerEl.value = (el as HTMLElement) ?? null }
 const bindRows = (el: any) => { rowsEl.value = (el as HTMLElement) ?? null }
 
 // The pane's inner width, for the Icons layout's columns.
-let paneObserver: ResizeObserver | null = null
-watch(scrollEl, (el) => {
-  paneObserver?.disconnect()
-  paneObserver = null
-  if (!el || typeof ResizeObserver === 'undefined') return
-  paneWidth.value = el.clientWidth
-  paneHeight.value = el.clientHeight
-  paneObserver = new ResizeObserver(() => { paneWidth.value = el.clientWidth; paneHeight.value = el.clientHeight })
-  paneObserver.observe(el)
-}, { flush: 'post' })
+// 0.17.1 (2026-12-03): GEM Shell's observeSize (with the widget's box, at the pace the page can take while it
+// resizes); was its own ResizeObserver, every frame of a drag.
+observeSize(scrollEl, (_size, el) => {
+  const e = el as HTMLElement
+  paneWidth.value = e.clientWidth
+  paneHeight.value = e.clientHeight
+})
 
-// 0.10.1: the sizer cell's height (a column's cells in Arrange in columns).
-let sizerObserver: ResizeObserver | null = null
-watch(sizerEl, (el) => {
-  sizerObserver?.disconnect()
-  sizerObserver = null
-  if (!el || typeof ResizeObserver === 'undefined') return
-  const read = () => { cellHeight.value = el.getBoundingClientRect().height }
-  read()
-  sizerObserver = new ResizeObserver(read)
-  sizerObserver.observe(el)
-}, { flush: 'post' })
-onBeforeUnmount(() => { sizerObserver?.disconnect() })
+// 0.10.1: the sizer cell's height (a column's cells in Arrange in columns). 0.17.1: observeSize.
+observeSize(sizerEl, (size) => { cellHeight.value = size.border.height })
 
 // useListing needs the list, the list needs the total: the listing API is
 // published through this ref once created.
@@ -2358,7 +2346,6 @@ onBeforeUnmount(() => {
   if (iconsRaf) cancelAnimationFrame(iconsRaf)
   if (thumbsRaf) cancelAnimationFrame(thumbsRaf)
   thumbs.clear()
-  paneObserver?.disconnect()
   if (selectionEventTimer) clearTimeout(selectionEventTimer)
   try { driver.destroy() } catch {}
   try { selection.destroy() } catch {}
