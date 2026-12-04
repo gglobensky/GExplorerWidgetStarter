@@ -46,7 +46,7 @@ export function useBoxFlight(root: Ref<HTMLElement | null>, openId: Ref<string |
       if (shell && page && target) {
         page.classList.add('glu-sd-waiting')
         const to = target.getBoundingClientRect()
-        await flyCopy(host, shell, shell.getBoundingClientRect(), to, [], { keepMs: 260 })
+        await flyCopy(host, shell, shell.getBoundingClientRect(), to, [], { keepMs: 260, shelf: 'from', shelfBox: boxOnShelf(id) })
         page.classList.remove('glu-sd-waiting')
         page.classList.add('glu-sd-arrived')
       }
@@ -55,7 +55,7 @@ export function useBoxFlight(root: Ref<HTMLElement | null>, openId: Ref<string |
       closingFrom = null
       const box = boxOnShelf(prev)
       const shell = box?.querySelector<HTMLElement>('.glu-case-shell')
-      if (from && box && shell) await flyCopy(host, shell, from, shell.getBoundingClientRect(), [box.querySelector<HTMLElement>('.glu-case-body')])
+      if (from && box && shell) await flyCopy(host, shell, from, shell.getBoundingClientRect(), [box.querySelector<HTMLElement>('.glu-case-body')], { shelf: 'to', shelfBox: box })
     }
     if (!id) pickedCase = null
   }, { flush: 'post' })

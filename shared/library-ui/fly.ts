@@ -6,6 +6,10 @@
 // the widget's surface (`host`, the gem-library-surface element: a containing block, its styles and skin apply), over
 // everything, and removed when it lands; the real elements are hidden meanwhile (`hide`) so nothing shows twice.
 // Nothing happens with "reduce motion" (the promise resolves at once).
+// 4.1.0 (2026-12-04; GEM Shell's claude/libraries-conversion-design.md 2.C): a PULL AND TURN. Taking a box, the copy
+// first comes out of the shelf toward you (in depth: perspective and translateZ, never upward), then turns from its
+// shelf angle to face-on as it travels and grows to the open case; putting it away plays it backwards (it travels back
+// turned, then slides into its slot). The shelf angle is the box's --glu-case-turn (deg; none: 0).
 
 export const FLY_MS = 500
 
@@ -23,11 +27,27 @@ export function settledRect(el: HTMLElement, animated?: HTMLElement | null): DOM
   }
 }
 
+/** 4.1.0: how far a box comes out of its shelf (px toward you) and turns while it's pulled (deg), and when (0-1). */
+const PULL_PX = 70
+const PULL_TURN = -9
+const PULL_AT = 0.28
+
+/** 4.1.0: the box's shelf angle (its --glu-case-turn, in deg), or 0. */
+function shelfTurn(el: HTMLElement): number {
+  const v = parseFloat(getComputedStyle(el).getPropertyValue('--glu-case-turn'))
+  return Number.isFinite(v) ? v : 0
+}
+const depth = (z: number, turn: number) => `perspective(900px) translateZ(${z}px) rotateY(${turn}deg)`
+
 export type FlyOptions = {
   /** How long it takes (ms; default FLY_MS). */
   ms?: number
   /** After it lands, the copy stays this long over its place (ms): what replaces it can fade in under it. */
   keepMs?: number
+  /** 4.1.0: which end is the shelf: 'from' (taking it, the default) or 'to' (putting it away). */
+  shelf?: 'from' | 'to'
+  /** 4.1.0: the box on the shelf, whose angle the copy starts (or ends) at (default: <source>). */
+  shelfBox?: HTMLElement | null
 }
 
 /**
@@ -50,11 +70,24 @@ export function flyCopy(host: HTMLElement, source: HTMLElement, from: DOMRect, t
   const before = hidden.map(el => el.style.visibility)
   for (const el of hidden) el.style.visibility = 'hidden'
   host.appendChild(copy)
-  // Slides and grows (or shrinks) from one place to the other, its shadow following its size
-  const animation = copy.animate([
-    { ...at(from), boxShadow: '0 6px 10px #0008' },
-    { ...at(to), boxShadow: '0 28px 50px #000b' },
-  ], { duration: options.ms ?? FLY_MS, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' })
+  // 4.1.0: pulled out of the shelf toward you (turning a little as it comes), then it travels, turning face-on and
+  // growing, to the open case (3.2.0: slid and grew in one move); putting it away is the same, backwards
+  const turn = shelfTurn(options.shelfBox ?? source)
+  const travel = 'cubic-bezier(.45,0,.2,1)'
+  const taking = (options.shelf ?? 'from') === 'from'
+  const frames: Keyframe[] = taking
+    ? [
+        { ...at(from), transform: depth(0, turn), boxShadow: '0 6px 10px #0008', offset: 0, easing: 'ease-out' },
+        { ...at(from), transform: depth(PULL_PX, turn + PULL_TURN), boxShadow: '0 16px 24px #0009', offset: PULL_AT, easing: travel },
+        { ...at(to), transform: depth(0, 0), boxShadow: '0 28px 50px #000b', offset: 1 },
+      ]
+    : [
+        { ...at(from), transform: depth(0, 0), boxShadow: '0 28px 50px #000b', offset: 0, easing: travel },
+        { ...at(to), transform: depth(PULL_PX, turn + PULL_TURN), boxShadow: '0 16px 24px #0009', offset: 1 - PULL_AT, easing: 'ease-in' },
+        { ...at(to), transform: depth(0, turn), boxShadow: '0 6px 10px #0008', offset: 1 },
+      ]
+  copy.style.transformOrigin = 'center center'
+  const animation = copy.animate(frames, { duration: options.ms ?? FLY_MS, easing: 'linear', fill: 'forwards' })
   return new Promise(resolve => {
     const done = () => {
       hidden.forEach((el, i) => { el.style.visibility = before[i] })

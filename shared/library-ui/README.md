@@ -99,6 +99,11 @@ All of them are generic over your item type (`<script setup generic="T extends L
 
 ## History
 
+- **4.1.0 (2026-12-04):** taking a box off the shelf is a pull and turn (`fly.ts`; GEM Shell's
+  `claude/libraries-conversion-design.md` 2.C): the copy first comes out of the shelf toward you (in depth, never
+  upward), then turns face-on as it travels and grows to the open case; putting it away plays it backwards and it
+  slides back into its slot. Its shelf angle is the box's `--glu-case-turn` (none yet: 0; the boxes' depth, next).
+  `flyCopy` takes `shelf: 'from' | 'to'` and `shelfBox`. Still 0.5 s; nothing with "reduce motion".
 - **4.0.0 (2026-12-04):** the store's look is a GEM Shell skin (GEM Shell's libraries batch 3, its
   `claude/libraries-conversion-design.md`). One store: the shelving units (3.1.0's, were "skinned" only) for every
   look; Classic is a skin in the theme's colours ("In your theme", the Game Shop's). `skins.ts`, `useSkins.ts`,
