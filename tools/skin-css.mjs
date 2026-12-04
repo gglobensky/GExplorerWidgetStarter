@@ -37,7 +37,12 @@
 // values, in a slot's rule; not in :root, a loop), none / transparent (a fill only), mix(<a> <n>%, <b>)
 // or color-mix(in srgb, <a> <n>%, <b>) (a, b: a colour, not a mix). Gradients: (repeating-)linear-gradient(<angle>deg |
 // to <side>, <stops>), (repeating-)radial-gradient([circle | ellipse] [at <x>% <y>%], <stops>); a stop's place in % or
-// px (one unit per gradient). Lengths are px at 100 % (GEM Shell scales them with Appearance). Pictures: png or jpg,
+// px (one unit per gradient). CHANGED (2026-12-03, GEM Shell's libraries batch 1): (repeating-)radial-gradient([circle
+// [<r>px] | ellipse [<a> <b>]] [at <x> <y>], ...) (a size; a centre in % or px), (repeating-)conic-gradient([from
+// <angle>deg] [at <x> <y>], <stops in %>); a stop may have two places (#e8475a 0 2px: a hard edge) and one decimal;
+// transparent in a stop. A layer in background-image may carry its own tile: <gradient> [<x> <y>] [/ <w> <h>]
+// [repeat | no-repeat | repeat-x | repeat-y | space | round] (px or %; size also auto): radial-gradient(...) 0 0 / 46px 30px.
+// Lengths are px at 100 % (GEM Shell scales them with Appearance). Pictures: png or jpg,
 // read by the caller (picture()). Palette keys: bg surface1 surface2 surface3 sunken fg muted border accent onAccent
 // danger success warning info cat1-cat6.
 //
@@ -929,7 +934,7 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
                 pic = pictureOf(item, where)
                 if (!pic) return
             } else if (isGradient(item)) {
-                const g = gradient(item, where)
+                const g = layerOf(item, where)   // CHANGED (2026-12-03): with its own tile
                 if (!g) return
                 layers.push(g)
             } else { problems.push(`${where}: background-image holds url(<file>) and gradients (or none).`); return }
@@ -1274,63 +1279,169 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
         return null
     }
 
+    /**
+     * NEW (2026-12-03, libraries batch 1): one layer of background-image: a gradient (written as it), or with its own
+     * tile, <gradient> [<x> <y>] [/ <w> <h>] [<repeat>]: { g, pos, size, repeat } (Backend/Core/LookValue.cs CleanLayer).
+     */
+    function layerOf(item, where) {
+        let depth = 0, end = -1
+        for (let i = 0; i < item.length; i++) {
+            if (item[i] === '(') depth++
+            else if (item[i] === ')') { depth--; if (depth === 0) { end = i; break } }
+        }
+        const g = gradient(item.slice(0, end + 1), where)
+        if (!g) return null
+        const rest = item.slice(end + 1).trim()
+        if (!rest) return g
+        const m = /^(?:(\S+)\s+(\S+))?\s*(?:\/\s*(\S+)\s+(\S+))?\s*(repeat|no-repeat|repeat-x|repeat-y|space|round)?$/.exec(rest)
+        if (!m || (!m[1] && !m[3] && !m[5])) { problems.push(`${where}: after a layer's gradient: [<x> <y>] [/ <w> <h>] [repeat | no-repeat | repeat-x | repeat-y | space | round].`); return null }
+        const LY = L.layer
+        const len = (v, size) => {
+            if (size && v === 'auto') return 'auto'
+            const n = /^(-?\d+(?:\.\d+)?)(px|%)?$/.exec(v)
+            if (!n || (!n[2] && Number(n[1]) !== 0)) return null
+            const u = n[2] ?? 'px', x = Math.round(Number(n[1]) * 10) / 10
+            const range = size ? (u === '%' ? LY.sizePercent : LY.size) : (u === '%' ? LY.positionPercent : LY.position)
+            return inRange(x, range) ? `${x}${u}` : null
+        }
+        const o = { g }
+        if (m[1]) {
+            const x = len(m[1], false), y = len(m[2], false)
+            if (!x || !y) { problems.push(`${where}: a layer's position is <x> <y>, each ${span(LY.position, ' px')} or ${span(LY.positionPercent, ' %')}.`); return null }
+            if (`${x} ${y}` !== '0px 0px' && `${x} ${y}` !== '0% 0%') o.pos = `${x} ${y}`
+        }
+        if (m[3]) {
+            const w = len(m[3], true), h = len(m[4], true)
+            if (!w || !h) { problems.push(`${where}: a layer's size is <w> <h>, each auto, ${span(LY.size, ' px')} or ${span(LY.sizePercent, ' %')}.`); return null }
+            if (`${w} ${h}` !== 'auto auto') o.size = `${w} ${h}`
+        }
+        if (m[5] && m[5] !== 'repeat') o.repeat = m[5]
+        return Object.keys(o).length === 1 ? g : o
+    }
+
+    /**
+     * A gradient in GEM Shell's written form (Backend/Core/LookValue.cs), or null. CHANGED (2026-12-03): a radial
+     * gradient's size and a centre in px; conic gradients; a stop's two places, one decimal, transparent.
+     */
     function gradient(v, where) {
-        const m = /^(repeating-)?(linear|radial)-gradient\((.*)\)$/s.exec(v)
+        const m = /^(repeating-)?(linear|radial|conic)-gradient\((.*)\)$/s.exec(v)
+        if (!m) { problems.push(`${where}: "${v}" isn't a gradient a skin reads.`); return null }
         const rep = m[1] ?? ''
         const args = splitTop(m[3])
         const head = args[0]
         let stops = args.slice(1), out
+        const one = (x) => Math.round(x * 10) / 10
+        /** A centre's "<x> <y>" (both % or both px; a bare 0 takes the other's unit; keywords), or null. */
+        const centre = (xs, ys) => {
+            const K = { left: '0%', center: '50%', right: '100%', top: '0%', bottom: '100%' }
+            const pa = /^(-?\d+(?:\.\d+)?)(px|%)?$/.exec(K[xs] ?? xs), pb = /^(-?\d+(?:\.\d+)?)(px|%)?$/.exec(K[ys] ?? ys)
+            if (!pa || !pb) return null
+            let ua = pa[2], ub = pb[2]
+            if (!ua && Number(pa[1]) !== 0) return null
+            if (!ub && Number(pb[1]) !== 0) return null
+            ua ??= ub ?? '%'; ub ??= ua
+            if (ua !== ub) return null
+            const a = one(Number(pa[1])), b = one(Number(pb[1]))
+            const ok = ua === '%' ? a >= 0 && a <= 100 && b >= 0 && b <= 100 : inRange(a, L.layer.position) && inRange(b, L.layer.position)
+            return ok ? `${a}${ua} ${b}${ub}` : null
+        }
         if (m[2] === 'linear') {
             const angle = angleOf(head)
             if (angle === null) { stops = args; out = `${rep}linear-gradient(180deg, ` }   // no angle: top to bottom
             else out = `${rep}linear-gradient(${angle}deg, `
+        } else if (m[2] === 'radial') {
+            const words = splitSpaces(head)
+            const isHead = /^(circle|ellipse)$/.test(words[0] ?? '') || words.includes('at')
+            if (!isHead) { stops = args; out = `${rep}radial-gradient(ellipse at 50% 50%, ` }
+            else {
+                const ai = words.indexOf('at')
+                const before = ai < 0 ? words : words.slice(0, ai), after = ai < 0 ? [] : words.slice(ai + 1)
+                let form = 'ellipse', sizes = before
+                if (/^(circle|ellipse)$/.test(before[0] ?? '')) { form = before[0]; sizes = before.slice(1) }
+                else if (/^(circle|ellipse)$/.test(before[before.length - 1] ?? '')) { form = before[before.length - 1]; sizes = before.slice(0, -1) }
+                let size = ''
+                if (sizes.length) {
+                    const ls = sizes.map(s => /^(\d+(?:\.\d+)?)(px|%)$/.exec(s))
+                    if (ls.some(x => !x)) { problems.push(`${where}: a radial gradient's size is a circle's radius in px, or an ellipse's two (px or %); keywords like closest-side aren't read.`); return null }
+                    if (form === 'circle' && sizes.length === 1 && ls[0][2] === 'px' && inRange(Number(ls[0][1]), L.layer.size)) size = ` ${one(Number(ls[0][1]))}px`
+                    else if (sizes.length === 2 && ls[0][2] === ls[1][2]) {
+                        if (sizes.length === 2 && form === 'circle') form = 'ellipse'
+                        const r = ls[0][2] === '%' ? L.layer.sizePercent : L.layer.size
+                        if (!inRange(Number(ls[0][1]), r) || !inRange(Number(ls[1][1]), r)) { problems.push(`${where}: a radial gradient's radii are ${span(L.layer.size, ' px')} or ${span(L.layer.sizePercent, ' %')}.`); return null }
+                        size = ` ${one(Number(ls[0][1]))}${ls[0][2]} ${one(Number(ls[1][1]))}${ls[1][2]}`
+                    } else { problems.push(`${where}: a circle's size is one radius in px; an ellipse's two, both px or both %.`); return null }
+                }
+                let at = '50% 50%'
+                if (ai >= 0) {
+                    const c = after.length === 2 ? centre(after[0], after[1]) : after.length === 1 && after[0] === 'center' ? '50% 50%' : null
+                    if (!c) { problems.push(`${where}: a radial gradient's centre is at <x> <y>, both % (0-100) or both px (${span(L.layer.position, '')}).`); return null }
+                    at = c
+                }
+                out = `${rep}radial-gradient(${form}${size} at ${at}, `
+            }
         } else {
-            const r = /^(circle|ellipse)?\s*(?:at\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%)?$/.exec(head.trim())
-            if (r && (r[1] || r[2])) {
-                const x = r[2] !== undefined ? Math.round(Number(r[2])) : 50, y = r[3] !== undefined ? Math.round(Number(r[3])) : 50
-                if (x > 100 || y > 100) { problems.push(`${where}: a radial gradient's centre is 0-100 % each way.`); return null }
-                out = `${rep}radial-gradient(${r[1] ?? 'ellipse'} at ${x}% ${y}%, `
-            } else if (/^(circle|ellipse)\b/.test(head.trim()) || /\bat\b/.test(head)) {
-                problems.push(`${where}: a radial gradient is [circle | ellipse] [at <x>% <y>%] (sizes like closest-side aren't read).`); return null
-            } else { stops = args; out = `${rep}radial-gradient(ellipse at 50% 50%, ` }
+            // NEW (2026-12-03): conic
+            const fm = /^(?:from\s+(-?\d+(?:\.\d+)?)deg)?\s*(?:at\s+(\S+)\s+(\S+))?$/.exec(head.trim())
+            if (!fm || (!fm[1] && !fm[2])) { stops = args; out = `${rep}conic-gradient(from 0deg at 50% 50%, ` }
+            else {
+                const from = fm[1] !== undefined ? ((Math.round(Number(fm[1])) % 360) + 360) % 360 : 0
+                const at = fm[2] ? centre(fm[2], fm[3]) : '50% 50%'
+                if (!at) { problems.push(`${where}: a conic gradient's centre is at <x> <y>, both % (0-100) or both px.`); return null }
+                out = `${rep}conic-gradient(from ${from}deg at ${at}, `
+            }
+        }
+        // The stops: each a colour and up to two places (a hard edge); a place missing is spread as CSS does
+        const entries = []   // { c, at, stop }: one per place (a stop without a place: one, at null)
+        let unit = null
+        for (const [k, s] of stops.entries()) {
+            const sm = /^(.*?)(?:\s+(-?\d+(?:\.\d+)?)(%|px)?)?(?:\s+(-?\d+(?:\.\d+)?)(%|px)?)?$/s.exec(s.trim())
+            const c = colour(sm[1], where, { clear: true })
+            if (c === null) return null
+            for (const [n, u] of [[sm[2], sm[3]], [sm[4], sm[5]]]) {
+                if (n === undefined) continue
+                if (!u && Number(n) !== 0) { problems.push(`${where}: a stop's place is in % or px.`); return null }
+                if (u) {
+                    if (unit && unit !== u) { problems.push(`${where}: a gradient's stops are all in % or all in px.`); return null }
+                    unit = u
+                }
+            }
+            if (sm[2] === undefined) entries.push({ c, at: null, stop: k })
+            else {
+                entries.push({ c, at: Number(sm[2]), stop: k })
+                if (sm[4] !== undefined) entries.push({ c, at: Number(sm[4]), stop: k })
+            }
         }
         const [minS, maxS] = L.look.stops
-        if (stops.length < minS || stops.length > maxS) { problems.push(`${where}: a gradient has ${minS}-${maxS} stops.`); return null }
-        const parsed = []
-        let unit = null
-        for (const s of stops) {
-            const sm = /^(.*?)(?:\s+(-?\d+(?:\.\d+)?)(%|px))?$/s.exec(s.trim())
-            const c = colour(sm[1], where)
-            if (c === null) return null
-            if (sm[3]) {
-                if (unit && unit !== sm[3]) { problems.push(`${where}: a gradient's stops are all in % or all in px.`); return null }
-                unit = sm[3]
-            }
-            parsed.push({ c, at: sm[2] !== undefined ? Number(sm[2]) : null })
-        }
+        if (entries.length < minS || entries.length > maxS) { problems.push(`${where}: a gradient has ${minS}-${maxS} stops (a stop with two places counts two).`); return null }
         unit ??= '%'
+        if (m[2] === 'conic' && unit !== '%') { problems.push(`${where}: a conic gradient's stops are in %.`); return null }
         const max = unit === '%' ? 100 : L.look.stopPx[1]
         // Stops without a place spread evenly between their neighbours, as CSS does; places never go back
-        if (parsed[0].at === null) parsed[0].at = 0
-        if (parsed[parsed.length - 1].at === null) {
+        if (entries[0].at === null) entries[0].at = 0
+        if (entries[entries.length - 1].at === null) {
             if (unit === 'px') { problems.push(`${where}: a gradient in px gives its last stop's place.`); return null }
-            parsed[parsed.length - 1].at = 100
+            entries[entries.length - 1].at = 100
         }
-        for (let i = 1; i < parsed.length - 1; i++) {
-            if (parsed[i].at !== null) continue
+        for (let i = 1; i < entries.length - 1; i++) {
+            if (entries[i].at !== null) continue
             let j = i
-            while (parsed[j].at === null) j++
-            const a = parsed[i - 1].at, b = parsed[j].at
-            for (let k = i; k < j; k++) parsed[k].at = a + ((b - a) * (k - i + 1)) / (j - i + 1)
+            while (entries[j].at === null) j++
+            const a = entries[i - 1].at, b = entries[j].at
+            for (let k = i; k < j; k++) entries[k].at = a + ((b - a) * (k - i + 1)) / (j - i + 1)
         }
         let last = 0
-        for (const p of parsed) {
-            p.at = Math.round(p.at)
+        for (const p of entries) {
+            p.at = one(p.at)
             if (p.at < 0 || p.at > max) { problems.push(unit === '%' ? `${where}: a stop's place is 0-100 %.` : `${where}: a stop's place is ${span(L.look.stopPx, ' px')}.`); return null }
             if (p.at < last) p.at = last
             last = p.at
         }
-        return out + parsed.map(p => `${p.c} ${p.at}${unit}`).join(', ') + ')'
+        const written = []
+        for (const [i, p] of entries.entries()) {
+            if (i > 0 && entries[i - 1].stop === p.stop) written[written.length - 1] += ` ${p.at}${unit}`
+            else written.push(`${p.c} ${p.at}${unit}`)
+        }
+        return out + written.join(', ') + ')'
     }
 
     /** <x>% <y>% (or keywords) as [x, y] in %, or null. */
@@ -1505,7 +1616,7 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
 // FIX (2026-12-03): ordinary whitespace collapses; a no-break space stays (a decoration's text spaced with them: a radio
 // dial's printed numbers; \s matched it too)
 const clean = (v) => v.replace(/[ \t\r\n\f]*!important[ \t\r\n\f]*$/i, '').replace(/[ \t\r\n\f]+/g, ' ').replace(/^[ \t\r\n\f]+|[ \t\r\n\f]+$/g, '')
-const isGradient = (v) => /^(repeating-)?(linear|radial)-gradient\(/.test(v.trim())
+const isGradient = (v) => /^(repeating-)?(linear|radial|conic)-gradient\(/.test(v.trim())   // CHANGED (2026-12-03): conic
 function hexOf(v) {
     const m = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.exec(v.trim())
     if (!m) return null

@@ -1,10 +1,10 @@
 {
-  "_about": "GEM Shell's widget skin limits, in one place (claude/skin-abilities-box-design.md 8). Read by Backend/Core/SkinLimits.cs (the cleaning: beyond a limit is dropped) and the frontend (the drawing, the editors' ranges: themes:widgetskins:manifests sends them); the widget starter keeps a copy (tools/skin-limits.json, the compiler's messages), synced with the typings. Ranges are [min, max], lengths in px at 100 %. CHANGED (2026-11-29, Session O, T1; claude/skin-abilities-text-design.md): text, deco, fonts, state.decorOpacity. CHANGED (2026-11-30, Session O, G1; claude/skin-abilities-states-design.md): state.custom (a widget's own states a slot may style, the widget's 16 at most) and state.customPerElement (16 an element declares; 8 until 2026-12-01). CHANGED (2026-11-30, Session O, F1; claude/skin-abilities-motion-design.md): motion (keyframes, animations, rotate, 3D, transitions by property; translateFree / scaleFree: a decoration's, a layer's and a decor slot's range, the frontend keeps the others to state.translate / state.scale). CHANGED (2026-12-01, P3; claude/shell-changes-2026-12-01-proof-skins-p3.md): lengths in em (deco.insetEm: a decoration's insets and offset, deco.sizeEm: its size; slot.minWidth / minWidthEm: a slot's least width, a cell's). CHANGED (2026-12-01, P5; claude/shell-changes-2026-12-01-proof-skins-p5.md): motion.translateFree to 512 px (a picture moving its whole period: Matrix wake's rain), deco.size to 2048 px (a picture as wide as a large panel).",
+  "_about": "GEM Shell's widget skin limits, in one place (claude/skin-abilities-box-design.md 8). Read by Backend/Core/SkinLimits.cs (the cleaning: beyond a limit is dropped) and the frontend (the drawing, the editors' ranges: themes:widgetskins:manifests sends them); the widget starter keeps a copy (tools/skin-limits.json, the compiler's messages), synced with the typings. Ranges are [min, max], lengths in px at 100 %. CHANGED (2026-11-29, Session O, T1; claude/skin-abilities-text-design.md): text, deco, fonts, state.decorOpacity. CHANGED (2026-11-30, Session O, G1; claude/skin-abilities-states-design.md): state.custom (a widget's own states a slot may style, the widget's 16 at most) and state.customPerElement (16 an element declares; 8 until 2026-12-01). CHANGED (2026-11-30, Session O, F1; claude/skin-abilities-motion-design.md): motion (keyframes, animations, rotate, 3D, transitions by property; translateFree / scaleFree: a decoration's, a layer's and a decor slot's range, the frontend keeps the others to state.translate / state.scale). CHANGED (2026-12-01, P3; claude/shell-changes-2026-12-01-proof-skins-p3.md): lengths in em (deco.insetEm: a decoration's insets and offset, deco.sizeEm: its size; slot.minWidth / minWidthEm: a slot's least width, a cell's). CHANGED (2026-12-01, P5; claude/shell-changes-2026-12-01-proof-skins-p5.md): motion.translateFree to 512 px (a picture moving its whole period: Matrix wake's rain), deco.size to 2048 px (a picture as wide as a large panel). CHANGED (2026-12-03, libraries batch 1; claude/shell-changes-2026-12-03-skin-layers-gradients.md): look.stops to 8 (a stop with two places counts two), state.layers to 4, layer (a layer's own size and position: px at 100 % or %; a radial gradient's centre and size).",
   "v": 1,
   "look": {
     "stops": [
       2,
-      6
+      8
     ],
     "stopPx": [
       0,
@@ -50,7 +50,7 @@
     ]
   },
   "state": {
-    "layers": 3,
+    "layers": 4,
     "shadows": 4,
     "shadow": {
       "x": [
@@ -234,6 +234,24 @@
     "scaleFree": [
       50,
       150
+    ]
+  },
+  "layer": {
+    "size": [
+      1,
+      1024
+    ],
+    "sizePercent": [
+      1,
+      400
+    ],
+    "position": [
+      -1024,
+      1024
+    ],
+    "positionPercent": [
+      -100,
+      200
     ]
   }
 }

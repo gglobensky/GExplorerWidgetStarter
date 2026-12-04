@@ -1138,7 +1138,7 @@ slots (a card holding several) keep `data-gem-skin-states` on themselves.
 ```css
 tile {                                   /* a slot, its normal state */
     background-color: theme(surface2);
-    background-image: linear-gradient(to bottom, #ffffff14, #ffffff00);   /* layers over the fill (up to 3) */
+    background-image: linear-gradient(to bottom, #ffffff14, #ffffff00);   /* layers over the fill (up to 4) */
     border: 1px solid theme(border);
     border-radius: 8px;                  /* px: follows Roundness; % (50%): a shape, kept */
     box-shadow: 0 2px 6px #0000004d;     /* up to 4, inset too */
@@ -1178,8 +1178,16 @@ panel { border-image: url(skin-assets/panel.png) 25% fill / 8px; }   /* a frame 
   (in a slot's rule; a `fill` may be a gradient, drawn whole when it's the slot's only fill), `mix(<a> <n>%, <b>)` (or
   `color-mix(in srgb, …)`; two colours; `transparent` as one of them: the other at <n> % opacity, a hover's tint
   over whatever is under it), and `none` for a fill.
-- **Gradients**: `linear-gradient(<angle>deg | to <side>, …)`, `radial-gradient([circle | ellipse] [at <x>% <y>%],
-  …)`, their `repeating-` forms; stops in % or px (one unit per gradient).
+- **Gradients**: `linear-gradient(<angle>deg | to <side>, …)`, `radial-gradient([circle [<r>px] | ellipse [<a> <b>]]
+  [at <x> <y>], …)` (a size: a circle's radius, an ellipse's two radii, px or %; a centre in % or px),
+  `conic-gradient([from <angle>deg] [at <x> <y>], …)` (stops in %: checks, pie slices), their `repeating-` forms;
+  stops in % or px (one unit per gradient), one decimal, `transparent`, and **two places on a stop** for a hard edge
+  (`#e8475a 0 2px`: it counts two stops).
+- **A layer's own tile**: after a layer's gradient in `background-image`, `[<x> <y>] [/ <w> <h>] [repeat | no-repeat |
+  repeat-x | repeat-y | space | round]` (px or %, a size also `auto`): the layer is that size and repeats from there
+  (a confetti carpet: `radial-gradient(circle at 12px 14px, #e8475a 0 2px, transparent 3px) 0 0 / 46px 30px`; a
+  checkered floor: `conic-gradient(#86827a 25%, #59564f 0 50%, #86827a 0 75%, #59564f 0) 0 0 / 56px 28px`). Without
+  it, a layer covers the slot.
 - **Lengths are px at 100 %**: GEM Shell scales them with Appearance.
 - **Pictures**: png or jpg, files of your widget's folder (`skin-assets/` by convention), 32 MB at most with fonts.
 - **Not yet**: the `background` shorthand. (Motion, turns and transitions per property: below.)
@@ -1366,8 +1374,8 @@ knob { rotate: from(volume, -135deg, 135deg); }
   colour, group, variant or option, a property a skin doesn't read, a value out of range, a colour declared twice.
 - **The limits are GEM Shell's**, in `tools/skin-limits.json` (a copy of GEM Shell's
   `GExplorer/Defaults/skin-limits.json`: bring it over with the typings). Borders 0-8 px, corners 0-256 px or 0-50 %,
-  4 shadows, 3 layers, move ±8 px, blur 0-8 px, transition 0-400 ms, brightness 50-150 %, opacity 30-100 %, scale
-  95-105 %, outline 1-4 px, glow 1-16 px, gradients of 2-6 stops.
+  4 shadows, 4 layers, move ±8 px, blur 0-8 px, transition 0-400 ms, brightness 50-150 %, opacity 30-100 %, scale
+  95-105 %, outline 1-4 px, glow 1-16 px, gradients of 2-8 stops, a layer's tile 1-1024 px.
 - **No block anywhere**: no default skin; your widget looks as its scoped CSS draws it. A default skin needs a slot or
   a variant.
 - **Watch mode** rebuilds when a block or a picture in `skin-assets/` changes.
