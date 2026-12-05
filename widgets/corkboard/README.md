@@ -15,6 +15,8 @@ Sticky notes on a cork board, for the GEM Shell grid (a quarter of the screen or
   off loses its pin and lifts away (the store takes it off 0.28 s later: `desk.leaving`); turning the page slides the
   cards in; a new tab slides into the open stack.
 - The open stack, the picture view, the pad and the dialogs keep their own controls and look (areas: `corkboard.css`).
+- 0.6.1: a handwritten line that clips (a stack's name, a group's, the board's…) keeps a little room at its end: Caveat
+  leans past its own box and its last letter was cut.
 - The chrome's colours are the skin's (`var(--my-text)`, `--my-accent`…: the `--cb-fg` / `--cb-accent` aliases are gone).
 
 **0.5.0 (2026-11-22): the pad, and every copy in step**
