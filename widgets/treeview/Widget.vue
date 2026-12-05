@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { getDrives, iconFor, ensureIconsFor, startRename } from 'gexplorer/widgets'
+import { getDrives, iconFor, ensureIconsFor, startRename, useGemContext } from 'gexplorer/widgets'
 import type { DriveStats, FavoriteTreeNode, WidgetMenuItemMessage, WidgetSdk } from 'gexplorer/widgets'
 import TreePanel from './TreePanel.vue'
 import TreeToolbar from './TreeToolbar.vue'
 import { key, label, newMemory, newState, within, type Root, type RootSource, type TreeMemory } from './tree'
 
 type Config = { data?: { folders?: { path: string; label: string }[] }; view?: Record<string, unknown> }
-const props = defineProps<{ config?: Config; sourceId?: string; placement?: { context: string; size?: { textScale?: number } } }>()
+const props = defineProps<{ config?: Config; sourceId?: string }>()
+// 0.7.0: GEM Shell's context (the place, the text scale)
+const ctx = useGemContext()
 const emit = defineEmits<{ (e: 'event', event: { type: 'update:config'; payload: Config }): void }>()
 const sdk = inject<WidgetSdk>('widgetSdk')
 const ui = sdk?.ui?.()
@@ -271,16 +273,105 @@ onBeforeUnmount(() => { disposed = true; favoriteRequest++; driveStatsRequest++ 
 
 <template>
   <div class="tv-widget">
-    <div v-if="error" key="error" class="tv-error" role="status"><span>{{ error }}</span><button aria-label="Dismiss message" @click="error = ''">×</button></div>
-    <TreeToolbar v-if="available && placement?.context === 'toolbar'" :key="'toolbar' + listKey" :roots="roots" :source="source" :memory="memory" :ui="ui" :icon="folderIcon" :initial-path="initialPath" :widget-id="sourceId" :set-panel="setPanel" :create-folder="createFolder" :refresh-roots="refreshRoots" :favorite="favorite" :menu="menu" :clipboard="clipboard" :text-scale="placement?.size?.textScale" />
-    <TreePanel v-else-if="available" :key="'panel' + listKey" ref="panel" :roots="roots" :source="source" :memory="memory" :icon="folderIcon" :initial-path="initialPath" :context="placement?.context" :widget-id="sourceId" :cut="isCut" :text-scale="placement?.size?.textScale" @add="createFolder" @refresh-roots="refreshRoots" @favorite="favorite" @menu="menu" @clipboard="clipboard" />
+    <div v-if="error" key="error" class="tv-error" data-gem-skin="error" role="status"><span>{{ error }}</span><button aria-label="Dismiss message" @click="error = ''">×</button></div>
+    <TreeToolbar v-if="available && ctx.place === 'toolbar'" :key="'toolbar' + listKey" :roots="roots" :source="source" :memory="memory" :ui="ui" :icon="folderIcon" :initial-path="initialPath" :widget-id="sourceId" :set-panel="setPanel" :create-folder="createFolder" :refresh-roots="refreshRoots" :favorite="favorite" :menu="menu" :clipboard="clipboard" :text-scale="ctx.textScale" />
+    <TreePanel v-else-if="available" :key="'panel' + listKey" ref="panel" :roots="roots" :source="source" :memory="memory" :icon="folderIcon" :initial-path="initialPath" :context="ctx.place" :widget-id="sourceId" :cut="isCut" :text-scale="ctx.textScale" @add="createFolder" @refresh-roots="refreshRoots" @favorite="favorite" @menu="menu" @clipboard="clipboard" />
   </div>
 </template>
 <style scoped>
 .tv-widget { display:flex; flex:1 1 auto; flex-direction:column; height:100%; min-height:0; min-width:0; overflow:hidden; }
 .tv-widget :deep(.tv-panel) { flex:1 1 auto; min-height:0; }
 .tv-widget:has(.tv-toolbar) { min-height:calc(var(--gex-px, 1px) * 32); }
-.tv-error { display:flex; gap:8px; padding:8px; color:#e7c098; background:#302b25; font:12px system-ui; }
+.tv-error { display:flex; gap:8px; padding:8px; font:12px system-ui; }   /* 0.7.0: its colours are its skin's (error) */
 .tv-error span { flex:1; }
 .tv-error button { background:none; border:0; color:inherit; cursor:pointer; }
+</style>
+
+<style skin>
+/* 0.7.0 (2026-12-04; GEM Shell's claude/treeview-conversion-design.md): Tree View's look, its default skin: the panel
+   (its surface fading with Widget backgrounds), its buttons, the rows (selected, on the selected folder's path, cut,
+   opening), the columns, the narrow level, the roots list, the toolbar, the error bar. Its colours are the theme's in
+   every theme (they were written for a dark one). Motion: the disclosure turns, a folder's rows slide in as it opens,
+   the selected row's bar draws in. */
+@colours tree "Tree View" {
+    text "Text": theme(fg);
+    muted "Quiet text": theme(muted);
+    surface "Background": fill theme(bg);
+    line "Lines": decor theme(border);
+    accent "Accent": control theme(accent);
+    warning "Warnings": theme(warning);
+}
+
+@slot panel "Tree View" controls(own);
+@slot surface "Background";
+@slot header "Header";
+@slot root-button "Go to";
+@slot tool "Header buttons";
+@slot folder-icon "Folder icons";
+@slot focus-strip "Focused folder";
+@slot link "Links";
+@slot row "Rows" states(spine "On the selected folder's path", cut "Cut", opening "Just opened", status "A message (Loading…)");
+@slot disclosure "Open / close" states(open "Open");
+@slot name "Folder names";
+@slot column "Columns";
+@slot column-head "Column headers";
+@slot column-fold "Fold («)";
+@slot pager "Scroll arrows";
+@slot level "Narrow: the level shown";
+@slot level-button "Narrow: up and go";
+@slot root-option "Roots and favorites";
+@slot meter "Drive space";
+@slot toolbar-root "Toolbar: the root";
+@slot toolbar-edge "Toolbar: previous / next";
+@slot error "Error bar";
+
+surface { background-color: var(--my-surface); }
+header { border-bottom: 1px solid mix(var(--my-line) 60%, transparent); }
+root-button { border-radius: 4px; }
+root-button:hover { background-color: mix(var(--my-accent) 12%, transparent); }
+tool { border-radius: 4px; }
+tool:hover { background-color: mix(var(--my-accent) 12%, transparent); }
+tool:disabled { opacity: 50%; }
+folder-icon { color: var(--my-accent); }
+focus-strip { background-color: mix(var(--my-accent) 7%, transparent); border-bottom: 1px solid mix(var(--my-accent) 13%, transparent); }
+link { color: var(--my-accent); border-radius: 4px; }
+link:hover { background-color: mix(var(--my-accent) 12%, transparent); }
+link:disabled { opacity: 50%; }
+
+row:hover { background-color: mix(var(--my-text) 3%, transparent); }
+row:spine { box-shadow: inset 2px 0px 0px 0px mix(var(--my-accent) 23%, transparent); }
+row:selected { background-color: mix(var(--my-accent) 10%, transparent); }
+row:selected::before { content: ""; inset: 0px auto 0px 0px; width: 2px; background-color: var(--my-accent); animation: tv-bar 140ms ease-out; }
+row:status { color: var(--my-muted); }
+row:opening { animation: tv-open 160ms ease-out both; }
+disclosure { border-radius: 4px; transition: rotate 120ms ease-out; }
+disclosure:hover { background-color: mix(var(--my-accent) 12%, transparent); }
+disclosure:open { rotate: 90deg; }
+name { border-radius: 4px; }
+name:hover { background-color: mix(var(--my-accent) 12%, transparent); }
+
+column { background-color: mix(var(--my-text) 2%, transparent); }
+column-head { border-bottom: 1px solid mix(var(--my-line) 60%, transparent); color: var(--my-muted); }
+column-fold { color: var(--my-accent); border-radius: 3px; }
+column-fold:hover { background-color: mix(var(--my-accent) 12%, transparent); }
+pager { color: var(--my-accent); }
+pager:hover { background-color: mix(var(--my-accent) 12%, transparent); }
+pager:disabled { color: var(--my-muted); opacity: 38%; }
+level { background-color: mix(var(--my-text) 3%, transparent); border-bottom: 1px solid mix(var(--my-line) 60%, transparent); }
+level-button { color: var(--my-muted); }
+level-button:hover { background-color: mix(var(--my-text) 4%, transparent); }
+root-option { border-radius: 4px; }
+root-option:hover { background-color: mix(var(--my-accent) 12%, transparent); }
+root-option:disabled { opacity: 50%; }
+meter { background-color: mix(var(--my-text) 8%, transparent); border-radius: 2px; }
+toolbar-root { color: var(--my-text); }
+toolbar-root:hover { background-color: mix(var(--my-text) 9%, transparent); }
+toolbar-root:disabled { color: mix(var(--my-text) 34%, transparent); }
+toolbar-edge { color: var(--my-text); }
+toolbar-edge:hover { background-color: mix(var(--my-text) 9%, transparent); }
+toolbar-edge:disabled { color: mix(var(--my-text) 34%, transparent); }
+error { background-color: mix(var(--my-warning) 12%, var(--my-surface)); color: var(--my-warning); }
+
+@keyframes tv-open { from { translate: 0px -4px; opacity: 30%; } to { translate: 0px 0px; opacity: 100%; } }
+@keyframes tv-bar { from { scale: 60%; opacity: 0%; } to { scale: 100%; opacity: 100%; } }
 </style>

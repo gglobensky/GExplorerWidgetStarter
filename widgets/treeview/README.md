@@ -4,6 +4,21 @@
 
 Tree View opts into the Shell's `contexts.sidebar.fillRemaining` layout contract. The sidebar row consumes the available height without extending the sidebar document, while the tree viewport handles overflow with the shared scroll-hint controls.
 
+## Its look: a skin (0.7.0, 2026-12-04)
+
+GEM Shell's `claude/treeview-conversion-design.md`.
+- **The default skin** (`Widget.vue`'s `<style skin>`) draws the panel (its surface fades with Widget backgrounds), the
+  header and its buttons, the rows (selected, on the selected folder's path, cut, a message), the disclosures, the
+  names, the columns and their headers, the scroll arrows, the narrow level, the roots list (with each drive's space),
+  the toolbar's ‹ root › and the error bar. Each is on the Skins page.
+- **Its colours are the theme's in every theme** (`@colours tree`): the lines, the hover, the selection and the path
+  were written for a dark theme (white washes); they follow the text, the accent and the lines now.
+- **Motion** (the skin's): the disclosure › turns as a folder opens; a folder's rows slide in as it opens (a state of
+  the widget's own, `opening`, on the rows under the folder just opened: not the rows the list adds as you scroll); the
+  selected row's bar draws in.
+- The place and the text scale come from GEM Shell's context (`useGemContext()`); narrow and columns are still measured
+  (the same panel shows in the toolbar's popover).
+
 ## Build and install
 
 From the starter folder:

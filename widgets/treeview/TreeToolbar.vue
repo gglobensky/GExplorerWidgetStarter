@@ -80,17 +80,17 @@ onBeforeUnmount(close)
 
 <template>
   <div class="tv-toolbar" aria-label="Tree View roots">
-    <button class="tv-toolbar-edge" :disabled="currentIndex <= 0" aria-label="Previous root" @click="step(-1)">{{ currentIndex <= 0 ? '│' : '‹' }}</button>
-    <button ref="anchor" class="tv-toolbar-root" :disabled="!current" :aria-expanded="open" v-gex-tooltip="{ content: current?.label || 'Tree View', detail: current ? `${current.path} · Open folder tree` : 'No folder roots are available.' }" @click="toggle"><span>▱</span><strong>{{ current?.label || 'No roots' }}</strong><span>⌄</span></button>
-    <button class="tv-toolbar-edge" :disabled="currentIndex >= folderRoots.length - 1" aria-label="Next root" @click="step(1)">{{ currentIndex >= folderRoots.length - 1 ? '│' : '›' }}</button>
+    <button class="tv-toolbar-edge" data-gem-skin="toolbar-edge" :disabled="currentIndex <= 0" aria-label="Previous root" @click="step(-1)">{{ currentIndex <= 0 ? '│' : '‹' }}</button>
+    <button ref="anchor" class="tv-toolbar-root" data-gem-skin="toolbar-root" :disabled="!current" :aria-expanded="open" v-gex-tooltip="{ content: current?.label || 'Tree View', detail: current ? `${current.path} · Open folder tree` : 'No folder roots are available.' }" @click="toggle"><span>▱</span><strong>{{ current?.label || 'No roots' }}</strong><span>⌄</span></button>
+    <button class="tv-toolbar-edge" data-gem-skin="toolbar-edge" :disabled="currentIndex >= folderRoots.length - 1" aria-label="Next root" @click="step(1)">{{ currentIndex >= folderRoots.length - 1 ? '│' : '›' }}</button>
   </div>
 </template>
 
 <style scoped>
-.tv-toolbar { display:flex; flex:1 1 auto; width:100%; height:100%; min-width:calc(var(--gex-px, 1px) * 150); min-height:calc(var(--gex-px, 1px) * 32); overflow:hidden; color:var(--gex-fg, #dce4eb); font:12px var(--gex-font, system-ui); }
-.tv-toolbar button { border:0; background:transparent; color:inherit; cursor:pointer; }
-.tv-toolbar button:hover:not(:disabled) { background:color-mix(in srgb, currentColor 9%, transparent); }
-.tv-toolbar button:disabled { color:color-mix(in srgb, currentColor 34%, transparent); cursor:default; }
+.tv-toolbar { display:flex; flex:1 1 auto; width:100%; height:100%; min-width:calc(var(--gex-px, 1px) * 150); min-height:calc(var(--gex-px, 1px) * 32); overflow:hidden; color:var(--my-text); font:12px var(--gex-font, system-ui); }
+/* 0.7.0: the buttons' look is the skin's (toolbar-root, toolbar-edge) */
+.tv-toolbar button { appearance:none; border:0; background:none; color:inherit; cursor:pointer; }
+.tv-toolbar button:disabled { cursor:default; }
 .tv-toolbar-edge { flex:0 0 28px; font-size:16px; }
 .tv-toolbar-root { display:flex; align-items:center; justify-content:center; gap:7px; flex:1 1 auto; min-width:0; padding:0 8px; }
 .tv-toolbar-root strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:550; }

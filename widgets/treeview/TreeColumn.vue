@@ -18,7 +18,15 @@ const props = defineProps<{
   cut?: (path: string) => boolean
   /** 0.6.4 (2026-11-14): a row's height in px (30 at 100 % text: TreePanel's rowH). */
   rowH?: number
+  /** 0.7.0: under a folder just opened (TreePanel's: its rows slide in). */
+  opening?: (path: string) => boolean
 }>()
+/** 0.7.0: a row's own states (its skin's): spine (on the open level's path), cut, opening; status (not a folder). */
+function rowState(row: TreeRow): string | undefined {
+  if (row.type !== 'node') return 'status'
+  const p = row.node.path
+  return [props.activeChild && within(props.activeChild, p) ? 'spine' : '', props.cut?.(p) ? 'cut' : '', props.opening?.(p) ? 'opening' : ''].filter(Boolean).join(' ') || undefined
+}
 const ROW = () => props.rowH || 30
 const emit = defineEmits<{
   (e: 'open', row: TreeRow): void
@@ -94,24 +102,24 @@ watch(() => props.focused, async path => {
 </script>
 
 <template>
-  <section class="tv-column">
-    <header v-gex-tooltip="tip(owner)"><span>▱</span><button class="tv-column-go" tabindex="-1" :aria-label="`Open ${owner.name} in the pane`" @click.stop="emit('navigate', owner.path)"><strong>{{ owner.name }}</strong></button><small>{{ owner.status === 'ready' ? owner.total.toLocaleString() : '…' }}</small><button class="tv-column-fold" :aria-label="column ? `Fold ${owner.name} and deeper levels` : 'Fold all open folder levels'" v-gex-tooltip="{ content: column ? `Fold ${owner.name}` : 'Fold all', detail: column ? 'Close this folder level and every level to its right.' : 'Close every folder level to the right.' }" @click.stop="emit('fold', column)">«</button></header>
+  <section class="tv-column" data-gem-skin="column">
+    <header data-gem-skin="column-head" v-gex-tooltip="tip(owner)"><span data-gem-skin="folder-icon">▱</span><button class="tv-column-go" data-gem-skin="name" tabindex="-1" :aria-label="`Open ${owner.name} in the pane`" @click.stop="emit('navigate', owner.path)"><strong>{{ owner.name }}</strong></button><small>{{ owner.status === 'ready' ? owner.total.toLocaleString() : '…' }}</small><button class="tv-column-fold" data-gem-skin="column-fold" :aria-label="column ? `Fold ${owner.name} and deeper levels` : 'Fold all open folder levels'" v-gex-tooltip="{ content: column ? `Fold ${owner.name}` : 'Fold all', detail: column ? 'Close this folder level and every level to its right.' : 'Close every folder level to the right.' }" @click.stop="emit('fold', column)">«</button></header>
     <div class="tv-column-body">
-      <button v-if="hasOverflow" class="tv-scroll-hint tv-scroll-up" :disabled="atStart" :aria-label="atStart ? 'At top' : `Scroll ${owner.name} up`" @click="scrollByPage(-1)"><span>{{ atStart ? '—' : '▲' }}</span></button>
+      <button v-if="hasOverflow" class="tv-scroll-hint tv-scroll-up" data-gem-skin="pager" :disabled="atStart" :aria-label="atStart ? 'At top' : `Scroll ${owner.name} up`" @click="scrollByPage(-1)"><span>{{ atStart ? '—' : '▲' }}</span></button>
       <div ref="scroll" class="tv-tree tv-column-tree" tabindex="0" role="tree" :aria-label="`${owner.name} folders`" :aria-activedescendant="activeIndex >= start && activeIndex < start + visible.length ? `${id}-row-${activeIndex}` : undefined" @focus="focusColumn" @keydown="keydown" @scroll="onScroll">
         <div :style="{ height: `${rows.length * ROW()}px`, position: 'relative' }">
-          <div v-for="(row, i) in visible" :id="`${id}-row-${start + i}`" :key="row.id" class="tv-row" :class="{ 'tv-selected': selected && key(selected) === key(row.node.path) && row.type === 'node', 'tv-keyboard': focused && key(focused) === key(row.node.path) && row.type === 'node', 'tv-spine': activeChild && within(activeChild, row.node.path) && row.type === 'node', 'tv-status': row.type !== 'node', 'tv-cut': row.type === 'node' && !!cut?.(row.node.path) }" :style="{ top: `${(start + i) * ROW()}px`, height: `${ROW()}px`, paddingLeft: '4px' }" :role="row.type === 'node' ? 'treeitem' : undefined" :aria-level="row.type === 'node' ? column + 1 : undefined" :aria-expanded="row.type === 'node' ? expanded(row.node.path) : undefined" :aria-selected="row.type === 'node' ? key(selected || '') === key(row.node.path) : undefined" :aria-posinset="row.pos" :aria-setsize="row.size" @contextmenu.prevent="emit('menu', $event, row.node.path)">
+          <div v-for="(row, i) in visible" :id="`${id}-row-${start + i}`" :key="row.id" class="tv-row" data-gem-skin="row" :data-gem-key="row.id" :data-gem-state="rowState(row)" :class="{ 'tv-selected': selected && key(selected) === key(row.node.path) && row.type === 'node', 'tv-keyboard': focused && key(focused) === key(row.node.path) && row.type === 'node', 'tv-spine': activeChild && within(activeChild, row.node.path) && row.type === 'node', 'tv-status': row.type !== 'node', 'tv-cut': row.type === 'node' && !!cut?.(row.node.path) }" :style="{ top: `${(start + i) * ROW()}px`, height: `${ROW()}px`, paddingLeft: '4px' }" :role="row.type === 'node' ? 'treeitem' : undefined" :aria-level="row.type === 'node' ? column + 1 : undefined" :aria-expanded="row.type === 'node' ? expanded(row.node.path) : undefined" :aria-selected="row.type === 'node' ? key(selected || '') === key(row.node.path) : undefined" :aria-posinset="row.pos" :aria-setsize="row.size" @contextmenu.prevent="emit('menu', $event, row.node.path)">
             <template v-if="row.type === 'node'">
-              <button class="tv-disclosure" tabindex="-1" :aria-label="active(row) ? `Hide ${row.node.name}` : `Show ${row.node.name}`" @click="disclose(row)">{{ active(row) ? '⌄' : '›' }}</button>
-              <button class="tv-name" tabindex="-1" :data-rename-id="row.node.path" :data-rename-value="row.node.name" :data-widget-id="widgetId || undefined" v-gex-tooltip="tip(row.node)" @mouseenter="emit('probe', row.node)" @mouseleave="emit('end-probe', row.node)" @focus="emit('probe', row.node)" @blur="emit('end-probe', row.node)" @click="emit('navigate', row.node.path); scroll?.focus()"><img v-if="imageIcon(row.node.path)" :src="icon?.(row.node.path)" alt="" /><span v-else class="tv-folder">{{ icon?.(row.node.path) || '▱' }}</span><span>{{ row.node.name }}</span><span v-if="row.node.link" class="tv-link" aria-label="(link)">↗</span></button>
+              <button class="tv-disclosure" data-gem-skin="disclosure" :data-gem-state="active(row) ? 'open' : undefined" tabindex="-1" :aria-label="active(row) ? `Hide ${row.node.name}` : `Show ${row.node.name}`" @click="disclose(row)">›</button>
+              <button class="tv-name" data-gem-skin="name" tabindex="-1" :data-rename-id="row.node.path" :data-rename-value="row.node.name" :data-widget-id="widgetId || undefined" v-gex-tooltip="tip(row.node)" @mouseenter="emit('probe', row.node)" @mouseleave="emit('end-probe', row.node)" @focus="emit('probe', row.node)" @blur="emit('end-probe', row.node)" @click="emit('navigate', row.node.path); scroll?.focus()"><img v-if="imageIcon(row.node.path)" :src="icon?.(row.node.path)" alt="" /><span v-else class="tv-folder" data-gem-skin="folder-icon">{{ icon?.(row.node.path) || '▱' }}</span><span>{{ row.node.name }}</span><span v-if="row.node.link" class="tv-link" aria-label="(link)">↗</span></button>
             </template>
-            <template v-else-if="row.type === 'error'"><span :title="row.node.error">{{ row.node.error }}</span><button @click="emit('retry', row.node)">Retry</button></template>
-            <template v-else-if="row.type === 'more'"><button :disabled="row.node.loadingMore" @click="emit('more', row.node)">{{ row.node.loadingMore ? 'Loading…' : `Show more (${row.node.children.length} of ${row.node.total})` }}</button></template>
+            <template v-else-if="row.type === 'error'"><span v-gex-tooltip="row.node.error">{{ row.node.error }}</span><button data-gem-skin="link" @click="emit('retry', row.node)">Retry</button></template>
+            <template v-else-if="row.type === 'more'"><button data-gem-skin="link" :disabled="row.node.loadingMore" @click="emit('more', row.node)">{{ row.node.loadingMore ? 'Loading…' : `Show more (${row.node.children.length} of ${row.node.total})` }}</button></template>
             <span v-else>{{ row.type === 'loading' ? 'Loading folders…' : 'No subfolders' }}</span>
           </div>
         </div>
       </div>
-      <button v-if="hasOverflow" class="tv-scroll-hint tv-scroll-down" :disabled="atEnd" :aria-label="atEnd ? 'At bottom' : `Scroll ${owner.name} down`" @click="scrollByPage(1)"><span>{{ atEnd ? '—' : '▼' }}</span></button>
+      <button v-if="hasOverflow" class="tv-scroll-hint tv-scroll-down" data-gem-skin="pager" :disabled="atEnd" :aria-label="atEnd ? 'At bottom' : `Scroll ${owner.name} down`" @click="scrollByPage(1)"><span>{{ atEnd ? '—' : '▼' }}</span></button>
     </div>
   </section>
 </template>
