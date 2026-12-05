@@ -208,15 +208,22 @@ const compactPlayer = computed(() => gemCtx.place === 'sidebar')
 const inToolbar = computed(() => gemCtx.place === 'toolbar')
 const showTiles = computed(() => !inToolbar.value && tilesOn.value && mode.value === 'standard' && (isWatchUrl(currentUrl.value) || !!nowInfo.value.videoId))
 let regionsShown = false
+/**
+ * 0.26.2: YouTube's link and button blues (light and dark): they become the theme's accent when its parts are
+ * recoloured to fit the theme (GEM Shell's page recolouring; the rest of its colours follow on their own)
+ */
+const YOUTUBE_ACCENTS = ['#065fd4', '#3ea6ff']
 async function placeRegions(place: Record<string, { x: number; y: number; width: number; height: number }>) {
   if (!surface?.regions || !showTiles.value) return
+  // 0.26.2: in the tiles YouTube's parts take the theme's colours; Standard mode shows YouTube as it is
+  if (!regionsShown) void surface.recolour?.(true, { accent: YOUTUBE_ACCENTS })
   regionsShown = true
   const r = await surface.regions('youtube', place)
   if (!r.ok) status.value = `Tiles: ${r.error ?? r.reason}`
 }
-// Leaving the watch page (or ▤ Tiles off): the whole page again
+// Leaving the watch page (or ▤ Tiles off): the whole page again, in its own colours
 watch(showTiles, on => {
-  if (!on && regionsShown && surface?.regions) { regionsShown = false; void surface.regions('youtube', null) }
+  if (!on && regionsShown && surface?.regions) { regionsShown = false; void surface.regions('youtube', null); void surface.recolour?.(false) }
 })
 // What's playing is watched while tiles are on in Standard mode (on any page: it says when a video page comes)
 watch(() => tilesOn.value && mode.value === 'standard', on => { if (on) void watchNow(); else stopWatching() })

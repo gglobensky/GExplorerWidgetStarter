@@ -1431,8 +1431,20 @@ declare module 'gexplorer/widgets' {
         readonly scheme?: 'light' | 'dark' | ''
         /** How it's chosen: 'theme' (default: the theme's background where your widget is), or what you set. */
         readonly schemeMode?: WebScheme
-        /** 'theme', 'light' or 'dark' (a widget drawn dark in a light theme asks for 'dark'). No reload. */
+        /**
+         * 'theme', 'light' or 'dark' (a widget drawn dark in a light theme asks for 'dark'). A change loads the page
+         * again (sites read it when they load); a playing video goes on where it was.
+         */
         setScheme?(mode: WebScheme): void
+        /**
+         * 2026-12-05 (older GEM Shells: absent): its page recoloured to fit the theme (true), or in its own colours (false,
+         * the default). The site's neutral colours (backgrounds, surfaces, text, dividers, hover layers) take their place
+         * on the theme's background-to-text scale; colourful ones are kept. opts override it: keep (colours left alone),
+         * accent (colours that become the theme's accent), pin (a colour to a role). Colours: #hex or rgb()/rgba(), 16
+         * per list at most. Kept across its pages and the theme's changes. What it can't reach: colours a site writes
+         * straight into its rules (not through CSS variables).
+         */
+        recolour?(on: boolean, opts?: WebRecolour): Promise<WebResult>
         /**
          * 2026-11-24 (older GEM Shells: absent): parts of the page placed into your tiles, from ONE live page (one
          * player, one load). `place`: each region's rectangle in px from the surface element's top-left; the regions are
@@ -1490,6 +1502,8 @@ declare module 'gexplorer/widgets' {
     export type WebVersion = 'auto' | 'desktop' | 'mobile'
     /** 2026-12-05: how a web page's colour scheme is chosen (WebSurface.setScheme). */
     export type WebScheme = 'theme' | 'light' | 'dark'
+    /** 2026-12-05: a page recoloured to fit the theme, and its overrides (WebSurface.recolour). */
+    export type WebRecolour = { keep?: string[]; accent?: string[]; pin?: Record<string, 'bg' | 'fg' | 'accent' | 'keep'> }
     /**
      * 2026-11-22: why sdk.pageData(site).read() gave nothing. not-declared (no usable rules for the site: the console
      * says why), bad-argument (no such page, or a parameter missing or not matching its pattern), declined (the user
