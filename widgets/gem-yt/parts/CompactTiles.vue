@@ -148,16 +148,16 @@ function gripKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div data-gem-skin="player" ref="root" class="tiles">
+  <div ref="root" class="tiles" data-gem-skin="watch">
     <div class="head" :style="{ height: `${HEAD}px` }">
       <!-- the title is in GEM Shell's header ("GEM YT · <title>"); here the play state, ▶ while ⤢ hides the video -->
-      <span class="state" :title="nowWhat || nowLine">{{ full ? '▶ ' : '' }}{{ nowState }}</span>
+      <span class="state" v-gex-tooltip="nowWhat || nowLine">{{ full ? '▶ ' : '' }}{{ nowState }}</span>
       <span class="spacer"></span>
-      <button v-if="canNext" class="btn" v-gex-tooltip="{ content: 'Next video', detail: 'What YouTube plays next (your queue first)' }" @click="emit('next')">⏭</button>
-      <button v-if="pip !== null && pip !== undefined" class="btn" :class="{ on: pip }" :aria-pressed="!!pip"
-              :title="pip ? 'Bring the video back from its floating window' : 'Picture in picture: the video in a floating window'"
+      <button v-if="canNext" class="btn" data-gem-skin="head-button" v-gex-tooltip="{ content: 'Next video', detail: 'What YouTube plays next (your queue first)' }" @click="emit('next')">⏭</button>
+      <button v-if="pip !== null && pip !== undefined" class="btn" data-gem-skin="head-button" :data-gem-state="pip ? 'on' : undefined" :aria-pressed="!!pip"
+              v-gex-tooltip="pip ? 'Bring the video back from its floating window' : { content: 'Picture in picture', detail: 'The video in a floating window' }"
               @click="emit('pip')">⧉</button>
-      <button v-if="barFolded !== null && barFolded !== undefined" class="btn" :class="{ on: barFolded }" :aria-pressed="!!barFolded"
+      <button v-if="barFolded !== null && barFolded !== undefined" class="btn" data-gem-skin="head-button" :data-gem-state="barFolded ? 'on' : undefined" :aria-pressed="!!barFolded"
               v-gex-tooltip="barFolded ? { content: 'Show the bar', detail: 'Back, reload, Tiles, GEM YT…' } : { content: 'Fold the bar away', detail: 'More room for the video; this button brings it back' }"
               @click="emit('fold-bar')">{{ barFolded ? '▾' : '▴' }}</button>
     </div>
@@ -169,22 +169,22 @@ function gripKey(e: KeyboardEvent) {
     <div v-if="box" class="head list-head" :style="{ top: `${box.tabsY}px`, height: `${HEAD}px` }">
       <ListTabs :tab="tab" :queue="queue" @select="tab = $event" />
       <span class="spacer"></span>
-      <button class="btn" :title="full ? 'The video back at its size' : 'The list takes all the space (the video keeps playing)'"
+      <button class="btn" data-gem-skin="head-button" v-gex-tooltip="full ? 'The video back at its size' : { content: 'The list takes all the space', detail: 'The video keeps playing' }"
               @click="full = !full">{{ full ? '⤡' : '⤢' }}</button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.tiles { position: absolute; inset: 0; overflow: hidden; background: var(--gex-bg, #0e0f12); color: var(--gex-fg, #e9eaee); }
+/* 0.28.0: the look is the skin's (watch, head-button and on, the list's tile-tab); here the layout, the type, and the
+   handle's pill on the skin's colours (the line's, the accent while it's held or focused) */
+.tiles { position: absolute; inset: 0; overflow: hidden; }
 .head { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 6px; align-items: center; min-width: 0; padding: 0 2px 0 4px; overflow: hidden; }
-.state { flex: 0 0 auto; color: var(--gex-fg-muted, #a6a9b1); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.state { flex: 0 0 auto; color: var(--my-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .spacer { flex: 1 1 auto; }
 .grip { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; outline: none; }
-.pill { width: 36px; height: 4px; border-radius: 2px; background: var(--gex-border, #ffffff2e); transition: background .12s, width .12s; }
-.grip:hover .pill, .grip:focus-visible .pill { width: 48px; background: var(--gex-accent, #ff4545); }
-.btn { flex: 0 0 auto; height: 22px; min-width: 26px; padding: 0 6px; border: 1px solid var(--gex-border, #ffffff1f); border-radius: 11px;
-  color: var(--gex-fg, #e9eaee); background: transparent; font-size: 12px; cursor: pointer; }
-.btn:hover, .btn.on { border-color: var(--gex-accent, #ff4545); }
-.btn.on { color: var(--gex-accent-fg, #fff); background: var(--gex-accent, #ff4545); }
+.pill { width: 36px; height: 4px; border-radius: 2px; background: var(--my-line); transition: background .12s, width .12s; }
+.grip:hover .pill, .grip:focus-visible .pill { width: 48px; background: var(--my-accent); }
+.btn { flex: 0 0 auto; height: 22px; min-width: 26px; margin: 0; padding: 0 6px; border: 1px solid #00000000; color: inherit; background: none;
+  font-size: 12px; cursor: pointer; appearance: none; }
 </style>

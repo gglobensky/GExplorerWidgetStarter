@@ -432,7 +432,8 @@ onBeforeUnmount(() => {
                   :votes="votes" :quick="quickComment" @quick="quickComment = $event" @credit="openVotesCredit" :pip="pipState" @pip="togglePip" :bar-folded="barFolded" @fold-bar="toggleBar"
                   :encouraged="nowInfo.channelHandle || nowInfo.channelName ? creatorEncouraged : null" @encourage="encourageMenu"
                   @update:layout="setWatchLayout" @regions="placeRegions" @open="openPlayingChannel" @open-handle="openHandle"
-                  @toggle-tag="toggleIn" @new-tag="newTagFor" @show-tag="(id: string) => { showPage('creators'); showTag(id) }" />
+                  @toggle-tag="toggleIn" @new-tag="newTagFor" @show-tag="(id: string) => { showPage('creators'); showTag(id) }"
+                  @show-topic="(term: string) => { showPage('creators'); showTopic(term) }" />
     </div>
   </div>
 </template>
@@ -465,8 +466,10 @@ onBeforeUnmount(() => {
    0.25.0, the bar: Standard mode's page moves and chips, GEM YT mode's groups and page tabs, the small buttons, the
    scan chip. 0.26.0, the pages: Creators' tiles (quiet: dusty; inactive: a ghost; a banner loading: a shimmer), the
    Feed's and a channel's videos, Discover's cards, a channel's head, the ribbon and its plaque (its frame, glass and
-   plate; its tiers' metals are the plaque's own drawing), the plaque's word in DejaVu Sans Bold. The player (the watch
-   page's tiles, the compact player, the toolbar's strip and panel) comes next. */
+   plate; its tiers' metals are the plaque's own drawing), the plaque's word in DejaVu Sans Bold. 0.28.0, the player:
+   the watch page's tiles (their tabs, buttons, fold tabs, folded strips, bodies), the Channel part, the compact player,
+   the toolbar's strip and panel. The strip's text is the theme's (it sits on GEM Shell's toolbar); the splitters' line,
+   the video's handle and the likes' share are drawn by the parts on these colours. */
 @font-face {
     font-family: "DejaVu Sans";
     src: url(skin-assets/DejaVuSans-Bold.ttf) format("truetype");
@@ -534,8 +537,21 @@ onBeforeUnmount(() => {
 @slot plaque-word "The plaque's word";
 @slot credit "The banner's creator";
 @slot ribbon-button "The ribbon's menu (⋯)";
-/* Not converted yet (the next step): the player keeps its own buttons */
-@slot player "The player: tiles, strip, panel" controls(own);
+/* The player */
+@slot watch "The watch page (behind tiles)";
+@slot tile-tab "A tile's tabs" states(alone "Alone in its tile");
+@slot count "The queue's count";
+@slot votes "Likes and dislikes";
+@slot head-button "Tile buttons (💬 ⧉ ▴ ⏭ ⤢)" states(on "On");
+@slot fold "Fold a panel (︿ ﹀)";
+@slot fold-tab "A side panel's fold tab";
+@slot tile-body "A tile's body";
+@slot strip "A folded panel";
+@slot channel-name "The playing channel's name";
+@slot encourage "Encourage (💛)" states(on "On");
+@slot toolbar-button "In the toolbar: buttons" states(on "On");
+@slot toolbar-panel "In the toolbar: the panel";
+@slot panel-button "The panel's buttons (☰ ▣ ✕)";
 
 @keyframes yt-shimmer { from { background-position: 100% 0%; } to { background-position: 0% 0%; } }
 
@@ -633,4 +649,35 @@ plaque-word { font-family: "DejaVu Sans"; }
 credit { color: mix(var(--my-on-picture) 85%, transparent); border-radius: 4px; background-color: mix(var(--my-shade) 55%, transparent); }
 ribbon-button { color: var(--my-on-picture); border: 1px solid mix(var(--my-on-picture) 19%, transparent); border-radius: 6px; background-color: mix(var(--my-shade) 55%, transparent); }
 ribbon-button:hover { border-color: mix(var(--my-on-picture) 40%, transparent); background-color: mix(var(--my-shade) 70%, transparent); }
+
+watch { color: var(--my-text); background-color: var(--my-surface); }
+tile-tab { color: var(--my-muted); border-radius: 6px 6px 0px 0px; }
+tile-tab:hover { color: var(--my-text); }
+tile-tab:selected { color: var(--my-text); background-color: var(--my-card); box-shadow: inset 0px -2px 0px var(--my-accent); }
+tile-tab:alone { color: var(--my-text); background-color: #00000000; box-shadow: inset 0px 0px 0px #00000000; }
+count { color: var(--my-on-accent); border-radius: 8px; background-color: var(--my-accent); }
+votes { color: var(--my-text); border: 1px solid var(--my-line); border-radius: 11px; background-color: var(--my-card); }
+votes:hover { border-color: var(--my-accent); }
+head-button { color: var(--my-text); border: 1px solid var(--my-line); border-radius: 12px; background-color: var(--my-card); }
+head-button:hover { border-color: var(--my-accent); }
+head-button:on { color: var(--my-on-accent); border-color: var(--my-accent); background-color: var(--my-accent); }
+fold { color: var(--my-muted); border-radius: 5px; }
+fold:hover { color: var(--my-text); background-color: var(--my-card); }
+fold-tab { color: var(--my-muted); border-color: var(--my-line); background-color: var(--my-card); }
+fold-tab:hover { color: var(--my-on-accent); border-color: var(--my-accent); background-color: var(--my-accent); }
+tile-body { border-radius: 0px 0px 8px 8px; background-color: var(--my-card); }
+strip { color: var(--my-muted); border: 1px solid var(--my-line); border-radius: 8px; }
+strip:hover { color: var(--my-text); background-color: var(--my-card); }
+channel-name { color: var(--my-text); }
+channel-name:hover { text-decoration: underline; }
+encourage { color: mix(#e8b33a 65%, var(--my-text)); border: 1px solid mix(#e8b33a 45%, transparent); border-radius: 9px; }
+encourage:on { color: #1a1408; border-color: #e8b33a; background-image: linear-gradient(135deg, #ffe9a3, #d4a73a); }
+toolbar-button { border-radius: 6px; }
+toolbar-button:hover { background-color: mix(theme(fg) 8%, transparent); }
+toolbar-button:disabled { opacity: 35%; }
+toolbar-button:on { color: var(--my-on-accent); background-color: var(--my-accent); }
+toolbar-button:on:hover { background-color: var(--my-accent); }
+toolbar-panel { color: var(--my-text); background-color: var(--my-surface); }
+panel-button { color: var(--my-text); border-radius: 6px; }
+panel-button:hover { background-color: mix(var(--my-text) 8%, transparent); }
 </style>

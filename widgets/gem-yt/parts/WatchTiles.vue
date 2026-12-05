@@ -11,6 +11,7 @@
 // when the comments aren't shown (folded, another tab, too small): YouTube's comments placed over the video's lower
 // part while open (their top is the box to write in); the Channel part short in a low tile. 0.7.1: the box anchored to
 // the widget's bottom; 💬 in the comments' own tile when it's open (too small: its bottom right; another tab: its head).
+// 0.28.0: the look is GEM YT's skin (the player's slots); a topic on the Channel part opens Creators on it.
 import { computed, inject, ref, watch } from 'vue'
 import { gridPlace, observeSize, type WidgetSdk } from 'gexplorer/widgets'
 import {
@@ -55,6 +56,7 @@ const emit = defineEmits<{
   toggleTag: [tagId: string, channelId: string]
   newTag: [channelId: string]
   showTag: [tagId: string]
+  showTopic: [term: string]
   quick: [open: boolean]
   credit: []
   encourage: [at: HTMLElement]
@@ -166,8 +168,10 @@ const share = computed(() => likeShare(props.votes))
 const votesTip = computed(() => {
   const v = props.votes
   if (!v) return ''
-  return `${v.likes.toLocaleString()} likes, about ${v.dislikes.toLocaleString()} dislikes${share.value !== null ? ` (${Math.round(share.value * 100)}% like it)` : ''}. ` +
-    'Dislikes are an estimate by Return YouTube Dislike (archived counts and its users’ votes): click for returnyoutubedislike.com.'
+  return {
+    content: `${v.likes.toLocaleString()} likes, about ${v.dislikes.toLocaleString()} dislikes${share.value !== null ? ` (${Math.round(share.value * 100)}% like it)` : ''}`,
+    detail: 'Dislikes are an estimate by Return YouTube Dislike (archived counts and its users’ votes): click for returnyoutubedislike.com.',
+  }
 })
 let sentKey = ''
 watch(place, v => {
@@ -274,12 +278,12 @@ function dragSplit(ev: PointerEvent, s: Splitter) {
 </script>
 
 <template>
-  <div data-gem-skin="player" ref="root" class="tiles">
+  <div ref="root" class="tiles" data-gem-skin="watch">
     <template v-for="p in placed" :key="p.tile.id">
       <!-- A folded panel: its strip (click: open) -->
-      <button v-if="p.state === 'folded'" class="strip" :class="p.tile.panel?.edge === 'top' || p.tile.panel?.edge === 'bottom' ? 'across' : 'down'"
+      <button v-if="p.state === 'folded'" class="strip" data-gem-skin="strip" :class="p.tile.panel?.edge === 'top' || p.tile.panel?.edge === 'bottom' ? 'across' : 'down'"
               :style="{ left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` }"
-              :title="`${stripLabel(p.tile)}${p.by === 'layout' ? ' (folded: no room)' : ''}: open`" @click="unfold(p)">
+              v-gex-tooltip="{ content: `Open ${stripLabel(p.tile)}`, detail: p.by === 'layout' ? 'Folded: no room' : undefined }" @click="unfold(p)">
         <span class="strip-icon">{{ p.tile.parts.includes('channel') && card?.avatar ? '' : PART_ICONS[p.tile.active] }}<img v-if="p.tile.parts.includes('channel') && card?.avatar" :src="card.avatar" alt="" /></span>
         <span class="strip-label">{{ stripLabel(p.tile) }}</span>
       </button>
@@ -289,112 +293,109 @@ function dragSplit(ev: PointerEvent, s: Splitter) {
           <!-- 0.21.0: the player alone in its tile: its title only (the "Player" tab is for tiles holding several parts; a
                right-click on the head still opens the tile menu) -->
           <div v-if="!(p.tile.parts.length === 1 && p.tile.parts[0] === 'player' && nowLine)" class="tabs" role="tablist" @wheel.passive="tabsWheel" :style="quickButton && quickButton.tile === p.tile.id && p.tile.active !== 'comments' ? { marginRight: `${quickButton.w + 8}px` } : undefined">
-            <button v-for="part in p.tile.parts" :key="part" class="tab" :class="{ on: part === p.tile.active, only: p.tile.parts.length === 1 }"
-                    role="tab" :aria-selected="part === p.tile.active" :title="TAB_TIP" @click="showPart(p.tile, part)"
-                    @contextmenu.stop="tileMenu($event, p.tile, part)">{{ PART_LABELS[part] }}<span v-if="part === 'queue' && queue" class="count">{{ queue }}</span></button>
+            <button v-for="part in p.tile.parts" :key="part" class="tab" data-gem-skin="tile-tab" :data-gem-state="p.tile.parts.length === 1 ? 'alone' : undefined" :class="{ only: p.tile.parts.length === 1 }"
+                    role="tab" :aria-selected="part === p.tile.active" v-gex-tooltip="TAB_TIP" @click="showPart(p.tile, part)"
+                    @contextmenu.stop="tileMenu($event, p.tile, part)">{{ PART_LABELS[part] }}<span v-if="part === 'queue' && queue" class="count" data-gem-skin="count">{{ queue }}</span></button>
           </div>
           <template v-if="p.tile.parts.includes('player') && nowLine">
             <gex-marquee class="now" :text="nowWhat || nowLine" :tip="true" />
             <span v-if="nowState" class="state">{{ nowState }}</span>
           </template>
           <template v-if="p.tile.parts.includes('player')">
-            <button v-if="votes" class="votes" :class="{ compact: p.state === 'compact' || p.w < 520 }" :title="votesTip" @click="emit('credit')">
+            <button v-if="votes" class="votes" data-gem-skin="votes" :class="{ compact: p.state === 'compact' || p.w < 520 }" v-gex-tooltip="votesTip" @click="emit('credit')">
               <span>👍 {{ compactNum(votes.likes) }}</span>
               <i v-if="share !== null" class="ratio" aria-hidden="true"><b :style="{ width: `${Math.round(share * 100)}%` }"></b></i>
               <span>👎 ~{{ compactNum(votes.dislikes) }}</span>
             </button>
-            <button v-if="commentsHidden && !quickButton" class="quick" :class="{ on: quick }" :aria-pressed="!!quick"
-                    :title="quick ? 'Close the comments over the video' : 'Write a comment: YouTube’s comments over the video, while you want them'"
+            <button v-if="commentsHidden && !quickButton" class="quick" data-gem-skin="head-button" :data-gem-state="quick ? 'on' : undefined" :aria-pressed="!!quick"
+                    v-gex-tooltip="quick ? 'Close the comments over the video' : { content: 'Write a comment', detail: 'YouTube’s comments over the video, while you want them' }"
                     @click="emit('quick', !quick)">{{ quick ? '✕ Comment' : '💬 Comment' }}</button>
-            <button v-if="pip !== null && pip !== undefined" class="quick pip" :class="{ on: pip }" :aria-pressed="!!pip"
-                    :title="pip ? 'Bring the video back from its floating window' : 'Picture in picture: the video in a floating window, over everything, while you do something else'"
+            <button v-if="pip !== null && pip !== undefined" class="quick pip" data-gem-skin="head-button" :data-gem-state="pip ? 'on' : undefined" :aria-pressed="!!pip"
+                    v-gex-tooltip="pip ? 'Bring the video back from its floating window' : { content: 'Picture in picture', detail: 'The video in a floating window, over everything, while you do something else' }"
                     @click="emit('pip')">⧉</button>
-            <button v-if="barFolded !== null && barFolded !== undefined" class="quick" :class="{ on: barFolded }" :aria-pressed="!!barFolded"
+            <button v-if="barFolded !== null && barFolded !== undefined" class="quick" data-gem-skin="head-button" :data-gem-state="barFolded ? 'on' : undefined" :aria-pressed="!!barFolded"
                     v-gex-tooltip="barFolded ? { content: 'Show the bar', detail: 'Back, reload, Tiles, GEM YT…' } : { content: 'Fold the bar away', detail: 'More room for the video; this button brings it back' }"
                     @click="emit('fold-bar')">{{ barFolded ? '▾' : '▴' }}</button>
           </template>
-          <button v-if="p.tile.panel && p.tile.panel.edge !== 'left' && p.tile.panel.edge !== 'right'" class="fold" :title="`Fold ${stripLabel(p.tile)}`" @click="fold(p.tile)">{{ p.tile.panel.edge === 'top' ? '︿' : '﹀' }}</button>
+          <button v-if="p.tile.panel && p.tile.panel.edge !== 'left' && p.tile.panel.edge !== 'right'" class="fold" data-gem-skin="fold" v-gex-tooltip="`Fold ${stripLabel(p.tile)}`" @click="fold(p.tile)">{{ p.tile.panel.edge === 'top' ? '︿' : '﹀' }}</button>
         </div>
         <!-- Our parts in their tile; YouTube's are placed there by GEM Shell (nothing of ours under them) -->
-        <div v-if="!PAGE_PARTS.has(p.tile.active)" class="body"
+        <div v-if="!PAGE_PARTS.has(p.tile.active)" class="body" data-gem-skin="tile-body"
              :style="{ left: `${p.x}px`, top: `${p.y + HEAD}px`, width: `${p.w}px`, height: `${Math.max(0, p.h - HEAD)}px` }">
           <ChannelPart v-if="p.tile.active === 'channel'" :card="card" :playing="playing" :tags="tags" :now="now" :compact="p.state === 'compact'" :short="p.h - HEAD < 110" :tiny="p.h - HEAD < 64" :tall="p.h - HEAD >= 190" :encouraged="encouraged"
                        @open="emit('open', $event)" @open-handle="emit('openHandle', $event)" @toggle-tag="(t: string, c: string) => emit('toggleTag', t, c)"
-                       @new-tag="emit('newTag', $event)" @show-tag="emit('showTag', $event)" @encourage="emit('encourage', $event)" />
+                       @new-tag="emit('newTag', $event)" @show-tag="emit('showTag', $event)" @show-topic="emit('showTopic', $event)" @encourage="emit('encourage', $event)" />
         </div>
-        <div v-else-if="p.tile.active === 'queue' && queueEmpty" class="body small"
+        <div v-else-if="p.tile.active === 'queue' && queueEmpty" class="body small" data-gem-skin="tile-body"
              :style="{ left: `${p.x}px`, top: `${p.y + HEAD}px`, width: `${p.w}px`, height: `${Math.max(0, p.h - HEAD)}px` }">
           No queue yet. On any video, ⋮ › Add to queue: the videos play one after the other.
         </div>
-        <div v-else-if="!place[p.tile.active]" class="body small" :style="{ left: `${p.x}px`, top: `${p.y + HEAD}px`, width: `${p.w}px`, height: `${Math.max(0, p.h - HEAD)}px` }">
+        <div v-else-if="!place[p.tile.active]" class="body small" data-gem-skin="tile-body" :style="{ left: `${p.x}px`, top: `${p.y + HEAD}px`, width: `${p.w}px`, height: `${Math.max(0, p.h - HEAD)}px` }">
           Too small to show {{ PART_LABELS[p.tile.active] }}
         </div>
       </template>
     </template>
     <!-- 0.7.1: 💬 Comment in the comments' tile (too small: its body's bottom right; another tab: its head) -->
-    <button v-if="quickButton" class="quick placed" :class="{ on: quick }" :aria-pressed="!!quick"
+    <button v-if="quickButton" class="quick placed" data-gem-skin="head-button" :data-gem-state="quick ? 'on' : undefined" :aria-pressed="!!quick"
             :style="{ left: `${quickButton.x}px`, top: `${quickButton.y}px`, width: `${quickButton.w}px`, height: `${QUICK_H}px` }"
-            :title="quick ? 'Close the comments' : 'Write a comment: YouTube’s comments over the bottom of the video, while you want them'"
+            v-gex-tooltip="quick ? 'Close the comments' : { content: 'Write a comment', detail: 'YouTube’s comments over the bottom of the video, while you want them' }"
             :aria-label="quick ? 'Close the comments' : 'Comment'"
             @click="emit('quick', !quick)">{{ quickButton.icon ? (quick ? '✕' : '💬') : quick ? '✕ Comment' : '💬 Comment' }}</button>
     <!-- 0.5.2: the panels' fold tabs (like GEM Shell's side panels' flaps) -->
-    <button v-for="t in foldTabs" :key="`tab-${t.p.tile.id}`" class="fold-tab" :class="t.right ? 'right' : 'left'"
+    <button v-for="t in foldTabs" :key="`tab-${t.p.tile.id}`" class="fold-tab" data-gem-skin="fold-tab" :class="t.right ? 'right' : 'left'"
             :style="{ left: `${t.x}px`, top: `${t.y}px`, width: `${TAB_W}px`, height: `${t.h}px` }"
-            :title="t.p.state === 'folded' ? `Open ${stripLabel(t.p.tile)}` : `Fold ${stripLabel(t.p.tile)}`"
+            v-gex-tooltip="t.p.state === 'folded' ? `Open ${stripLabel(t.p.tile)}` : `Fold ${stripLabel(t.p.tile)}`"
             :aria-label="t.p.state === 'folded' ? `Open ${stripLabel(t.p.tile)}` : `Fold ${stripLabel(t.p.tile)}`"
             @click="t.p.state === 'folded' ? unfold(t.p) : fold(t.p.tile)">{{ (t.p.state === 'folded') === t.right ? '‹' : '›' }}</button>
     <div v-for="sp in splitters" :key="sp.s.id" class="split" :class="sp.s.axis"
          :style="{ left: `${sp.x}px`, top: `${sp.y}px`, width: `${sp.w}px`, height: `${sp.h}px` }"
-         :title="sp.s.axis === 'cols' ? 'Drag: wider / narrower' : 'Drag: taller / shorter'" @pointerdown="dragSplit($event, sp.s)"></div>
+         v-gex-tooltip="sp.s.axis === 'cols' ? 'Drag: wider / narrower' : 'Drag: taller / shorter'" @pointerdown="dragSplit($event, sp.s)"></div>
   </div>
 </template>
 
 <style scoped>
-.tiles { position: absolute; inset: 0; overflow: hidden; background: var(--gex-bg, #0e0f12); color: var(--gex-fg, #e9eaee); }
+/* 0.28.0: the look is the skin's (watch, tile-tab and alone, count, votes, head-button and on, fold, fold-tab,
+   tile-body, strip); here the layout, the type, and the fine parts on the skin's colours: the likes' share, the
+   splitters' line, the quiet text (the play state, the notes) */
+.tiles { position: absolute; inset: 0; overflow: hidden; }
 .head { position: absolute; display: flex; gap: 6px; align-items: center; min-width: 0; padding: 0 2px 0 4px; overflow: hidden; }
 .tabs { display: flex; flex: 0 1 auto; gap: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 /* 0.11.2: tabs that don't fit scroll (the wheel), never hidden */
-.tab { flex: 0 0 auto; height: 22px; padding: 0 9px; border: 0; border-radius: 6px 6px 0 0; color: var(--gex-fg-muted, #a6a9b1); background: transparent;
-  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
-.tab:hover { color: var(--gex-fg, #e9eaee); }
-.tab.on { color: var(--gex-fg, #e9eaee); background: var(--gex-surface, #16171b); box-shadow: inset 0 -2px 0 var(--gex-accent, #ff4545); }
-.tab.only { cursor: default; background: transparent; box-shadow: none; }
+.tab { flex: 0 0 auto; height: 22px; margin: 0; padding: 0 9px; border: 0; color: inherit; background: none;
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; appearance: none; }
+.tab.only { cursor: default; }
 .compact .tab { padding: 0 6px; letter-spacing: 0; }
-.now { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--gex-fg, #e9eaee); font-size: 12px; font-weight: 600; }
-.state { flex: 0 0 auto; color: var(--gex-fg-muted, #a6a9b1); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.votes { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; height: 22px; padding: 0 12px; margin-right: 2px; border: 1px solid var(--gex-border, #ffffff1f); border-radius: 11px;
-  color: var(--gex-fg, #e9eaee); background: var(--gex-surface, #16171b); font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
-.votes:hover { border-color: var(--gex-accent, #ff4545); }
-.ratio { position: relative; display: block; width: 44px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--gex-fg-muted, #a6a9b1) 45%, transparent); }
-.ratio b { position: absolute; inset: 0 auto 0 0; background: var(--gex-fg, #e9eaee); }
+.now { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; }
+.state { flex: 0 0 auto; color: var(--my-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.votes { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; height: 22px; margin: 0 2px 0 0; padding: 0 12px; border: 1px solid #00000000; color: inherit;
+  background: none; font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; appearance: none; }
+.ratio { position: relative; display: block; width: 44px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--my-muted) 45%, transparent); }
+.ratio b { position: absolute; inset: 0 auto 0 0; background: var(--my-text); }
 .votes.compact .ratio { display: none; }
-.quick { flex: 0 0 auto; height: 22px; padding: 0 9px; border: 1px solid var(--gex-border, #ffffff1f); border-radius: 11px; color: var(--gex-fg, #e9eaee);
-  background: var(--gex-surface, #16171b); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.quick.placed { position: absolute; z-index: 3; padding: 0; border-radius: 12px; }
-.quick:hover, .quick.on { border-color: var(--gex-accent, #ff4545); }
-.quick.on { color: var(--gex-accent-fg, #fff); background: var(--gex-accent, #ff4545); }
-.fold { flex: 0 0 auto; margin-left: auto; width: 24px; height: 22px; border: 0; border-radius: 5px; color: var(--gex-fg-muted, #a6a9b1); background: transparent; font-size: 14px; cursor: pointer; }
-.fold:hover, .strip:hover { color: var(--gex-fg, #e9eaee); background: var(--gex-surface, #16171b); }
-.body { position: absolute; box-sizing: border-box; padding: 10px; border-radius: 0 0 8px 8px; background: var(--gex-surface, #16171b); overflow: hidden; }
-.body.small { display: grid; place-items: center; color: var(--gex-fg-muted, #a6a9b1); font-size: 11px; text-align: center; }
-.strip { position: absolute; display: flex; gap: 8px; align-items: center; padding: 8px 0; overflow: hidden; border: 1px solid var(--gex-border, #ffffff1f); border-radius: 8px;
-  color: var(--gex-fg-muted, #a6a9b1); background: transparent; cursor: pointer; }
+.quick { flex: 0 0 auto; height: 22px; margin: 0; padding: 0 9px; border: 1px solid #00000000; color: inherit; background: none;
+  font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; appearance: none; }
+.quick.placed { position: absolute; z-index: 3; padding: 0; }
+.fold { flex: 0 0 auto; margin: 0 0 0 auto; width: 24px; height: 22px; padding: 0; border: 0; color: inherit; background: none; font-size: 14px; cursor: pointer; appearance: none; }
+.body { position: absolute; box-sizing: border-box; padding: 10px; overflow: hidden; }
+.body.small { display: grid; place-items: center; color: var(--my-muted); font-size: 11px; text-align: center; }
+.strip { position: absolute; display: flex; gap: 8px; align-items: center; margin: 0; padding: 8px 0; overflow: hidden; border: 1px solid #00000000;
+  color: inherit; background: none; cursor: pointer; appearance: none; }
 .strip.down { flex-direction: column; }
 .strip.across { padding: 0 8px; }
 .strip-icon { display: grid; place-items: center; width: 22px; height: 22px; overflow: hidden; border-radius: 50%; font-size: 13px; }
 .strip-icon img { width: 100%; height: 100%; object-fit: cover; }
 .strip-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .strip.down .strip-label { writing-mode: vertical-rl; }
-.count { margin-left: 6px; padding: 0 5px; border-radius: 8px; color: var(--gex-accent-fg, #fff); background: var(--gex-accent, #ff4545); font-size: 10px; letter-spacing: 0; }
-.fold-tab { position: absolute; z-index: 3; display: grid; place-items: center; padding: 0; border: 1px solid var(--gex-border, #ffffff26);
-  color: var(--gex-fg-muted, #a6a9b1); background: var(--gex-surface, #16171b); font-size: 14px; line-height: 1; cursor: pointer; }
+.count { margin-left: 6px; padding: 0 5px; font-size: 10px; letter-spacing: 0; }
+/* the flap's open side and its corners are its edge's: a skin gives its colours */
+.fold-tab { position: absolute; z-index: 3; display: grid; place-items: center; margin: 0; padding: 0; border: 1px solid #00000000; background: none;
+  font-size: 14px; line-height: 1; cursor: pointer; appearance: none; }
 .fold-tab.right { border-right: 0; border-radius: 7px 0 0 7px; }
 .fold-tab.left { border-left: 0; border-radius: 0 7px 7px 0; }
-.fold-tab:hover { color: var(--gex-accent-fg, #fff); background: var(--gex-accent, #ff4545); border-color: var(--gex-accent, #ff4545); }
 .split { position: absolute; z-index: 2; }
 .split.cols { cursor: col-resize; }
 .split.rows { cursor: row-resize; }
-.split::after { content: ''; position: absolute; border-radius: 2px; background: var(--gex-accent, #ff4545); opacity: 0; transition: opacity .12s; }
+.split::after { content: ''; position: absolute; border-radius: 2px; background: var(--my-accent); opacity: 0; transition: opacity .12s; }
 .split.cols::after { left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; }
 .split.rows::after { top: calc(50% - 1px); left: 0; right: 0; height: 2px; }
 .split:hover::after { opacity: 1; }

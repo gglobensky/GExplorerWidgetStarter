@@ -38,27 +38,28 @@ onBeforeUnmount(() => { props.onBody(null, 0, 0) })
 </script>
 
 <template>
-  <div data-gem-skin="player" class="tb-panel" :style="{ width: `${size.w}px`, height: `${size.h}px` }">
+  <div class="tb-panel" data-gem-skin="toolbar-panel" :style="{ width: `${size.w}px`, height: `${size.h}px` }">
     <div class="head" :style="{ height: `${HEAD}px` }">
       <template v-if="view === 'list' && watching">
         <ListTabs :tab="tab" :queue="queue" @select="onTab" />
       </template>
       <gex-marquee v-else class="now" :text="title" :tip="true" />
       <span class="spacer"></span>
-      <button v-if="watching" class="btn" v-gex-tooltip="view === 'video' ? 'Up next and your queue, here' : 'The video, here'"
+      <button v-if="watching" class="btn" data-gem-skin="panel-button" v-gex-tooltip="view === 'video' ? 'Up next and your queue, here' : 'The video, here'"
               @click="onView(view === 'video' ? 'list' : 'video')">{{ view === 'video' ? '☰' : '▣' }}</button>
-      <button class="btn" v-gex-tooltip="'Close (the sound keeps playing)'" @click="close?.()">✕</button>
+      <button class="btn" data-gem-skin="panel-button" v-gex-tooltip="'Close (the sound keeps playing)'" @click="close?.()">✕</button>
     </div>
     <div ref="body" class="body"></div>
   </div>
 </template>
 
 <style scoped>
-.tb-panel { display: flex; flex-direction: column; overflow: hidden; color: var(--gex-fg, #e9eaee); background: var(--gex-bg, #0e0f12); }
+/* 0.28.0: the look is the skin's (toolbar-panel, panel-button, the list's tile-tab); here the layout, and the black
+   behind the video on the skin's shade */
+.tb-panel { display: flex; flex-direction: column; overflow: hidden; }
 .head { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 8px; min-width: 0; }
 .now { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; }
 .spacer { flex: 1 1 auto; }
-.btn { flex: 0 0 auto; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 6px; color: inherit; background: transparent; font-size: 13px; cursor: pointer; }
-.btn:hover { background: var(--gex-hover, #ffffff14); }
-.body { position: relative; flex: 1 1 auto; min-height: 0; background: #000; }
+.btn { flex: 0 0 auto; width: 26px; height: 24px; margin: 0; padding: 0; border: 0; color: inherit; background: none; font-size: 13px; cursor: pointer; appearance: none; }
+.body { position: relative; flex: 1 1 auto; min-height: 0; background: var(--my-shade); }
 </style>

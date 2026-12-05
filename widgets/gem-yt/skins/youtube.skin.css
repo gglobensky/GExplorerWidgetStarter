@@ -3,7 +3,9 @@
 
    GEM YT in YouTube's own colours, whatever the theme: its near-black page and dark grey chips, white text, its red.
    GEM Shell's buttons, lists and fields in the bar and on the pages take YouTube's shapes too: pill buttons, the
-   white one first, dark fields. (GEM YT 0.26.0, 2026-12-04.) */
+   white one first, dark fields. (GEM YT 0.26.0, 2026-12-04.) The player (0.28.0): the likes and the tiles' buttons as
+   YouTube's grey pills (white while on), the toolbar's buttons round; the toolbar's strip keeps the theme's text, as it
+   sits on GEM Shell's toolbar. */
 
 :root {
     --my-text: #f1f1f1;
@@ -35,3 +37,12 @@ gem-select:hover { border-color: #3f3f3f; }
 gem-field { color: #f1f1f1; border: 1px solid #303030; border-radius: 18px; background-color: #121212; }
 gem-field:focus-visible { border-color: #1c62b9; }
 gem-field::placeholder { color: #888888; }
+
+votes { color: #f1f1f1; border-color: #00000000; border-radius: 18px; background-color: #272727; }
+votes:hover { border-color: #00000000; background-color: #3f3f3f; }
+head-button { color: #f1f1f1; border-color: #00000000; border-radius: 18px; background-color: #272727; }
+head-button:hover { border-color: #00000000; background-color: #3f3f3f; }
+head-button:on { color: #0f0f0f; border-color: #00000000; background-color: #f1f1f1; }
+head-button:on:hover { background-color: #d9d9d9; }
+toolbar-button { border-radius: 50%; }
+panel-button { border-radius: 50%; }
