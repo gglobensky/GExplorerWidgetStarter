@@ -88,18 +88,19 @@ onBeforeUnmount(() => { menu?.close() })
 </script>
 
 <template>
-  <div data-gem-skin="pages" ref="scrollEl" class="creators" role="list" aria-label="Your creators">
+  <div data-gem-skin="page" ref="scrollEl" class="creators" role="list" aria-label="Your creators">
     <p v-if="!cards.length" class="empty">{{ empty ?? 'No channel here.' }}</p>
     <div class="content" :style="rootStyle">
       <div :ref="bindRows" class="cells" :style="cellsStyle">
-        <article v-for="c in shown" :key="c.id" class="tile" :class="{ dim: c.dim && !c.ghost, ghost: c.ghost }" role="listitem" tabindex="0"
-                 :title="`${c.name}: open its videos`" @click="emit('open', c.id)" @keydown="onKey($event, c)">
-          <div class="banner" :class="{ coming: c.bannerComing && !c.banner }"
+        <article v-for="c in shown" :key="c.id" class="tile" :class="{ dim: c.dim && !c.ghost, ghost: c.ghost }" data-gem-skin="tile" :data-gem-key="c.id"
+                 :data-gem-state="c.ghost ? 'inactive' : c.dim ? 'quiet' : undefined" role="listitem" tabindex="0"
+                 v-gex-tooltip="`${c.name}: open its videos`" @click="emit('open', c.id)" @keydown="onKey($event, c)">
+          <div class="banner" data-gem-skin="banner" :data-gem-state="c.bannerComing && !c.banner ? 'loading' : undefined"
                :style="c.banner ? { backgroundImage: `url(&quot;${c.banner}&quot;)` } : undefined">
-            <span v-if="c.flag" class="flag" :class="{ quiet: c.dim }" :title="c.ghost ? 'No video for two years and more' : undefined">{{ c.ghost ? `👻 ${c.flag}` : c.flag }}</span>
+            <span v-if="c.flag" class="flag" data-gem-skin="flag" :data-gem-state="c.dim ? 'quiet' : undefined" v-gex-tooltip="c.ghost ? 'No video for two years and more' : undefined">{{ c.ghost ? `👻 ${c.flag}` : c.flag }}</span>
           </div>
           <div class="head">
-            <span class="avatar" :class="{ none: !c.avatar }">
+            <span class="avatar" data-gem-skin="avatar">
               <img v-if="c.avatar" :src="c.avatar" alt="" draggable="false" />
               <template v-else>{{ c.name.slice(0, 1) }}</template>
             </span>
@@ -112,9 +113,9 @@ onBeforeUnmount(() => { menu?.close() })
             <i v-for="(b, i) in c.bars ?? []" :key="i" :class="{ unknown: b === null }" :style="{ height: `${b === null ? 12 : Math.max(6, b * 100)}%` }"></i>
           </div>
           <div class="chips" @click.stop>
-            <button v-for="t in c.tags" :key="t.id" class="chip tag" :title="`Show the channels tagged ${t.name}`" @click="emit('showTag', t.id)">{{ t.name }}</button>
-            <button v-for="t in c.topics" :key="t" class="chip topic" :title="`Show the channels about ${t}`" @click="emit('showTopic', t)">{{ t }}</button>
-            <button class="chip add" :title="`Tag ${c.name}`" :aria-label="`Tag ${c.name}`" @click="pickTags(c, $event)">＋</button>
+            <button v-for="t in c.tags" :key="t.id" class="chip" data-gem-skin="tag-chip" v-gex-tooltip="`Show the channels tagged ${t.name}`" @click="emit('showTag', t.id)">{{ t.name }}</button>
+            <button v-for="t in c.topics" :key="t" class="chip" data-gem-skin="topic-chip" v-gex-tooltip="`Show the channels about ${t}`" @click="emit('showTopic', t)">{{ t }}</button>
+            <button class="chip add" data-gem-skin="add-chip" v-gex-tooltip="`Tag ${c.name}`" :aria-label="`Tag ${c.name}`" @click="pickTags(c, $event)">＋</button>
           </div>
         </article>
       </div>
@@ -128,49 +129,36 @@ onBeforeUnmount(() => { menu?.close() })
 </template>
 
 <style scoped>
-.creators { position: relative; height: 100%; min-height: 0; overflow: auto; color: #e9eaee; background: #0e0f12; }
+/* 0.26.0: the look is the skin's (page, tile and its states quiet and inactive, banner and its loading shimmer, flag,
+   avatar, tag-chip, topic-chip, add-chip); here the layout, and the states' inner effects (a quiet tile's faded
+   contents, an inactive one's ghostly ones), the upload bars in the accent */
+.creators { position: relative; height: 100%; min-height: 0; overflow: auto; }
 .content { position: relative; }
 .cells { display: grid; will-change: transform; }
-.empty { margin: 18% auto 0; max-width: 420px; text-align: center; opacity: .75; font-size: 13px; }
-.tile { position: relative; display: grid; grid-template-rows: 80px auto auto minmax(0, 1fr); height: 196px; overflow: hidden; border: 1px solid #ffffff1a; border-radius: 10px;
-  background: #16171b; cursor: pointer; outline: none; transition: border-color .12s, transform .12s; }
-.tile:hover, .tile:focus-visible { border-color: color-mix(in srgb, var(--glu-accent, #ff4545) 70%, transparent); }
-.tile:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--glu-accent, #ff4545) 45%, transparent); }
-/* 0.4.1: quiet: a dusty tile (faded, specks of dust, a film over it) */
+.empty { margin: 18% auto 0; max-width: 420px; text-align: center; color: var(--my-muted); font-size: 13px; }
+.tile { position: relative; display: grid; grid-template-rows: 80px auto auto minmax(0, 1fr); height: 196px; overflow: hidden; cursor: pointer; outline: none; }
+/* 0.4.1: quiet: a dusty tile (its contents faded; the dust is the skin's) */
 .tile.dim > * { filter: grayscale(.8) sepia(.3) brightness(.78); }
-.tile.dim::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
-  background: radial-gradient(circle at 18% 30%, #d8c9a83a 0 1px, transparent 1.6px) 0 0 / 23px 19px,
-    radial-gradient(circle at 70% 60%, #d8c9a82e 0 1px, transparent 1.5px) 0 0 / 31px 27px,
-    radial-gradient(circle at 40% 80%, #d8c9a824 0 .8px, transparent 1.3px) 0 0 / 17px 13px,
-    linear-gradient(160deg, #c9b89a14, #00000000 40%, #c9b89a1c); }
 /* 0.4.1: inactive (two years and more): a ghost of a tile */
-.tile.ghost { border-style: dashed; border-color: #cfd6e655; background: #16171b66; }
 .tile.ghost > * { opacity: .5; filter: grayscale(1) blur(.2px); }
-.tile.ghost .banner { background: radial-gradient(ellipse at 50% 120%, #dfe6f533, transparent 70%), linear-gradient(#2a2d35, #16171b); }
 .tile.ghost .flag { opacity: 1; filter: none; }
 .tile.ghost:hover > * { opacity: .8; filter: grayscale(.6); }
 .sizer { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
-.banner { position: relative; background: linear-gradient(120deg, #3a1c22, #1b1d24 55%, #20262f) center / cover no-repeat; }
-.banner.coming { background: linear-gradient(100deg, #1d1f25 30%, #2a2c33 50%, #1d1f25 70%) 0 0 / 300% 100%; animation: shimmer 1.4s linear infinite; }
-@keyframes shimmer { to { background-position: -150% 0; } }
-.flag { position: absolute; top: 6px; right: 6px; padding: 1px 6px; border-radius: 4px; color: #fff; background: #c2410ccc; font-size: 10px; font-weight: 700; }
-.flag.quiet { background: #3f4451cc; }
+.banner { position: relative; background-position: center; background-size: cover; background-repeat: no-repeat; }
+.flag { position: absolute; top: 6px; right: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; }
 /* above the banner (it's positioned: without this it covers the avatar's top) */
 .head { position: relative; z-index: 1; display: flex; gap: 9px; align-items: flex-end; min-width: 0; margin-top: -22px; padding: 0 10px; }
-.avatar { flex: 0 0 auto; display: grid; place-items: center; width: 52px; height: 52px; overflow: hidden; border: 3px solid #16171b; border-radius: 50%;
-  background: #2a2c33; color: #c9ccd2; font-size: 20px; font-weight: 700; }
+/* the ring: the tile's own colour, cut out of the banner */
+.avatar { flex: 0 0 auto; display: grid; place-items: center; width: 52px; height: 52px; overflow: hidden; border: 3px solid var(--my-card); font-size: 20px; font-weight: 700; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .who { display: grid; min-width: 0; padding-bottom: 2px; }
 .name { overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.line { overflow: hidden; color: #a6a9b1; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.line { overflow: hidden; color: var(--my-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .bars { display: flex; gap: 2px; align-items: flex-end; height: 28px; margin: 8px 12px 0; }
-.bars i { flex: 1 1 0; min-width: 2px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--glu-accent, #ff4545) 75%, transparent); }
-.bars i.unknown { background: #ffffff14; }
+.bars i { flex: 1 1 0; min-width: 2px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--my-accent) 75%, transparent); }
+.bars i.unknown { background: color-mix(in srgb, var(--my-text) 8%, transparent); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; min-height: 0; overflow: hidden; padding: 8px 10px 8px; }
-.chip { max-width: 100%; overflow: hidden; padding: 1px 8px; border: 1px solid #ffffff2a; border-radius: 999px; color: #d8d9de; background: #ffffff0d;
-  font-size: 10px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.chip:hover { border-color: #ffffff66; }
-.chip.tag { border-color: color-mix(in srgb, var(--glu-accent, #ff4545) 60%, transparent); color: #fff; background: color-mix(in srgb, var(--glu-accent, #ff4545) 28%, transparent); }
-.chip.topic { color: #b9c3d6; }
-.chip.add { padding: 1px 7px; border-style: dashed; }
+.chip { max-width: 100%; overflow: hidden; margin: 0; padding: 1px 8px; font: inherit; font-size: 10px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+  appearance: none; border: 1px solid #00000000; background: none; color: inherit; }
+.chip.add { padding: 1px 7px; }
 </style>

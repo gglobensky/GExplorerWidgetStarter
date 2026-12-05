@@ -47,7 +47,7 @@ const GEM_UNDER = 10_000
 </script>
 
 <template>
-  <div data-gem-skin="pages" class="discover" :style="{ padding: `${gap}px` }">
+  <div data-gem-skin="page" class="discover" :style="{ padding: `${gap}px` }">
     <div class="intro">
       <p>
         Channels you don’t follow yet: the ones your channels feature, and the ones YouTube keeps suggesting on your
@@ -57,9 +57,9 @@ const GEM_UNDER = 10_000
       <span class="spacer"></span>
       <template v-if="hidden">
         <span class="hint">{{ hidden }} hidden</span>
-        <button class="btn" title="Show the channels you hid again" @click="emit('unhide')">Show them</button>
+        <button v-gex-tooltip="'Show the channels you hid again'" @click="emit('unhide')">Show them</button>
       </template>
-      <button class="btn" :disabled="learning" title="Read your home page again for more suggestions" @click="emit('refresh')">
+      <button :disabled="learning" v-gex-tooltip="'Read your home page again for more suggestions'" @click="emit('refresh')">
         {{ learning ? 'Reading your home page…' : '⟳ Look for more' }}
       </button>
     </div>
@@ -67,32 +67,32 @@ const GEM_UNDER = 10_000
       {{ learning ? 'Reading your home page…' : 'No suggestion yet: GEM YT learns them as it reads your home page (⟳ Look for more).' }}
     </p>
     <div class="cards" :style="{ gap: `${gap}px` }" role="list" aria-label="Suggested channels">
-      <article v-for="c in cards" :key="c.id" class="card" role="listitem">
+      <article v-for="c in cards" :key="c.id" class="card" data-gem-skin="card" :data-gem-key="c.id" role="listitem">
         <div class="head">
-          <span class="avatar" :class="{ none: !pictureOf(c.avatar) }">
+          <span class="avatar" data-gem-skin="avatar">
             <img v-if="pictureOf(c.avatar)" :src="pictureOf(c.avatar)" alt="" draggable="false" />
             <template v-else>{{ c.name.slice(0, 1) }}</template>
           </span>
           <span class="who">
             <span class="name">{{ c.name }}</span>
-            <span class="line" :title="c.featuredBy?.length ? `Featured by ${c.featuredBy.map(b => b.name).join(', ')}` : undefined">{{ why(c, now) }}</span>
+            <span class="line" v-gex-tooltip="c.featuredBy?.length ? `Featured by ${c.featuredBy.map(b => b.name).join(', ')}` : undefined">{{ why(c, now) }}</span>
             <span v-if="c.subscribers !== undefined" class="line subs">
-              {{ compact(c.subscribers) }} subscribers<span v-if="c.subscribers < GEM_UNDER" class="gem" title="A hidden gem: under 10K subscribers"> · 💎 hidden gem</span>
+              {{ compact(c.subscribers) }} subscribers<span v-if="c.subscribers < GEM_UNDER" class="gem" v-gex-tooltip="'A hidden gem: under 10K subscribers'"> · 💎 hidden gem</span>
             </span>
           </span>
         </div>
         <div v-if="c.tags?.length" class="tags">
-          <span v-for="t in c.tags" :key="t.name" class="chip tag" :title="`Your tag on ${t.from}, who features it`">{{ t.name }}</span>
+          <span v-for="t in c.tags" :key="t.name" class="chip" data-gem-skin="tag-chip" v-gex-tooltip="`Your tag on ${t.from}, who features it`">{{ t.name }}</span>
         </div>
         <div v-if="c.videos.length" class="videos">
-          <button v-for="v in c.videos" :key="v.id" class="video" :title="`Play ${v.title}`" @click="emit('play', v.id)">
-            <span class="thumb" :style="pictureOf(v.thumbnail) ? { backgroundImage: `url(&quot;${pictureOf(v.thumbnail)}&quot;)` } : undefined"></span>
+          <button v-for="v in c.videos" :key="v.id" class="video" data-gem-skin="video" v-gex-tooltip="`Play ${v.title}`" @click="emit('play', v.id)">
+            <span class="thumb" data-gem-skin="mini-thumb" :style="pictureOf(v.thumbnail) ? { backgroundImage: `url(&quot;${pictureOf(v.thumbnail)}&quot;)` } : undefined"></span>
             <span class="title">{{ v.title }}</span>
           </button>
         </div>
         <div class="actions">
-          <button class="btn primary" :title="`${c.name}’s page on YouTube: follow it there`" @click="emit('open', c.id)">Open the channel</button>
-          <button class="btn" :title="c.featuredBy?.length ? 'Hide it, or all a creator features' : 'Don’t suggest it again'" @click="hideMenu($event, c)">{{ c.featuredBy?.length ? 'Hide ▾' : 'Hide' }}</button>
+          <button data-gem-control="button-primary" v-gex-tooltip="`${c.name}’s page on YouTube: follow it there`" @click="emit('open', c.id)">Open the channel</button>
+          <button v-gex-tooltip="c.featuredBy?.length ? 'Hide it, or all a creator features' : 'Don’t suggest it again'" @click="hideMenu($event, c)">{{ c.featuredBy?.length ? 'Hide ▾' : 'Hide' }}</button>
         </div>
       </article>
     </div>
@@ -100,32 +100,30 @@ const GEM_UNDER = 10_000
 </template>
 
 <style scoped>
-.discover { height: 100%; min-height: 0; overflow: auto; color: #e9eaee; background: #0e0f12; }
+/* 0.26.0: the look is the skin's (page, card, avatar, tag-chip, video, mini-thumb); the buttons are GEM Shell's
+   (Open the channel its primary one) */
+.discover { height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; }
 .intro { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
-.intro p { flex: 1 1 320px; margin: 0; color: #a6a9b1; font-size: 12px; }
+.intro p { flex: 1 1 320px; margin: 0; color: var(--my-muted); font-size: 12px; }
 .spacer { flex: 0 1 auto; }
-.hint { color: #a6a9b1; font-size: 11px; }
-.empty { margin: 12% auto 0; max-width: 420px; text-align: center; opacity: .75; font-size: 13px; }
+.hint { color: var(--my-muted); font-size: 11px; }
+.empty { margin: 12% auto 0; max-width: 420px; text-align: center; color: var(--my-muted); font-size: 13px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.card { display: grid; gap: 8px; padding: 10px; border: 1px solid #ffffff1a; border-radius: 10px; background: #16171b; }
+.card { display: grid; gap: 8px; padding: 10px; }
 .head { display: flex; gap: 9px; align-items: center; min-width: 0; }
-.avatar { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; background: #2a2c33; color: #c9ccd2; font-size: 18px; font-weight: 700; }
+.avatar { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; font-size: 18px; font-weight: 700; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .who { display: grid; min-width: 0; }
 .name { overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.line { color: #a6a9b1; font-size: 11px; }
+.line { color: var(--my-muted); font-size: 11px; }
 .line.subs { display: block; }
-.gem { color: #7fd1e8; }
+.gem { color: var(--my-gem); }
 .videos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.video { display: grid; gap: 3px; padding: 0; border: 0; color: inherit; background: none; text-align: left; cursor: pointer; }
-.thumb { aspect-ratio: 16 / 9; border-radius: 5px; background: #23252b center / cover no-repeat; }
-.video:hover .thumb { outline: 2px solid color-mix(in srgb, var(--glu-accent, #ff4545) 70%, transparent); }
-.title { display: -webkit-box; overflow: hidden; color: #c9ccd2; font-size: 10px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.video { display: grid; gap: 3px; margin: 0; padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; cursor: pointer; appearance: none; }
+.thumb { aspect-ratio: 16 / 9; background-position: center; background-size: cover; background-repeat: no-repeat; }
+.title { display: -webkit-box; overflow: hidden; color: color-mix(in srgb, var(--my-text) 82%, transparent); font-size: 10px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .actions { display: flex; gap: 6px; }
+.actions button, .intro button { height: 26px; padding: 0 10px; font-size: 11px; white-space: nowrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.chip.tag { padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--glu-accent, #ff4545) 60%, transparent); border-radius: 10px; color: #fff; background: color-mix(in srgb, var(--glu-accent, #ff4545) 28%, transparent); font-size: 10px; }
-.btn { height: 26px; padding: 0 10px; border: 1px solid #ffffff2e; border-radius: 6px; color: #e9eaee; background: #0b1117c9; font-size: 11px; cursor: pointer; white-space: nowrap; }
-.btn:hover:not(:disabled) { border-color: #ffffff55; background: #18212b; }
-.btn:disabled { opacity: .45; cursor: default; }
-.btn.primary { border-color: color-mix(in srgb, var(--glu-accent, #ff4545) 55%, transparent); }
+.chip { padding: 1px 7px; font-size: 10px; }
 </style>

@@ -1601,15 +1601,15 @@ onBeforeUnmount(() => {
     <div v-if="status && mode === 'standard'" class="status">{{ status }}</div>
 
     <!-- 0.4.0: the GEM parts -->
-    <div v-if="mode === 'creators' || mode === 'discover' || mode === 'feed' || mode === 'channel'" class="page" data-gem-skin="pages">
+    <div v-if="mode === 'creators' || mode === 'discover' || mode === 'feed' || mode === 'channel'" class="page">
       <Ribbon v-if="ribbonShown && mode !== 'channel'" :look="ribbonLook === 'off' ? 'theme' : ribbonLook" :image="ribbonImage" :credit="ribbonOwner?.name"
               :channels="channels.length" :encouraged="encouragedCount" @menu="ribbonMenu" />
-      <div v-if="problem" class="note">
+      <div v-if="problem" class="note" data-gem-skin="note">
         <p>{{ problem.text }}</p>
         <button v-if="problem.action === 'retry'" @click="retry">Try again</button>
         <button v-if="problem.action === 'standard'" @click="showStandard()">Standard mode</button>
       </div>
-      <div v-else-if="loading && !channels.length" class="note"><p>Reading your channels…</p></div>
+      <div v-else-if="loading && !channels.length" class="note" data-gem-skin="note"><p>Reading your channels…</p></div>
       <ChannelVideosPart v-else-if="mode === 'channel'" :card="channelCard" :section="channelSection" :now="now" :back-label="channelBackLabel"
                          :more="channelMore" :sorts="channelSorts" :sort="channelSort" @sort="setChannelSort" @back="closeChannel" @play="playVideo" @more="channelMoreVideos" @open-page="openChannelPage" />
       <FeedPart v-else-if="mode === 'feed'" :sections="feedSections" @play="playVideo" @open-channel="openCreator" @shown="onFeedShown" />
@@ -1653,19 +1653,41 @@ onBeforeUnmount(() => {
 </style>
 
 <style skin>
-/* 0.25.0 (2026-12-04; GEM Shell's claude/gem-yt-conversion-design.md): GEM YT's look, its default skin. This step: the
-   bar (parts/Bar.vue): Standard mode's page moves and chips, GEM YT mode's groups and page tabs, the small buttons, the
-   scan chip. Its colours are the theme's, accent included (they were written for a dark page with YouTube's red). Its
-   text buttons, lists and fields are GEM Shell's controls. The pages, the ribbon and the tiles come next. */
+/* 0.25.0 / 0.26.0 (2026-12-04; GEM Shell's claude/gem-yt-conversion-design.md): GEM YT's look, its default skin. Its
+   colours are the theme's, accent included (they were written for a dark page with YouTube's red); the "YouTube" skin
+   (skins/youtube.skin.css) has YouTube's own. Its text buttons, lists and fields are GEM Shell's controls.
+   0.25.0, the bar: Standard mode's page moves and chips, GEM YT mode's groups and page tabs, the small buttons, the
+   scan chip. 0.26.0, the pages: Creators' tiles (quiet: dusty; inactive: a ghost; a banner loading: a shimmer), the
+   Feed's and a channel's videos, Discover's cards, a channel's head, the ribbon and its plaque (its frame, glass and
+   plate; its tiers' metals are the plaque's own drawing), the plaque's word in DejaVu Sans Bold. The player (the watch
+   page's tiles, the compact player, the toolbar's strip and panel) comes next. */
+@font-face {
+    font-family: "DejaVu Sans";
+    src: url(skin-assets/DejaVuSans-Bold.ttf) format("truetype");
+    font-weight: 700 900;
+    -gem-license: "Bitstream Vera License (DejaVu)";
+    -gem-license-url: "https://dejavu-fonts.github.io/License.html";
+}
+
 @colours yt "GEM YT" {
     text "Text": theme(fg);
     muted "Quiet text": theme(muted);
+    surface "Pages": fill theme(bg);
+    card "Tiles and cards": fill theme(surface1);
     chip "Chips and buttons": fill theme(surface2);
+    media "Behind pictures": fill theme(surface3);
     line "Lines": decor theme(border);
     accent "Accent": control theme(accent);
+    on-accent "On the accent": theme(onAccent);
     danger "Delete": theme(danger);
+    flag "Flags (New, Overdue)": #c2410c;
+    live "Live": #cc0000;
+    gem "Hidden gems": theme(info);
+    on-picture "Text on pictures": #ffffff;
+    shade "Shade on pictures": #000000;
 }
 
+/* The bar */
 @slot bar "The bar";
 @slot group "Bar groups (Page, Tag, Show…)";
 @slot group-label "Bar group labels";
@@ -1676,9 +1698,40 @@ onBeforeUnmount(() => {
 @slot icon-button "Small buttons";
 @slot danger-button "Delete a tag";
 @slot scan "Scanning your channels";
-/* Not converted yet (the next steps): the pages and the player keep their own buttons, lists and fields */
-@slot pages "GEM YT's pages" controls(own);
+/* The pages */
+@slot page "A page";
+@slot note "A problem, or Reading…";
+@slot tile "Creators: a tile" states(quiet "Quiet (no video lately)", inactive "Inactive (two years and more)");
+@slot banner "Creators: a banner" states(loading "Loading");
+@slot flag "Creators: a flag (New, Quiet…)";
+@slot avatar "Avatars";
+@slot tag-chip "Your tags on a channel";
+@slot topic-chip "A channel's topics";
+@slot add-chip "Tag a channel (＋)";
+@slot card "Discover: a card";
+@slot video "Discover: a video";
+@slot mini-thumb "Discover: a video's picture";
+@slot thumb "A video's picture" states(loading "Loading");
+@slot badge "A video's length, or LIVE" states(live "Live");
+@slot video-title "A video's title";
+@slot channel-link "A video's channel";
+@slot more "Show all, More videos";
+@slot channel-head "A channel: its head";
+@slot shade "A channel: the shade on its banner";
+@slot back-button "A channel: back";
+@slot banner-chip "A channel: its flag and tags" states(flag "Its flag");
+@slot banner-button "A channel: Its page";
+@slot sort "A channel: the order of its videos";
+@slot ribbon "The ribbon" states(image "A banner or your picture");
+@slot plaque "The plaque" states(gold "Gold", diamond "Diamond", ruby "Ruby", opal "Opal");
+@slot plaque-plate "The plaque's plate";
+@slot plaque-word "The plaque's word";
+@slot credit "The banner's creator";
+@slot ribbon-button "The ribbon's menu (⋯)";
+/* Not converted yet (the next step): the player keeps its own buttons */
 @slot player "The player: tiles, strip, panel" controls(own);
+
+@keyframes yt-shimmer { from { background-position: 100% 0%; } to { background-position: 0% 0%; } }
 
 bar { color: var(--my-text); }
 group { border: 1px solid mix(var(--my-line) 70%, transparent); border-radius: 8px; background-color: mix(var(--my-text) 3%, transparent); }
@@ -1701,4 +1754,77 @@ icon-button:disabled { opacity: 45%; }
 danger-button { color: var(--my-danger); border: 1px solid mix(var(--my-danger) 55%, transparent); border-radius: 6px; background-color: var(--my-chip); }
 danger-button:hover { background-color: mix(var(--my-danger) 14%, var(--my-chip)); }
 scan { color: var(--my-muted); border: 1px solid mix(var(--my-line) 80%, transparent); border-radius: 12px; }
+
+page { color: var(--my-text); background-color: var(--my-surface); }
+note { color: var(--my-muted); }
+
+tile { border: 1px solid mix(var(--my-text) 10%, transparent); border-radius: 10px; background-color: var(--my-card); transition: border-color 120ms; }
+tile:hover { border-color: mix(var(--my-accent) 70%, transparent); }
+tile:focus-visible { border-color: mix(var(--my-accent) 70%, transparent); box-shadow: 0px 0px 0px 2px mix(var(--my-accent) 45%, transparent); }
+tile:quiet::after { content: ""; inset: 0px; z-index: 1; border-radius: 10px;
+    background-image: radial-gradient(circle at 18% 30%, #d8c9a83a 0px 1px, transparent 1.6px) 0px 0px / 23px 19px,
+        radial-gradient(circle at 70% 60%, #d8c9a82e 0px 1px, transparent 1.5px) 0px 0px / 31px 27px,
+        radial-gradient(circle at 40% 80%, #d8c9a824 0px 0.8px, transparent 1.3px) 0px 0px / 17px 13px,
+        linear-gradient(160deg, #c9b89a14, #00000000 40%, #c9b89a1c); }
+tile:inactive { border-style: dashed; border-color: mix(var(--my-text) 33%, transparent); background-color: mix(var(--my-card) 40%, transparent); }
+banner { background-color: var(--my-media);
+    background-image: linear-gradient(120deg, mix(var(--my-accent) 20%, var(--my-media)), var(--my-media) 55%, mix(var(--my-text) 6%, var(--my-media))); }
+banner:inactive { background-image: radial-gradient(ellipse at 50% 100%, mix(var(--my-text) 20%, transparent), transparent 70%), linear-gradient(mix(var(--my-text) 10%, var(--my-card)), var(--my-card)); }
+banner:loading { background-image: linear-gradient(100deg, mix(var(--my-text) 4%, var(--my-card)) 30%, mix(var(--my-text) 10%, var(--my-card)) 50%, mix(var(--my-text) 4%, var(--my-card)) 70%) 0% 0% / 300% 100%;
+    animation: yt-shimmer 1400ms linear infinite; }
+flag { color: #ffffff; border-radius: 4px; background-color: mix(var(--my-flag) 80%, transparent); }
+flag:quiet { color: var(--my-text); background-color: mix(var(--my-muted) 35%, var(--my-card)); }
+avatar { color: var(--my-muted); border-radius: 50%; background-color: var(--my-media); }
+tag-chip { color: var(--my-text); border: 1px solid mix(var(--my-accent) 60%, transparent); border-radius: 9px; background-color: mix(var(--my-accent) 28%, transparent); }
+tag-chip:hover { border-color: var(--my-accent); }
+topic-chip { color: var(--my-muted); border: 1px solid mix(var(--my-text) 16%, transparent); border-radius: 9px; background-color: mix(var(--my-text) 5%, transparent); }
+topic-chip:hover { border-color: mix(var(--my-text) 40%, transparent); }
+add-chip { color: var(--my-muted); border: 1px dashed mix(var(--my-text) 16%, transparent); border-radius: 9px; background-color: mix(var(--my-text) 5%, transparent); }
+add-chip:hover { border-color: mix(var(--my-text) 40%, transparent); }
+
+card { border: 1px solid mix(var(--my-text) 10%, transparent); border-radius: 10px; background-color: var(--my-card); }
+mini-thumb { border-radius: 5px; background-color: var(--my-media); }
+mini-thumb:hover { outline: 2px solid mix(var(--my-accent) 70%, transparent); }
+thumb { border-radius: 10px; background-color: var(--my-media); }
+thumb:hover { outline: 2px solid mix(var(--my-accent) 70%, transparent); }
+thumb:loading { background-image: linear-gradient(100deg, mix(var(--my-text) 4%, var(--my-card)) 30%, mix(var(--my-text) 10%, var(--my-card)) 50%, mix(var(--my-text) 4%, var(--my-card)) 70%) 0% 0% / 300% 100%;
+    animation: yt-shimmer 1400ms linear infinite; }
+badge { color: var(--my-on-picture); border-radius: 4px; background-color: mix(var(--my-shade) 80%, transparent); }
+badge:live { background-color: var(--my-live); }
+video-title { color: var(--my-text); }
+channel-link { color: var(--my-muted); }
+channel-link:hover { color: var(--my-text); text-decoration: underline; }
+more { color: var(--my-text); border: 1px solid var(--my-line); border-radius: 14px; background-color: var(--my-card); }
+more:hover { border-color: var(--my-accent); }
+more:disabled { opacity: 60%; }
+
+channel-head { border-radius: 10px; background-color: var(--my-card); }
+shade { color: var(--my-on-picture);
+    background-image: linear-gradient(90deg, mix(var(--my-shade) 72%, transparent), mix(var(--my-shade) 40%, transparent) 55%, mix(var(--my-shade) 20%, transparent)); }
+back-button { color: var(--my-on-picture); border: 1px solid mix(var(--my-on-picture) 25%, transparent); border-radius: 50%; background-color: mix(var(--my-shade) 40%, transparent); }
+back-button:hover { border-color: mix(var(--my-on-picture) 67%, transparent); }
+banner-chip { color: var(--my-on-picture); border: 1px solid mix(var(--my-on-picture) 25%, transparent); border-radius: 9px; background-color: mix(var(--my-shade) 35%, transparent); }
+banner-chip:flag { color: mix(var(--my-flag) 35%, #ffffff); border-color: mix(var(--my-flag) 60%, #ffffff); }
+banner-button { color: var(--my-on-picture); border: 1px solid mix(var(--my-on-picture) 25%, transparent); border-radius: 14px; background-color: mix(var(--my-shade) 40%, transparent); }
+banner-button:hover { border-color: mix(var(--my-on-picture) 67%, transparent); }
+sort { color: var(--my-text); border: 1px solid mix(var(--my-line) 80%, transparent); border-radius: 13px; background-color: var(--my-chip); }
+sort:hover { border-color: var(--my-accent); }
+sort:selected { color: var(--my-on-accent); border-color: var(--my-accent); background-color: var(--my-accent); }
+
+ribbon { border-radius: 10px; background-color: var(--my-card); box-shadow: inset 0px 0px 0px 1px mix(var(--my-text) 8%, transparent);
+    background-image: radial-gradient(ellipse 60% 140% at 85% 0%, mix(var(--my-accent) 45%, transparent), transparent 70%),
+        radial-gradient(ellipse 40% 120% at 30% 100%, mix(var(--my-accent) 25%, transparent), transparent 70%),
+        repeating-linear-gradient(120deg, mix(var(--my-text) 2%, transparent) 0px 2px, transparent 2px 14px); }
+ribbon:image::before { content: ""; inset: 0px; z-index: 0;
+    background-image: linear-gradient(90deg, mix(var(--my-shade) 65%, transparent), mix(var(--my-shade) 25%, transparent) 45%, transparent 70%, mix(var(--my-shade) 35%, transparent)); }
+plaque { border-radius: 4px; background-image: linear-gradient(150deg, #34343a, #101013 45%, #1d1d22);
+    box-shadow: 0px 10px 16px -6px #000000dd, 0px 0px 0px 1px #000000, inset 0px 1px 0px #ffffff26, inset 0px -1px 0px #00000099; }
+plaque::after { content: ""; inset: 4px; border-radius: 2px;
+    background-image: linear-gradient(115deg, #ffffff00 30%, #ffffff1c 38%, #ffffff00 47%, #ffffff00 70%, #ffffff10 76%, #ffffff00 82%);
+    box-shadow: inset 0px 0px 0px 1px #ffffff14, inset 0px 3px 8px #000000cc; }
+plaque-plate { border-radius: 2px; background-image: radial-gradient(ellipse at 50% 0%, #26262b, #0b0b0d 75%); }
+plaque-word { font-family: "DejaVu Sans"; }
+credit { color: mix(var(--my-on-picture) 85%, transparent); border-radius: 4px; background-color: mix(var(--my-shade) 55%, transparent); }
+ribbon-button { color: var(--my-on-picture); border: 1px solid mix(var(--my-on-picture) 19%, transparent); border-radius: 6px; background-color: mix(var(--my-shade) 55%, transparent); }
+ribbon-button:hover { border-color: mix(var(--my-on-picture) 40%, transparent); background-color: mix(var(--my-shade) 70%, transparent); }
 </style>

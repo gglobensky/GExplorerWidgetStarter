@@ -1,0 +1,37 @@
+/* Skin: YouTube
+   Author: GEM
+
+   GEM YT in YouTube's own colours, whatever the theme: its near-black page and dark grey chips, white text, its red.
+   GEM Shell's buttons, lists and fields in the bar and on the pages take YouTube's shapes too: pill buttons, the
+   white one first, dark fields. (GEM YT 0.26.0, 2026-12-04.) */
+
+:root {
+    --my-text: #f1f1f1;
+    --my-muted: #aaaaaa;
+    --my-surface: #0f0f0f;
+    --my-card: #1a1a1a;
+    --my-chip: #272727;
+    --my-media: #272727;
+    --my-line: #3f3f3f;
+    --my-accent: #ff0000;
+    --my-on-accent: #ffffff;
+    --my-danger: #ff4e45;
+    --my-flag: #c2410c;
+    --my-live: #cc0000;
+    --my-gem: #3ea6ff;
+    --my-on-picture: #ffffff;
+    --my-shade: #000000;
+}
+
+bar { background-color: #0f0f0f; }
+
+gem-button { color: #f1f1f1; border: 1px solid #00000000; border-radius: 18px; background-color: #272727; }
+gem-button:hover { background-color: #3f3f3f; }
+gem-button:disabled { opacity: 45%; }
+gem-button-primary { color: #0f0f0f; border: 1px solid #00000000; border-radius: 18px; background-color: #f1f1f1; }
+gem-button-primary:hover { background-color: #d9d9d9; }
+gem-select { color: #f1f1f1; border: 1px solid #303030; border-radius: 8px; background-color: #121212; }
+gem-select:hover { border-color: #3f3f3f; }
+gem-field { color: #f1f1f1; border: 1px solid #303030; border-radius: 18px; background-color: #121212; }
+gem-field:focus-visible { border-color: #1c62b9; }
+gem-field::placeholder { color: #888888; }

@@ -9,7 +9,7 @@ export default {
   api: '1.0',
   id: 'gem-yt',
   displayName: 'GEM YT',
-  version: '0.25.0',    // what changed in each version: CHANGELOG.md
+  version: '0.26.0',    // what changed in each version: CHANGELOG.md
   license: 'PolyForm-Noncommercial-1.0.0',
   Component: Widget,
   about: `# GEM YT
