@@ -13,7 +13,7 @@ import { COMMANDS, GESTURES } from './commands'
 export default {
     api: '1.0',
     id: 'picture-editor',
-    version: '0.4.0',   // 0.4.0 (2026-12-04): its look is a GEM Shell skin (the bars and the Text panel, the tool palette, the swatches, the area around the picture, the picture's shadow); its text buttons, the language list and the text area are GEM Shell's controls (Save and Read text its primary buttons); its colours follow the theme (the white hover was a dark theme's). 0.3.3 (2026-12-03): measures itself with GEM Shell's observeSize (with its box, at the pace the page can take while it resizes; was its own ResizeObservers). 0.3.2 (2026-11-14): GEM Shell's colours. 0.3.1 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
+    version: '0.4.1',   // 0.4.1 (2026-12-04): declares its window (contexts.window: the Skins page previews it in one); as a preview with no picture, an empty editor (the checkerboard, no message). 0.4.0 (2026-12-04): its look is a GEM Shell skin (the bars and the Text panel, the tool palette, the swatches, the area around the picture, the picture's shadow); its text buttons, the language list and the text area are GEM Shell's controls (Save and Read text its primary buttons); its colours follow the theme (the white hover was a dark theme's). 0.3.3 (2026-12-03): measures itself with GEM Shell's observeSize (with its box, at the pace the page can take while it resizes; was its own ResizeObservers). 0.3.2 (2026-11-14): GEM Shell's colours. 0.3.1 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
     license: 'PolyForm-Noncommercial-1.0.0',
     Component: Widget,
     displayName: 'Picture Editor',
@@ -23,6 +23,8 @@ export default {
 
     // GEM Shell's picture editor: a window of its own per picture, never placed in a hub, the sidebar or the toolbar
     role: 'picture-editor',
+    // 0.4.1 (2026-12-04): where it shows: a window of its own (GEM Shell's Skins page previews it there)
+    contexts: { window: {} },
 
     commands: COMMANDS,
     gestures: GESTURES,

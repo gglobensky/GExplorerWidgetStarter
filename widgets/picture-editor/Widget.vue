@@ -74,7 +74,7 @@
                               fill="none" stroke="#fff" :stroke-width="1.5 / scale" :stroke-dasharray="`${6 / scale} ${4 / scale}`" />
                     </svg>
                 </div>
-                <div v-else class="pe-loading">Opening the picture…</div>
+                <div v-else-if="opened" class="pe-loading">Opening the picture…</div>
             </div>
         </div>
 
@@ -135,6 +135,11 @@ const win = sdk.window?.() ?? null
 // ── What GEM Shell handed us ────────────────────────────────────────────────
 const opened = win?.opened ?? null
 const name = opened?.name ?? ''
+/**
+ * 0.4.1 (2026-12-04, Guillaume): shown as a preview (the Skins page's stage) with nothing handed to it: an empty editor,
+ * its stage's checkerboard showing (no "Open a picture" message, no loading line).
+ */
+const preview = !!sdk.previewKind?.()
 /**
  * 0.2.0: a screenshot (GEM Shell's private copy of what was on the clipboard): no original to save over; Save as starts
  * in the user's screenshots folder (opened.saveIn), under the screenshot's name.
@@ -223,7 +228,7 @@ let languagesAsked = false
 
 async function load(): Promise<void> {
     if (!opened) {
-        problem.value = 'Open a picture with "Edit picture" (right-click it in a folder).'
+        if (!preview) problem.value = 'Open a picture with "Edit picture" (right-click it in a folder).'
         return
     }
     try {
