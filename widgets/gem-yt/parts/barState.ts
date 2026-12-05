@@ -1,6 +1,5 @@
-// 0.25.0: what the bar (parts/Bar.vue) shares with Widget.vue: Widget.vue keeps the state and provides it; the bar
-// shows it. A step of the refactor (GEM Shell's claude/gem-yt-conversion-design.md): the next one moves the state into
-// composables of its own, and this becomes their store.
+// 0.25.0: what the bar (parts/Bar.vue) shares with Widget.vue: Widget.vue provides it (from its composables, use/*.ts
+// since 0.27.0); the bar shows it.
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import type { Channel } from '../core/items'
 import type { Filter, Mode, Page, RibbonLook, SortBy } from '../core/pages'
