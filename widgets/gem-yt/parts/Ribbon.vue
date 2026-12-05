@@ -32,7 +32,7 @@ const shown = computed(() => (props.look !== 'theme' && props.image ? props.imag
 </script>
 
 <template>
-  <div class="ribbon" :class="[`look-${shown ? look : 'theme'}`]" :style="shown ? { backgroundImage: `url(&quot;${shown}&quot;)` } : undefined"
+  <div data-gem-skin="pages" class="ribbon" :class="[`look-${shown ? look : 'theme'}`]" :style="shown ? { backgroundImage: `url(&quot;${shown}&quot;)` } : undefined"
        @contextmenu.prevent="emit('menu', $event)">
     <div class="plaque" :class="`tier-${tier.id}`" role="img" :aria-label="`GEM YT, ${line}`" :title="tip">
       <span class="plaque-plate">

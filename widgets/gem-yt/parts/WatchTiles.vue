@@ -274,7 +274,7 @@ function dragSplit(ev: PointerEvent, s: Splitter) {
 </script>
 
 <template>
-  <div ref="root" class="tiles">
+  <div data-gem-skin="player" ref="root" class="tiles">
     <template v-for="p in placed" :key="p.tile.id">
       <!-- A folded panel: its strip (click: open) -->
       <button v-if="p.state === 'folded'" class="strip" :class="p.tile.panel?.edge === 'top' || p.tile.panel?.edge === 'bottom' ? 'across' : 'down'"

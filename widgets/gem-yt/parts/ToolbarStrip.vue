@@ -25,7 +25,7 @@ function expand(view: 'video' | 'list', e: MouseEvent) { emit('expand', view, e.
 </script>
 
 <template>
-  <div class="tb-strip">
+  <div data-gem-skin="player" class="tb-strip">
     <span class="avatar"><img v-if="avatar" :src="avatar" alt="" draggable="false" /><template v-else>{{ initial }}</template></span>
     <!-- 0.21.0: GEM Shell's marquee: a long title scrolls -->
     <gex-marquee class="title" :text="props.title" :tip="true" />

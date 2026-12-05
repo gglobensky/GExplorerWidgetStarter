@@ -148,7 +148,7 @@ function gripKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="root" class="tiles">
+  <div data-gem-skin="player" ref="root" class="tiles">
     <div class="head" :style="{ height: `${HEAD}px` }">
       <!-- the title is in GEM Shell's header ("GEM YT · <title>"); here the play state, ▶ while ⤢ hides the video -->
       <span class="state" :title="nowWhat || nowLine">{{ full ? '▶ ' : '' }}{{ nowState }}</span>

@@ -51,7 +51,7 @@ const caption = (c: CreatorCard) => [c.subscribers !== undefined ? `${compactNum
 </script>
 
 <template>
-  <div class="channel" :class="{ compact, short: short || tiny, tall, tiny }">
+  <div data-gem-skin="player" class="channel" :class="{ compact, short: short || tiny, tall, tiny }">
     <template v-if="card">
       <div v-if="!compact && !short && tall" class="banner" :style="card.banner ? { backgroundImage: `url(&quot;${card.banner}&quot;)` } : undefined">
         <span v-if="card.flag" class="flag">{{ card.ghost ? `👻 ${card.flag}` : card.flag }}</span>

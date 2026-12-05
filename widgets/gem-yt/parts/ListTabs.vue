@@ -8,7 +8,7 @@ const emit = defineEmits<{ select: [tab: ListTab] }>()
 </script>
 
 <template>
-  <div class="tabs" role="tablist">
+  <div data-gem-skin="player" class="tabs" role="tablist">
     <button class="tab" :class="{ on: tab === 'upNext' }" role="tab" :aria-selected="tab === 'upNext'" @click="emit('select', 'upNext')">Up next</button>
     <button v-if="queue" class="tab" :class="{ on: tab === 'queue' }" role="tab" :aria-selected="tab === 'queue'" @click="emit('select', 'queue')">
       Queue<span class="count">{{ queue }}</span>

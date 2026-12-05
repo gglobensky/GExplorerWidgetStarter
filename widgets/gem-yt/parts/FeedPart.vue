@@ -32,7 +32,7 @@ const badge = (c: VideoCard) => (c.live ? 'LIVE' : c.length ? clock(c.length) : 
 </script>
 
 <template>
-  <div class="feed" :style="{ padding: `${gap}px`, gap: `${gap * 2}px` }">
+  <div data-gem-skin="pages" class="feed" :style="{ padding: `${gap}px`, gap: `${gap * 2}px` }">
     <section v-for="{ s, cards } in visible" :key="s.id" class="section" :aria-label="s.title">
       <header class="head">
         <h2>{{ s.title }}</h2>

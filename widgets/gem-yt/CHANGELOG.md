@@ -3,6 +3,7 @@
 YouTube in GEM Shell. Newest first. Before 1.0 (0.10.0), GEM YT mode showed your channels on racks; they were replaced
 by the pages (Feed, Creators, Discover, a channel's page, the watch page in tiles).
 
+- **0.25.0** (2026-12-04): The bar wears GEM YT's skin (its first part; GEM Shell's claude/gem-yt-conversion-design.md): its colours are the theme's, accent included (it was dark with YouTube's red in every theme); its text buttons, lists, search and the tag's name are GEM Shell's controls (library-ui is gone); its tooltips are GEM Shell's. The bar moved out of Widget.vue (parts/Bar.vue, sharing Widget.vue's state through parts/barState.ts; the pages' types in core/pages.ts); where GEM YT is comes from GEM Shell's context, and the bar's narrow layout from its settled width. The pages and the player keep their own look for now
 - **0.24.3** (2026-12-03): Measures itself with GEM Shell's observeSize (with its box, at the pace the page can take while it resizes; were its own ResizeObservers); the watch layout for its size changes when a resize ends
 - **0.24.2** (2026-11-26): Rules 2026.11.26.3: the site's name ("YouTube") for GEM Shell's sentences (the challenge window says YouTube, not youtube)
 - **0.24.1** (2026-11-26): Rules 2026.11.26.2: YouTube's "are you human" page (google.com/sorry) declared; GEM Shell shows it in a window of its own and GEM YT's reads wait until it's answered (a channel met by it isn't taken as empty)

@@ -38,7 +38,7 @@ onBeforeUnmount(() => { props.onBody(null, 0, 0) })
 </script>
 
 <template>
-  <div class="tb-panel" :style="{ width: `${size.w}px`, height: `${size.h}px` }">
+  <div data-gem-skin="player" class="tb-panel" :style="{ width: `${size.w}px`, height: `${size.h}px` }">
     <div class="head" :style="{ height: `${HEAD}px` }">
       <template v-if="view === 'list' && watching">
         <ListTabs :tab="tab" :queue="queue" @select="onTab" />

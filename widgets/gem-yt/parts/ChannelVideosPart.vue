@@ -31,7 +31,7 @@ const caption = computed(() => {
 </script>
 
 <template>
-  <div class="cv">
+  <div data-gem-skin="pages" class="cv">
     <header class="head" :class="{ dim: card?.dim, ghost: card?.ghost }" :style="card?.banner ? { backgroundImage: `url(&quot;${card.banner}&quot;)` } : undefined">
       <div class="shade">
         <button class="back" :title="backLabel" @click="emit('back')">‹</button>

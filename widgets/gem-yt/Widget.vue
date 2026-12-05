@@ -9,13 +9,16 @@
 //     and Show), Discover (channels YouTube suggests or your channels feature), a channel's page.
 // What it learns is kept between starts (core/memory.ts: the memory and the ledger); a slow background survey reads the
 // channels not read yet. core/ is pure (no SDK, no Vue); parts/ are the pages and tiles.
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-// 0.16.0: the placement (sidebar: the compact player)
-const props = defineProps<{ placement?: { context?: string } }>()
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue'
+// 0.16.0: the placement (sidebar: the compact player). 0.25.0: where it is comes from GEM Shell's context (ctx.place);
+// the prop stays declared so GEM Shell's placement isn't put on the root element.
+defineProps<{ placement?: { context?: string } }>()
 import type { WidgetSdk } from 'gexplorer/widgets'
 import { observeSize, useGemContext } from 'gexplorer/widgets'
-// 1.0 (0.10.0): the racks are gone; library-ui stays for its look (its stylesheet: the bar's pickers)
-import '@shared/library-ui'
+// 0.25.0: library-ui is gone (its stylesheet gave the bar's pickers their look: they're GEM Shell's lists now)
+import type { Filter, Mode, Page, RibbonLook, SortBy } from './core/pages'
+import Bar from './parts/Bar.vue'
+import { GEM_YT_BAR, type GemYtBar } from './parts/barState'
 import { TAGS_DOC, addTag, readTags, tagNamed, toggleTag as toggleChannel } from './core/tags'
 import { matches, parseKeywords, topicsOf } from './core/topics'
 import { DEEP_CHANNELS, DEEP_KEEP, LEDGER_DOC, MEMORY_DOC, SURVEY_PER_DAY, emptyLedger, lastUpload, makeMemory, noteAbout, noteBanner, rhythmOf, noteRead, noteSubscribers, noteSurvey, noteUploads, readLedger, readMemory, surveyNext } from './core/memory'
@@ -48,19 +51,17 @@ const AVATAR = { width: 96, height: 96 }
 const BANNER = { width: 640, height: 104 }
 
 const sdk = inject<WidgetSdk>('widgetSdk')
+// 2026-12-03: GEM Shell's context (its box, the settled size); 0.25.0: also where GEM YT is (ctx.place)
+const gemCtx = useGemContext()
 const web = (sdk as any)?.web?.()
 const yt = (sdk as any)?.pageData?.('youtube')
 const settings = sdk?.settings?.()
 const data = sdk?.instanceData?.()
 const state = data?.live('state', () => ({ url: HOME, mode: 'feed' as Mode, page: 'feed' as Page, filter: 'all' as Filter, aisle: null as string | null, picked: [] as string[], sortBy: 'latest' as SortBy, tiles: true, watchLayout: null as unknown, watchLayouts: null as unknown, sizesTold: [] as string[], ribbon: 'banner' as RibbonLook, ribbonPicture: null as RibbonPicture | null, ribbonChannel: null as string | null, barFolded: false, compact: null as unknown }))
 
-/** 0.7.0: the header ribbon's look (per copy), and your own picture for it (a persistent picture GEM Shell made) */
-type RibbonLook = 'banner' | 'picture' | 'theme' | 'off'
+/** 0.7.0: your own picture for the header ribbon (a persistent picture GEM Shell made); its look: core/pages.ts */
 type RibbonPicture = { assetId: string; url: string }
-/** 0.4.0: GEM YT's pages (the GEM parts), and Standard mode (YouTube's own site). 1.0 (0.10.0): the racks are gone. */
-type Page = 'feed' | 'creators' | 'discover'
-/** 0.9.0: 'channel', a channel's videos (from a page: not kept, ‹ goes back to it) */
-type Mode = Page | 'standard' | 'channel'
+/** 0.4.0: GEM YT's pages and Standard mode (their types: core/pages.ts) */
 const PAGES: Array<{ value: Page; label: string; title: string }> = [
   // 1.0, part 2: Feed first (what's new for you)
   { value: 'feed', label: '☰ Feed', title: 'What’s new: since you were here, the latest from your channels, You may like' },
@@ -70,9 +71,6 @@ const PAGES: Array<{ value: Page; label: string; title: string }> = [
 const isPage = (v: unknown): v is Page => v === 'feed' || v === 'creators' || v === 'discover'
 /** The page shown last (Standard mode's way back). */
 const lastPage = ref<Page>('feed')
-/** 0.3.7: the channels' order (per copy). */
-type SortBy = 'latest' | 'name' | 'subsDown' | 'subsUp' | 'rate'
-type Filter = 'all' | 'active' | 'overdue' | 'quiet' | 'dead' | 'gems' | 'rising' | 'big' | 'unknown' | 'encouraged' | `topic:${string}`
 const mode = ref<Mode>('feed')
 
 // ── Standard mode (0.1) ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -205,9 +203,9 @@ const currentUrl = ref('')
 // 0.5.1: a watch page by its address, or by what the page itself says (its v= parameter, asked once a second): YouTube
 // moves to a video without a new page, and older GEM Shells didn't tell the widget its address then
 /** 0.16.0: GEM YT in the sidebar: the watch page as a compact player (plan-2026-11-25-gem-yt-compact.md) */
-const compactPlayer = computed(() => props.placement?.context === 'sidebar')
+const compactPlayer = computed(() => gemCtx.place === 'sidebar')
 /** 0.18.0: in the toolbar, a strip (the page plays out of view; ▣ / ☰ open a panel with the video or the list) */
-const inToolbar = computed(() => props.placement?.context === 'toolbar')
+const inToolbar = computed(() => gemCtx.place === 'toolbar')
 const showTiles = computed(() => !inToolbar.value && tilesOn.value && mode.value === 'standard' && (isWatchUrl(currentUrl.value) || !!nowInfo.value.videoId))
 let regionsShown = false
 async function placeRegions(place: Record<string, { x: number; y: number; width: number; height: number }>) {
@@ -1412,9 +1410,9 @@ const ribbonChannel = ref<string | null>(null)
 const RIBBON = { width: 1600, height: 265 }
 const rootEl = ref<HTMLElement | null>(null)
 const rootH = ref(1000)
+const rootW = ref(0)
 // 2026-12-03: GEM Shell's observeSize (with the widget's box, at the pace the page can take while it resizes); was its
 // own ResizeObserver. The layout for the widget's size changes when a resize ends (GEM Shell's settled box), not mid-drag.
-const gemCtx = useGemContext()
 function fitSizeLayout() {
   const el = rootEl.value
   // 0.11.0: the layout for the widget's size (not before it's measured)
@@ -1424,6 +1422,7 @@ function fitSizeLayout() {
 }
 observeSize(rootEl, (_s, el) => {
   rootH.value = (el as HTMLElement).clientHeight
+  rootW.value = (el as HTMLElement).clientWidth
   if (!gemCtx.settled.width) fitSizeLayout()        // outside GEM Shell (a preview): at once
 })
 watch(() => [gemCtx.settled.width, gemCtx.settled.height], () => nextTick(fitSizeLayout))
@@ -1549,6 +1548,25 @@ onMounted(async () => {
   void readEncouraged()
 })
 
+// ── 0.25.0: the bar (parts/Bar.vue) shows what's here (parts/barState.ts) ─────────────────────────────────────────────────
+/** The bar's groups fill their rows in a narrow widget (its settled width; outside GEM Shell, as measured) */
+const narrow = computed(() => { const w = gemCtx.settled.width || rootW.value; return w > 0 && w <= 760 })
+/** The page's moves (the surface is made later and isn't reactive: asked when clicked) */
+const page = {
+  back: () => { surface?.back() },
+  forward: () => { surface?.forward() },
+  reload: () => { surface?.reload() },
+  mute: (on: boolean) => { surface?.mute?.(on) },
+}
+provide(GEM_YT_BAR, {
+  PAGES, SORTS, FILTERS, hasPages: !!yt, narrow, mode, showStandard, showPage, showPages,
+  page, home, sound, shield, showBlocking, mobile, tilesOn, toggleTiles,
+  scanInfo, channelBackLabel, closeChannel, channels, byName, loading, stocking,
+  tags, tagId, currentTag, picked, naming, nameDraft, nameInput, confirmingDelete, setTag, startNaming, commitName, deleteTag,
+  tagSuggestions, savePick, setPicked, sortBy, setSort, toStart, filter, setFilter, filterCounts, filterLabel, topicChoices,
+  hiddenHere, showEverything, query, hasMenu, openChannelList, jump, ribbonLook, setRibbon, reloadHere,
+} satisfies GemYtBar)
+
 onBeforeUnmount(() => {
   scanOff?.(); scanOff = null
   closePanel()
@@ -1573,142 +1591,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="rootEl" class="gem-yt" :class="{ 'in-sidebar': props.placement?.context === 'sidebar', 'in-toolbar': inToolbar }">
+  <div ref="rootEl" class="gem-yt" :class="{ 'in-sidebar': compactPlayer, 'in-toolbar': inToolbar }">
     <!-- 0.18.0: the toolbar's strip (everything else is hidden there; the frame stays, 1 px) -->
     <ToolbarStrip v-if="inToolbar" :title="stripTitle" :avatar="stripAvatar" :initial="stripInitial" :watching="watchingVideo"
                   :playing="!!media?.playing" :muted="sound.muted" :can-next="!!nextUrl" :can-media="canMedia" :panel="panelView"
                   @toggle="toggleMedia" @next="playNext" @mute="toggleMute" @expand="openPanel" />
-    <div v-show="!barHidden" class="bar" :class="{ std: mode === 'standard' }">
-      <template v-if="mode === 'standard'">
-        <!-- 0.19.0: the standard bar restyled: the page's moves in one group, then chips -->
-        <div class="seg" role="group" aria-label="Page">
-          <button v-gex-tooltip="'Back'" @click="surface?.back()">‹</button>
-          <button v-gex-tooltip="'Forward'" @click="surface?.forward()">›</button>
-          <button v-gex-tooltip="'Reload'" @click="surface?.reload()">⟳</button>
-          <button v-gex-tooltip="'YouTube’s home'" @click="home">⌂</button>
-        </div>
-        <span class="spacer"></span>
-        <span v-if="mobile" class="badge" v-gex-tooltip="{ content: 'YouTube’s mobile site', detail: 'The widget is narrow. Settings: always desktop' }">📱</span>
-        <button v-if="sound.playing || sound.muted" class="chip" @click="surface?.mute?.(!sound.muted)"
-                v-gex-tooltip="sound.muted ? 'Sound off: turn it on' : 'Playing: turn the sound off'">{{ sound.muted ? '🔇' : '🔊' }}</button>
-        <button v-if="shield" class="chip shield" :class="{ off: !shield.on }" @click="showBlocking"
-                v-gex-tooltip="shield.on ? `${shield.page} ads and trackers blocked on this page` : 'Ad blocking is off here'">
-          🛡 {{ shield.on ? shield.page : 'off' }}
-        </button>
-        <button class="chip" :class="{ on: tilesOn }" @click="toggleTiles"
-                v-gex-tooltip="tilesOn ? { content: 'Videos in tiles', detail: 'The video, Up next, the comments, the channel. Click for YouTube’s whole page' } : { content: 'YouTube’s whole page', detail: 'Click for videos in tiles' }">▤ Tiles</button>
-        <button v-if="yt" class="chip mode" @click="showPages" v-gex-tooltip="{ content: 'GEM YT', detail: 'Your channels: Feed, Creators, Discover' }">▦ GEM YT</button>
-      </template>
-      <template v-else>
-        <!-- 0.4.0: GEM YT's pages -->
-        <div class="grp pages" role="tablist" aria-label="Page">
-          <span class="grp-label">Page</span>
-          <button v-for="p in PAGES" :key="p.value" class="btn page-btn" :class="{ on: mode === p.value }" role="tab"
-                  :aria-selected="mode === p.value" :title="p.title" @click="mode === p.value ? undefined : showPage(p.value)">{{ p.label }}</button>
-        </div>
-        <!-- GEM Shell reading your channels once (a job: its card, with Pause and Stop, is in the operations tray while GEM YT isn't on screen) -->
-        <span v-if="scanInfo?.running" class="scan-chip" role="status"
-              v-gex-tooltip="{ content: 'Scanning your channels', detail: 'GEM Shell reads each channel once (videos, tags, banner), slowly, even with GEM YT closed. Pause or stop it in the operations tray.' }">
-          <span class="scan-dot" aria-hidden="true"></span>{{ scanInfo.done }} / {{ scanInfo.total }}
-        </span>
-        <!-- 0.3.6: the bar in labelled groups: Tag (which channels; 0.4.0: the aisles are tags), Show (which of them), the search, Channels (the list) -->
-        <button v-if="mode === 'channel'" class="btn" :title="channelBackLabel" @click="closeChannel">‹ {{ channelBackLabel }}</button>
-        <template v-if="mode !== 'discover' && mode !== 'channel'">
-        <div v-if="channels.length" class="grp" role="group" aria-label="Tag">
-          <span class="grp-label">Tag</span>
-          <label class="glu-picker pick" title="Your tags: your channels grouped your way">
-            <span>▤</span>
-            <select :value="tagId ?? (picked.length ? '__picked' : '')" @change="setTag">
-              <option value="">Every channel ({{ channels.length }})</option>
-              <option v-if="picked.length && !tagId" value="__picked">Picked channels ({{ picked.length }})</option>
-              <option v-for="a in tags.aisles" :key="a.id" :value="a.id">{{ a.name }} ({{ a.channels.length }})</option>
-              <optgroup v-if="tagSuggestions.length" label="Your creators’ own tags">
-                <option v-for="t in tagSuggestions" :key="t.term" :value="`topic:${t.term}`">{{ t.term }} ({{ t.channels.length }})</option>
-              </optgroup>
-              <option value="__new">+ New tag…</option>
-            </select>
-          </label>
-          <template v-if="naming">
-            <input ref="nameInput" v-model="nameDraft" class="tag-name" maxlength="40"
-                   :placeholder="naming.mode === 'rename' ? 'The tag’s name' : 'New tag’s name'"
-                   @keydown.enter.prevent="commitName" @keydown.esc.prevent="naming = null" />
-            <button class="btn icon" title="Done" @click="commitName">✓</button>
-            <button class="btn icon" title="Cancel" @click="naming = null">✕</button>
-          </template>
-          <template v-else-if="currentTag">
-            <button class="btn icon" title="Rename this tag" @click="startNaming({ mode: 'rename' })">✎</button>
-            <button v-if="!confirmingDelete" class="btn icon" title="Delete this tag (you still follow its channels)" @click="confirmingDelete = true">🗑</button>
-            <template v-else>
-              <span class="hint">Delete “{{ currentTag.name }}”?</span>
-              <button class="btn danger" @click="deleteTag">Delete</button>
-              <button class="btn" @click="confirmingDelete = false">Keep</button>
-            </template>
-          </template>
-          <template v-else-if="picked.length">
-            <button class="btn" title="Keep the picked channels as a tag" @click="savePick">Save as tag</button>
-            <button class="btn icon" title="Clear the pick: every channel again" @click="setPicked([])">✕</button>
-          </template>
-        </div>
-        <template v-if="mode !== 'feed'">
-        <div v-if="channels.length" class="grp" role="group" aria-label="Order">
-          <span class="grp-label">Order</span>
-          <label class="glu-picker pick" title="The order of your channels">
-            <span>⇅</span>
-            <select :value="sortBy" @change="setSort">
-              <option v-for="o in SORTS" :key="o.value" :value="o.value">{{ o.label }}</option>
-            </select>
-          </label>
-          <button class="btn icon" title="Back to the start" @click="toStart">⇤</button>
-        </div>
-        <div v-if="channels.length" class="grp" role="group" aria-label="Show">
-          <span class="grp-label">Show</span>
-          <label class="glu-picker pick" title="Which of your channels the page shows (and the list)">
-            <span>⚲</span>
-            <select :value="filter" @change="setFilter">
-              <option v-for="f in FILTERS" :key="f.value" :value="f.value">{{ f.label }} ({{ filterCounts.get(f.value) ?? 0 }})</option>
-              <option v-if="filter.startsWith('topic:') && !topicChoices.some(t => t.value === filter)" :value="filter">{{ filterLabel(filter) }} (0)</option>
-            </select>
-          </label>
-          <template v-if="hiddenHere">
-            <span class="hint">{{ hiddenHere }} hidden</span>
-            <button class="btn" title="Clear the filter and the search" @click="showEverything">Show all</button>
-          </template>
-        </div>
-        <span v-if="channels.length" class="search-wrap">
-          <input v-model="query" class="search" type="search" placeholder="⌕  Search your channels"
-                 title="Names, descriptions, keywords and the titles of the videos known" />
-        </span>
-        <span v-else class="spacer"></span>
-        <div v-if="channels.length" class="grp" role="group" aria-label="Channels">
-          <span class="grp-label">Channels</span>
-          <button v-if="hasMenu" class="btn list-btn"
-                  :title="currentTag ? `Your channels: check them to put them in “${currentTag.name}”` : 'Your channels: go to one, or check some to show only those'"
-                  @click="openChannelList">
-            ▦ {{ currentTag ? 'Edit the tag' : picked.length ? `Picked (${picked.length})` : 'Go to or pick' }} ▾
-          </button>
-          <label v-else class="glu-picker pick" title="Open a channel’s videos">
-            <span>▦</span>
-            <select :value="''" @change="jump">
-              <option value="" disabled>Go to…</option>
-              <option v-for="c in byName" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-          </label>
-        </div>
-        </template>
-        <span v-else class="spacer"></span>
-        </template>
-        <span v-else class="spacer"></span>
-        <span v-if="loading || stocking" class="hint">Reading…</span>
-        <button v-if="ribbonLook === 'off'" class="btn icon" title="Show the ribbon (your picture, the creator’s banner, the plaque)" @click="setRibbon('banner')">▭</button>
-        <button class="btn icon" @click="reloadHere"
-                :disabled="loading || stocking" title="Read YouTube again">⟳</button>
-        <button class="btn mode-btn" @click="showStandard()" title="Standard mode: YouTube’s own pages">▶ YouTube</button>
-      </template>
-    </div>
+    <!-- 0.25.0: the bar (parts/Bar.vue) -->
+    <Bar v-show="!barHidden" />
     <div v-if="status && mode === 'standard'" class="status">{{ status }}</div>
 
     <!-- 0.4.0: the GEM parts -->
-    <div v-if="mode === 'creators' || mode === 'discover' || mode === 'feed' || mode === 'channel'" class="page">
+    <div v-if="mode === 'creators' || mode === 'discover' || mode === 'feed' || mode === 'channel'" class="page" data-gem-skin="pages">
       <Ribbon v-if="ribbonShown && mode !== 'channel'" :look="ribbonLook === 'off' ? 'theme' : ribbonLook" :image="ribbonImage" :credit="ribbonOwner?.name"
               :channels="channels.length" :encouraged="encouragedCount" @menu="ribbonMenu" />
       <div v-if="problem" class="note">
@@ -1747,67 +1640,65 @@ onBeforeUnmount(() => {
 .gem-yt.in-toolbar { height: 100%; }
 .gem-yt.in-toolbar > :not(.tb-strip):not(.frame) { display: none !important; }
 .gem-yt.in-toolbar > .frame { position: absolute !important; left: 0; top: 0; width: 1px !important; height: 1px !important; overflow: hidden; opacity: 0; pointer-events: none; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 6px; flex: 0 0 auto; }
-.bar button { min-width: 2em; }
-/* 0.3.6: the bar's groups (a box, a small label) and its buttons in the racks' look */
-.grp { position: relative; display: flex; align-items: center; gap: 4px; padding: 13px 5px 4px; border: 1px solid #ffffff1f; border-radius: 8px; background: #ffffff08; }
-.grp-label { position: absolute; top: 2px; left: 8px; color: #9ea2aa; font: 700 8px/1.2 "Segoe UI", system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; pointer-events: none; }
-.search-wrap { display: flex; flex: 1 1 auto; justify-content: center; min-width: 160px; }
-.search-wrap .search { width: min(420px, 100%); height: 30px; font-size: 12px; border-radius: 15px; padding: 0 14px; }
-/* 0.11.1: a narrow widget: the bar's groups fill their rows (justified), their pickers and buttons stretch */
-.bar { container-type: inline-size; }
-@container (max-width: 760px) {
-  .bar > .grp, .bar > .search-wrap { flex: 1 1 auto; }
-  .bar > .grp > .pick, .bar > .grp > .list-btn { flex: 1 1 auto; }
-  .bar > .grp > .pick select { flex: 1 1 auto; min-width: 0; }
-  .bar > .grp.pages > .page-btn { flex: 1 1 0; }
-  .bar > .search-wrap .search { width: 100%; }
-}
-.btn { height: 26px; padding: 0 10px; border: 1px solid #ffffff2e; border-radius: 6px; color: #e9eaee; background: #0b1117c9; font-size: 11px; cursor: pointer; white-space: nowrap; }
-.btn:hover:not(:disabled) { border-color: #ffffff55; background: #18212b; }
-.btn:disabled { opacity: .45; cursor: default; }
-.btn.icon { min-width: 26px; padding: 0 6px; }
-.btn.danger { border-color: #d9484888; color: #ffb4b4; }
-.mode-btn { border-color: color-mix(in srgb, var(--glu-accent, #ff4545) 55%, transparent); }
-.pick { height: 26px; min-width: 120px; }
-/* 0.2.4: the bar is outside the skinned surface (no --glu-* colours there): the list's own, dark */
-.pick select { color: #f1f1f3; color-scheme: dark; }
-/* 0.3.3: naming a tag */
-.search { width: 150px; height: 24px; padding: 0 7px; border: 1px solid #ffffff30; border-radius: 4px; color: #f1f1f3; background: #15161a; font-size: 11px; }
-.list-btn { height: 26px; padding: 0 9px; white-space: nowrap; }
-.tag-name { width: 150px; height: 24px; padding: 0 6px; border: 1px solid #ffffff30; border-radius: 4px; color: #f1f1f3; background: #15161a; font-size: 11px; }
-.pick option { color: #f1f1f3; background: #1b1c21; }
-.hint { font-size: 11px; opacity: .7; padding: 0 4px; }
-.spacer { flex: 1 1 auto; }
-.badge { opacity: 0.7; padding: 0 2px; }
+/* The status line (Standard mode) and the page's frame */
 .status { font-size: 12px; padding: 2px 6px; opacity: 0.8; flex: 0 0 auto; }
 .frame { flex: 1 1 auto; min-height: 0; position: relative; }
-.bar button.on { border-color: var(--glu-accent, #ff4545); }
-/* 0.19.0: the standard bar: a segmented group for the page's moves, chips for the rest */
-.bar.std { gap: 6px; padding: 6px 8px; }
-.bar.std .seg { display: flex; height: 28px; overflow: hidden; border: 1px solid #ffffff24; border-radius: 8px; background: #0b1117d9; }
-.bar.std .seg button { width: 30px; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; color: #e9eaee; background: transparent; font-size: 15px; line-height: 1; cursor: pointer; }
-.bar.std .seg button + button { border-left: 1px solid #ffffff14; }
-.bar.std .seg button:hover { background: #ffffff14; }
-.bar.std .seg button:active { background: #ffffff22; }
-.bar.std .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-width: 0; padding: 0 11px; border: 1px solid #ffffff24; border-radius: 14px;
-  color: #e9eaee; background: #0b1117d9; font: 600 11px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; white-space: nowrap; cursor: pointer; }
-.bar.std .chip:hover { border-color: #ffffff4d; background: #18212b; }
-.bar.std .chip.on { border-color: color-mix(in srgb, var(--glu-accent, #ff4545) 70%, transparent); color: #fff; background: color-mix(in srgb, var(--glu-accent, #ff4545) 28%, #0b1117); }
-.bar.std .chip.mode { border-color: color-mix(in srgb, var(--glu-accent, #ff4545) 45%, transparent); }
-.bar.std .chip.shield { font-variant-numeric: tabular-nums; }
-.scan-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 1px solid #ffffff24; border-radius: 12px;
-  color: var(--gex-fg-muted, #a6a9b1); font: 600 11px/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.scan-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--glu-accent, #ff4545); animation: scan-pulse 1.6s ease-in-out infinite; }
-@keyframes scan-pulse { 50% { opacity: .3; } }
 /* 0.4.0: a GEM part's page; the page switch */
 .page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .page > * { flex: 1 1 auto; min-height: 0; }
 .page > .note { flex: 0 0 auto; }
 .page > .ribbon { flex: 0 0 auto; }
-.page-btn.on { border-color: var(--glu-accent, #ff4545); color: #fff; background: color-mix(in srgb, var(--glu-accent, #ff4545) 30%, #0b1117); }
-.shield { min-width: 3.5em; font-variant-numeric: tabular-nums; }
-.shield.off { opacity: 0.6; }
 .note { display: grid; gap: 10px; justify-items: center; max-width: 420px; margin: 18% auto 0; text-align: center; }
 .note p { margin: 0; }
+</style>
+
+<style skin>
+/* 0.25.0 (2026-12-04; GEM Shell's claude/gem-yt-conversion-design.md): GEM YT's look, its default skin. This step: the
+   bar (parts/Bar.vue): Standard mode's page moves and chips, GEM YT mode's groups and page tabs, the small buttons, the
+   scan chip. Its colours are the theme's, accent included (they were written for a dark page with YouTube's red). Its
+   text buttons, lists and fields are GEM Shell's controls. The pages, the ribbon and the tiles come next. */
+@colours yt "GEM YT" {
+    text "Text": theme(fg);
+    muted "Quiet text": theme(muted);
+    chip "Chips and buttons": fill theme(surface2);
+    line "Lines": decor theme(border);
+    accent "Accent": control theme(accent);
+    danger "Delete": theme(danger);
+}
+
+@slot bar "The bar";
+@slot group "Bar groups (Page, Tag, Show…)";
+@slot group-label "Bar group labels";
+@slot seg "Back, forward, reload, home";
+@slot seg-button "Back, forward, reload, home: a button";
+@slot chip "Chips (sound, shield, Tiles…)" states(on "On", off "Off", mode "Switches to GEM YT");
+@slot page-tab "Pages (Feed, Creators, Discover)";
+@slot icon-button "Small buttons";
+@slot danger-button "Delete a tag";
+@slot scan "Scanning your channels";
+/* Not converted yet (the next steps): the pages and the player keep their own buttons, lists and fields */
+@slot pages "GEM YT's pages" controls(own);
+@slot player "The player: tiles, strip, panel" controls(own);
+
+bar { color: var(--my-text); }
+group { border: 1px solid mix(var(--my-line) 70%, transparent); border-radius: 8px; background-color: mix(var(--my-text) 3%, transparent); }
+group-label { color: var(--my-muted); }
+seg { border: 1px solid mix(var(--my-line) 80%, transparent); border-radius: 8px; background-color: var(--my-chip); }
+seg-button { color: var(--my-text); }
+seg-button:hover { background-color: mix(var(--my-text) 8%, transparent); }
+seg-button:active { background-color: mix(var(--my-text) 14%, transparent); }
+chip { color: var(--my-text); border: 1px solid mix(var(--my-line) 80%, transparent); border-radius: 14px; background-color: var(--my-chip); }
+chip:hover { border-color: var(--my-line); background-color: mix(var(--my-text) 6%, var(--my-chip)); }
+chip:on { border-color: mix(var(--my-accent) 70%, transparent); background-color: mix(var(--my-accent) 28%, var(--my-chip)); }
+chip:mode { border-color: mix(var(--my-accent) 45%, transparent); }
+chip:off { opacity: 60%; }
+page-tab { color: var(--my-text); border: 1px solid mix(var(--my-line) 80%, transparent); border-radius: 6px; background-color: var(--my-chip); }
+page-tab:hover { border-color: var(--my-line); background-color: mix(var(--my-text) 6%, var(--my-chip)); }
+page-tab:selected { border-color: var(--my-accent); background-color: mix(var(--my-accent) 30%, var(--my-chip)); }
+icon-button { color: var(--my-text); border: 1px solid mix(var(--my-line) 80%, transparent); border-radius: 6px; background-color: var(--my-chip); }
+icon-button:hover { border-color: var(--my-line); background-color: mix(var(--my-text) 6%, var(--my-chip)); }
+icon-button:disabled { opacity: 45%; }
+danger-button { color: var(--my-danger); border: 1px solid mix(var(--my-danger) 55%, transparent); border-radius: 6px; background-color: var(--my-chip); }
+danger-button:hover { background-color: mix(var(--my-danger) 14%, var(--my-chip)); }
+scan { color: var(--my-muted); border: 1px solid mix(var(--my-line) 80%, transparent); border-radius: 12px; }
 </style>

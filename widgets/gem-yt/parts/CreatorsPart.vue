@@ -88,7 +88,7 @@ onBeforeUnmount(() => { menu?.close() })
 </script>
 
 <template>
-  <div ref="scrollEl" class="creators" role="list" aria-label="Your creators">
+  <div data-gem-skin="pages" ref="scrollEl" class="creators" role="list" aria-label="Your creators">
     <p v-if="!cards.length" class="empty">{{ empty ?? 'No channel here.' }}</p>
     <div class="content" :style="rootStyle">
       <div :ref="bindRows" class="cells" :style="cellsStyle">

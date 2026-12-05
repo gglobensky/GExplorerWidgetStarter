@@ -47,7 +47,7 @@ const GEM_UNDER = 10_000
 </script>
 
 <template>
-  <div class="discover" :style="{ padding: `${gap}px` }">
+  <div data-gem-skin="pages" class="discover" :style="{ padding: `${gap}px` }">
     <div class="intro">
       <p>
         Channels you don’t follow yet: the ones your channels feature, and the ones YouTube keeps suggesting on your
