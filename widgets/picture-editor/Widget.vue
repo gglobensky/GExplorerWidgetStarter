@@ -20,39 +20,39 @@
 -->
 <template>
     <section ref="rootEl" class="pe" tabindex="-1" aria-label="Picture editor" @keydown="onKey" @keyup="onKeyUp">
-        <header class="pe-bar">
+        <header class="pe-bar" data-gem-skin="frame">
             <div class="pe-group" role="group" aria-label="Tools">
-                <button v-for="t in TOOLS" :key="t.id" class="pe-tool" type="button"
+                <button v-for="t in TOOLS" :key="t.id" class="pe-tool" data-gem-skin="tool" type="button"
                         v-gex-command="{ id: t.cmd, content: t.label }"
                         :aria-label="t.label" :aria-pressed="tool === t.id">{{ t.icon }}</button>
-                <button class="pe-tool" type="button" v-gex-tooltip="'Move the picture (or hold Space)'" aria-label="Move"
+                <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-tooltip="'Move the picture (or hold Space)'" aria-label="Move"
                         :aria-pressed="tool === 'hand'" @click="tool = 'hand'">✋</button>
             </div>
             <div class="pe-group" role="group" aria-label="Colour">
-                <button v-for="c in COLORS" :key="c" class="pe-swatch" type="button" :style="{ '--c': c }"
+                <button v-for="c in COLORS" :key="c" class="pe-swatch" data-gem-skin="swatch" type="button" :style="{ '--c': c }"
                         :aria-label="`Colour ${c}`" :aria-pressed="color === c" v-gex-tooltip="'Colour'" @click="color = c"></button>
                 <label class="pe-custom" v-gex-tooltip="'Another colour'">
                     <input type="color" :value="color" aria-label="Another colour" @input="color = ($event.target as HTMLInputElement).value" />
                 </label>
             </div>
             <div class="pe-group" role="group" aria-label="Size">
-                <button v-for="(s, i) in SIZES" :key="s.id" class="pe-size" type="button" :aria-pressed="size === i"
+                <button v-for="(s, i) in SIZES" :key="s.id" class="pe-size" data-gem-skin="tool" type="button" :aria-pressed="size === i"
                         v-gex-tooltip="s.label" :aria-label="s.label" @click="size = i">{{ s.id }}</button>
             </div>
             <div class="pe-group" role="group" aria-label="History">
-                <button class="pe-tool" type="button" v-gex-command="'undo'" aria-label="Undo" :disabled="!undoStack.length">↶</button>
-                <button class="pe-tool" type="button" v-gex-command="'redo'" aria-label="Redo" :disabled="!redoStack.length">↷</button>
+                <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-command="'undo'" aria-label="Undo" :disabled="!undoStack.length">↶</button>
+                <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-command="'redo'" aria-label="Redo" :disabled="!redoStack.length">↷</button>
                 <button v-if="crop" class="pe-btn" type="button" v-gex-tooltip="'Keep the whole picture'" @click="clearCrop">No crop</button>
             </div>
             <span class="pe-sp"></span>
             <div class="pe-group" role="group" aria-label="Zoom">
-                <button class="pe-tool" type="button" v-gex-tooltip="'Zoom out (-)'" aria-label="Zoom out" @click="zoomBy(1 / 1.25)">−</button>
-                <button class="pe-zl" type="button" v-gex-tooltip="fitted ? 'Actual size' : 'Fit to the window (0)'" @click="toggleFit">{{ fitted ? 'Fit' : Math.round(scale * 100) + '%' }}</button>
-                <button class="pe-tool" type="button" v-gex-tooltip="'Zoom in (+)'" aria-label="Zoom in" @click="zoomBy(1.25)">＋</button>
+                <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-tooltip="'Zoom out (-)'" aria-label="Zoom out" @click="zoomBy(1 / 1.25)">−</button>
+                <button class="pe-zl" data-gem-skin="tool" type="button" v-gex-tooltip="fitted ? 'Actual size' : 'Fit to the window (0)'" @click="toggleFit">{{ fitted ? 'Fit' : Math.round(scale * 100) + '%' }}</button>
+                <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-tooltip="'Zoom in (+)'" aria-label="Zoom in" @click="zoomBy(1.25)">＋</button>
             </div>
             <div class="pe-group" role="group" aria-label="Picture">
                 <button class="pe-btn" type="button" v-gex-command="{ id: 'copy', content: 'Copy' }" :disabled="!ready || !!busy">Copy</button>
-                <button class="pe-btn pe-btn--primary" type="button"
+                <button class="pe-btn" data-gem-control="button-primary" type="button"
                         v-gex-tooltip="isShot ? 'Save the screenshot as a file (Ctrl+S)' : 'Save your changes: over the original, or a copy (Ctrl+S)'"
                         :disabled="!ready || !!busy || (!dirty && !isShot)" @click="onSaveClick">{{ isShot ? 'Save as…' : 'Save' }}</button>
                 <button class="pe-btn" type="button" v-gex-tooltip="'Drop the changes and close'" :disabled="!!busy" @click="onDiscardClick">Discard</button>
@@ -61,10 +61,10 @@
 
         <div class="pe-main">
         <div v-if="problem" class="pe-msg" role="alert">{{ problem }}</div>
-        <div v-else ref="stageEl" class="pe-stage" :class="[`pe-tool-${tool}`, { panning: tool === 'hand' || spaceDown, moving: !!pan }]"
+        <div v-else ref="stageEl" class="pe-stage" data-gem-skin="stage" :class="[`pe-tool-${tool}`, { panning: tool === 'hand' || spaceDown, moving: !!pan }]"
              @wheel="onWheel" @pointerdown="onDown" @contextmenu.prevent>
             <div class="pe-canvas" :style="{ width: cw + 'px', height: ch + 'px' }">
-                <div v-if="ready" ref="picEl" class="pe-pic" :style="{ left: PAD + 'px', top: PAD + 'px', width: iw + 'px', height: ih + 'px' }">
+                <div v-if="ready" ref="picEl" class="pe-pic" data-gem-skin="picture" :style="{ left: PAD + 'px', top: PAD + 'px', width: iw + 'px', height: ih + 'px' }">
                     <img :src="src" alt="" draggable="false" />
                     <svg ref="svgEl" class="pe-ink" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none"></svg>
                     <svg ref="zonesEl" class="pe-zones" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -78,17 +78,17 @@
             </div>
         </div>
 
-        <aside v-if="textOpen && !problem" class="pe-text" aria-label="Text in the picture">
+        <aside v-if="textOpen && !problem" class="pe-text" data-gem-skin="frame" aria-label="Text in the picture">
             <div class="pe-row">
                 <strong>Text</strong>
                 <span class="pe-sp"></span>
-                <button class="pe-tool" type="button" v-gex-tooltip="'Close the text panel (the text stays)'" aria-label="Close the text panel" @click="closeText">✕</button>
+                <button class="pe-close" type="button" v-gex-tooltip="'Close the text panel (the text stays)'" aria-label="Close the text panel" @click="closeText">✕</button>
             </div>
             <p class="pe-hint">{{ zoneCount
                 ? `${zoneCount} zone${zoneCount === 1 ? '' : 's'}: read in their numbered order. Right-click a zone to remove it.`
                 : 'With Read text, drag zones over the text to read parts of it, or read the whole picture.' }}</p>
             <div class="pe-row">
-                <button class="pe-btn pe-btn--primary" type="button" :disabled="!ready || !!busy" @click="readText">{{ readLabel }}</button>
+                <button class="pe-btn" data-gem-control="button-primary" type="button" :disabled="!ready || !!busy" @click="readText">{{ readLabel }}</button>
                 <button v-if="zoneCount" class="pe-btn" type="button" :disabled="!!busy" @click="clearZones">Clear zones</button>
             </div>
             <label class="pe-lang">
@@ -114,7 +114,7 @@
             <span v-if="crop">· kept: {{ Math.round(crop.width) }} × {{ Math.round(crop.height) }} px</span>
             <span class="pe-sp"></span>
             <span v-if="busy">{{ busy }}</span>
-            <span v-else-if="dirty" class="pe-dirty">Unsaved changes</span>
+            <span v-else-if="dirty" class="pe-dirty" data-gem-skin="dirty">Unsaved changes</span>
         </footer>
     </section>
 </template>
@@ -724,8 +724,8 @@ defineExpose({ onCommand })
         height: 100%;
         min-height: 0;
         outline: none;
-        color: var(--gex-fg, #e8e8e8);
-        background: var(--gex-bg, #151515);
+        color: var(--my-text);
+        background: var(--my-surface);
         font-size: 12px;
     }
     .pe-bar {
@@ -734,40 +734,32 @@ defineExpose({ onCommand })
         align-items: center;
         gap: 6px 10px;
         padding: 6px 8px;
-        border-bottom: 1px solid var(--gex-border, #333);
-        background: var(--gex-surface, #1d1d1d);
+        border-bottom: 1px solid var(--my-line);
     }
     .pe-group { display: flex; align-items: center; gap: 2px; }
     .pe-sp { flex: 1 1 auto; }
-    .pe-tool, .pe-size, .pe-zl, .pe-btn {
+    /* 0.4.0: the tools' look is the skin's (tool); the text buttons are GEM Shell's (their size only here) */
+    .pe-tool, .pe-size, .pe-zl {
+        appearance: none;
         min-width: 28px;
         height: 26px;
         padding: 0 6px;
-        border: 1px solid transparent;
-        border-radius: 4px;
-        background: transparent;
-        color: inherit;
+        background: none;
         font: inherit;
         font-size: 14px;
         cursor: pointer;
     }
-    .pe-size, .pe-zl, .pe-btn { font-size: 12px; }
-    .pe-btn { border-color: var(--gex-border, #444); padding: 0 10px; }
-    .pe-btn--primary:not(:disabled) { border-color: var(--gex-accent, #3b82f6); background: var(--gex-accent, #3b82f6); color: #fff; }
-    .pe-tool:hover:not(:disabled), .pe-size:hover, .pe-zl:hover, .pe-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
-    .pe-tool[aria-pressed="true"], .pe-size[aria-pressed="true"] { border-color: var(--gex-accent, #3b82f6); background: rgba(59, 130, 246, .18); }
-    button:disabled { opacity: .4; cursor: default; }
+    .pe-size, .pe-zl { font-size: 12px; }
+    .pe-btn { height: 26px; font-size: 12px; }
+    button:disabled { cursor: default; }
     .pe-swatch {
         width: 18px;
         height: 18px;
         margin: 0 1px;
         padding: 0;
-        border: 2px solid rgba(255, 255, 255, .25);
-        border-radius: 50%;
-        background: var(--c);
+        background: var(--c);   /* its colour: the widget's (data), its ring the skin's */
         cursor: pointer;
     }
-    .pe-swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--gex-accent, #3b82f6); }
     .pe-custom { display: inline-flex; width: 22px; height: 22px; overflow: hidden; border-radius: 50%; cursor: pointer; }
     .pe-custom input { width: 34px; height: 34px; margin: -6px; padding: 0; border: 0; cursor: pointer; }
     .pe-main { display: flex; flex: 1 1 auto; min-height: 0; }
@@ -776,7 +768,6 @@ defineExpose({ onCommand })
         flex: 1 1 auto;
         min-height: 0;
         overflow: auto;
-        background: repeating-conic-gradient(#2a2a2a 0% 25%, #222 0% 50%) 50% / 16px 16px;
         cursor: crosshair;
         touch-action: none;
     }
@@ -785,7 +776,7 @@ defineExpose({ onCommand })
     .pe-stage.panning { cursor: grab; }
     .pe-stage.moving { cursor: grabbing; }
     .pe-canvas { position: relative; }
-    .pe-pic { position: absolute; box-shadow: 0 4px 24px rgba(0, 0, 0, .5); }
+    .pe-pic { position: absolute; }
     .pe-pic img, .pe-pic svg {
         position: absolute;
         inset: 0;
@@ -804,36 +795,19 @@ defineExpose({ onCommand })
         flex: 0 0 300px;
         min-width: 220px;
         padding: 8px 10px;
-        border-left: 1px solid var(--gex-border, #333);
-        background: var(--gex-surface, #1d1d1d);
+        border-left: 1px solid var(--my-line);
         overflow: auto;
     }
     .pe-row { display: flex; align-items: center; gap: 6px; }
     .pe-row--wrap { flex-wrap: wrap; }
     .pe-hint { margin: 0; opacity: .75; line-height: 1.4; }
     .pe-lang { display: flex; align-items: center; gap: 6px; }
-    .pe-lang select {
-        flex: 1 1 auto;
-        min-width: 0;
-        height: 26px;
-        border: 1px solid var(--gex-border, #444);
-        border-radius: 4px;
-        background: var(--gex-bg, #151515);
-        color: inherit;
-        font: inherit;
-    }
+    .pe-lang select { flex: 1 1 auto; min-width: 0; }   /* 0.4.0: GEM Shell's select */
     .pe-textarea {
         flex: 1 1 auto;
         min-height: 160px;
-        resize: none;
-        padding: 6px 8px;
-        border: 1px solid var(--gex-border, #444);
-        border-radius: 4px;
-        background: var(--gex-bg, #151515);
-        color: inherit;
-        font: 13px/1.45 'Segoe UI', system-ui, sans-serif;
+        resize: none;   /* 0.4.0: GEM Shell's field */
     }
-    .pe-textarea:focus, .pe-lang select:focus { outline: 2px solid var(--gex-accent, #3b82f6); outline-offset: -1px; }
     .pe-loading, .pe-msg { padding: 24px; opacity: .8; font-size: 13px; }
     .pe-msg { flex: 1 1 auto; }
     .pe-status {
@@ -841,8 +815,40 @@ defineExpose({ onCommand })
         gap: 6px;
         align-items: center;
         padding: 4px 10px;
-        border-top: 1px solid var(--gex-border, #333);
+        border-top: 1px solid var(--my-line);
         opacity: .8;
     }
-    .pe-dirty { color: var(--gex-accent, #4ea1ff); }
+</style>
+
+<style skin>
+/* 0.4.0 (2026-12-04; GEM Shell's claude/picture-editor-conversion-design.md): the Picture Editor's look, its default
+   skin: the bars and the Text panel, the tool palette (flat icons, the tool in use pressed), the colour swatches, the
+   area around the picture (the usual neutral checkerboard, the same in every theme) and the picture's shadow. Its text
+   buttons, the language list and the text area are GEM Shell's controls (Save and Read text its primary buttons). */
+@colours editor "Picture Editor" {
+    text "Text": theme(fg);
+    muted "Quiet text": theme(muted);
+    surface "Background": fill theme(bg);
+    bar "Bars": fill theme(surface2);
+    line "Lines": decor theme(border);
+    accent "Accent": control theme(accent);
+}
+
+@slot frame "Bars and the Text panel";
+@slot tool "Tools, sizes and zoom";
+@slot swatch "Colours";
+@slot stage "Around the picture";
+@slot picture "The picture";
+@slot dirty "Unsaved changes";
+
+frame { background-color: var(--my-bar); }
+tool { color: var(--my-text); border: 1px solid #00000000; border-radius: 4px; }
+tool:hover { background-color: mix(var(--my-text) 8%, transparent); }
+tool:selected { border-color: var(--my-accent); background-color: mix(var(--my-accent) 18%, transparent); }
+tool:disabled { opacity: 40%; }
+swatch { border: 2px solid mix(var(--my-text) 25%, transparent); border-radius: 50%; }
+swatch:selected { border-color: var(--my-text); box-shadow: 0px 0px 0px 2px var(--my-accent); }
+stage { background-color: #222222; background-image: repeating-conic-gradient(#2a2a2a 0% 25%, #222222 0% 50%) 50% 50% / 16px 16px; }
+picture { box-shadow: 0px 4px 24px #00000080; }
+dirty { color: var(--my-accent); }
 </style>
