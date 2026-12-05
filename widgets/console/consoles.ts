@@ -178,10 +178,13 @@ export function createConsoles(sdk: WidgetSdk, opts: ConsolesOptions = {}) {
         opts.openLink?.(url)
     }
 
-    /** 0.1.10 (2026-11-14): the terminal's text follows Text size (half px steps). */
+    /** 0.4.2: the skin's text size and letter spacing for the terminal (termTheme.ts), as last read. */
+    let lookSize = 1
+    let lookSpacing = 0
+    /** 0.1.10 (2026-11-14): the terminal's text follows Text size (half px steps); 0.4.2: and its skin's size. */
     function fontPx(): number {
         const s = opts.textScale?.() || 1
-        return Math.round(FONT_PX * s * 2) / 2
+        return Math.round(FONT_PX * s * lookSize * 2) / 2
     }
 
     /** The text size changed: every terminal takes it, the active one is fitted again (columns / rows). */
@@ -199,20 +202,26 @@ export function createConsoles(sdk: WidgetSdk, opts: ConsolesOptions = {}) {
     async function applyLook(): Promise<void> {
         const look = opts.look?.()
         if (!look) return
+        lookSize = look.size
+        lookSpacing = Math.round(look.spacing)
         try { await Promise.all([document.fonts.load(`${fontPx()}px ${look.font}`), document.fonts.load(`bold ${fontPx()}px ${look.font}`)]) } catch { /* drawn with what is there */ }
         for (const t of tabs.value) {
             const o = t.rt.term.options
             o.theme = look.theme
             if (o.fontFamily !== look.font) o.fontFamily = look.font
+            if (o.fontSize !== fontPx()) o.fontSize = fontPx()   // 0.4.2
+            if (o.letterSpacing !== lookSpacing) o.letterSpacing = lookSpacing
         }
         fitNow()
     }
 
     function makeTerminal(windows: boolean): { term: Terminal; fit: FitAddon } {
-        const look = opts.look?.()   // CHANGED (0.4.0): the skin's font and colours
+        const look = opts.look?.()   // CHANGED (0.4.0): the skin's font and colours; 0.4.2: its size and spacing
+        if (look) { lookSize = look.size; lookSpacing = Math.round(look.spacing) }
         const term = new Terminal({
             fontFamily: look?.font ?? '"Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace',
             fontSize: fontPx(),
+            letterSpacing: lookSpacing,
             cursorBlink: true,
             scrollback: SCROLLBACK,
             allowProposedApi: false,

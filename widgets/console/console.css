@@ -67,7 +67,7 @@
 .gc-main .gc-dim { color: var(--my-term-muted); }
 .gc-term { position: absolute; inset: 4px 2px 2px 6px; }
 .gc-term.hidden { visibility: hidden; }
-.gc-term .xterm { height: 100%; }
+.gc-term .xterm { height: 100%; letter-spacing: normal; }   /* 0.4.2: the skin's spacing goes to xterm.js (its option), not inherited by its rows */
 .gc-term .xterm-viewport { scrollbar-width: thin; }
 /* 0.4.0: the screen over the terminal (a skin's scanlines, its glass): never in the way */
 .gc-screen { position: absolute; inset: 0; pointer-events: none; z-index: 2; }

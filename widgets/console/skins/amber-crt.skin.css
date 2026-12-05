@@ -4,11 +4,11 @@
    An amber monochrome monitor of the early eighties: amber phosphor on a brown-black tube, every colour a shade of
    amber, the text glowing a little, scanlines and the tube's darker corners, a faint flicker. The bars in the same
    amber. (GEM Console 0.4.0, 2026-12-04.)
-   Its font: IBM's DOS text font (Ac437 IBM DOS ISO8, the Ultimate Oldschool PC Font Pack by VileR, CC BY-SA 4.0). */
+   Its font: IBM's VGA text font, at its own 16 px (PxPlus IBM VGA 9x16, the Ultimate Oldschool PC Font Pack by VileR, CC BY-SA 4.0). */
 
 @font-face {
-    font-family: "IBM DOS ISO8";
-    src: url(skin-assets/Ac437_IBM_DOS_ISO8.ttf) format("truetype");
+    font-family: "IBM VGA 9x16";
+    src: url(skin-assets/PxPlus_IBM_VGA_9x16.ttf) format("truetype");
     -gem-license: "CC BY-SA 4.0";
     -gem-license-url: "https://creativecommons.org/licenses/by-sa/4.0/";
     -gem-copyright: "The Ultimate Oldschool PC Font Pack, (c) 2016-2020 VileR (int10h.org)";
@@ -45,9 +45,11 @@
     --my-ansi-bright-white: #ffe6b0;
 }
 terminal {
-    font-family: "IBM DOS ISO8";
+    font-family: "IBM VGA 9x16";
+    -gem-text-size: 123%;
+    letter-spacing: 1px;
     background-image: radial-gradient(ellipse at center, #2b1b05 0%, #130c02 78%);
-    text-shadow: 0px 0px 3px #ffb00099, 0px 0px 10px #ff900033;
+    text-shadow: 0px 0px 1.5px #ffb000aa, 0px 0px 6px #ff900026;
 }
 @keyframes crt-flicker { from { opacity: 100%; } 96% { opacity: 100%; } 97% { opacity: 82%; } 98% { opacity: 100%; } to { opacity: 100%; } }
 screen {

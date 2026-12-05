@@ -17,8 +17,10 @@ GEM Shell's `claude/console-conversion-design.md`.
   them again when the look changes (a skin worn or edited, the theme: GEM Shell's context `look`). The terminal slot's
   text effects (a glow) reach the rows; the `screen` slot is drawn over them (scanlines, the tube's corners).
 - **Two skins:** **Amber CRT** and **Green phosphor** (`skins/`): an old monochrome monitor, every colour a shade of
-  its phosphor, the text glowing, scanlines, a faint flicker, in IBM's DOS text font (0.4.1: `skin-assets/
-  Ac437_IBM_DOS_ISO8.ttf`, the Ultimate Oldschool PC Font Pack by VileR, CC BY-SA 4.0).
+  its phosphor, the text glowing, scanlines, a faint flicker, in IBM's VGA text font at its own 16 px (0.4.2:
+  `skin-assets/PxPlus_IBM_VGA_9x16.ttf`, the Ultimate Oldschool PC Font Pack by VileR, CC BY-SA 4.0).
+- **A skin sets the terminal's text size and letter spacing** (0.4.2): its terminal slot's `-gem-text-size` (on top of
+  Text size) and `letter-spacing`, handed to xterm.js. A pixel font is sharpest at its own size (16 px: 123 %).
 - The terminal part (in GEM Forge) wears the console's skin too (GEM Shell draws a part in its provider's skin).
 - The place, the text scale and the box come from GEM Shell's context (`useGemContext()`).
 

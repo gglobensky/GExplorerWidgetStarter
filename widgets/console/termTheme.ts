@@ -20,7 +20,11 @@ export const ANSI: ReadonlyArray<[key: string, name: string, xterm: string]> = [
 /** The fonts behind the skin's (a glyph it doesn't have). */
 const FONT_TAIL = '"Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace'
 
-export type TermLook = { theme: Record<string, string>; font: string }
+/**
+ * <size>: the terminal slot's text size (a skin's -gem-text-size: 1.23 at 123 %), on top of the terminal's own (13 px
+ * at 100 % Text size); <spacing>: its letter-spacing, px (0.4.2: a pixel font drawn at its own size, a little apart).
+ */
+export type TermLook = { theme: Record<string, string>; font: string; size: number; spacing: number }
 
 export function termLook(at: HTMLElement | null): TermLook {
     const probe = at?.querySelector<HTMLElement>('.gc-probe') ?? null
@@ -28,7 +32,7 @@ export function termLook(at: HTMLElement | null): TermLook {
     if (!probe) {
         theme.background = '#0c0c0c'
         theme.foreground = '#e6e6e6'
-        return { theme, font: FONT_TAIL }
+        return { theme, font: FONT_TAIL, size: 1, spacing: 0 }
     }
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     const hex = (c: string, fallback: string) => {
@@ -59,6 +63,12 @@ export function termLook(at: HTMLElement | null): TermLook {
     theme.selectionBackground = read('selection', '#5aa9d659')
     for (const [key, name, xterm] of ANSI) theme[key] = read(name, xterm)
     dot.remove()
-    const family = getComputedStyle(probe).fontFamily.trim()
-    return { theme, font: family ? `${family}, ${FONT_TAIL}` : FONT_TAIL }
+    const cs = getComputedStyle(probe)
+    const family = cs.fontFamily.trim()
+    // 0.4.2: the skin's text size on the slot (GEM Shell writes it as --gem-text-size), against the one around it
+    const sizeOf = (s: CSSStyleDeclaration) => Number.parseFloat(s.getPropertyValue('--gem-text-size')) || 1
+    const outer = probe.parentElement ? sizeOf(getComputedStyle(probe.parentElement)) : 1
+    const size = Math.min(1.5, Math.max(0.7, sizeOf(cs) / outer))
+    const spacing = Math.min(12, Math.max(-2, Number.parseFloat(cs.letterSpacing) || 0))
+    return { theme, font: family ? `${family}, ${FONT_TAIL}` : FONT_TAIL, size, spacing }
 }
