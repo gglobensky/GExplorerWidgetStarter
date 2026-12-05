@@ -3,6 +3,24 @@
 Consoles in tabs, like Visual Studio's terminal: Command Prompt, Windows PowerShell, PowerShell 7, Git Bash and each
 WSL distro GEM Shell finds. Built on xterm.js (MIT, bundled into `index.js`; its notice is on GEM Shell's About page).
 
+## Its look: a skin (0.4.0, 2026-12-04)
+
+GEM Shell's `claude/console-conversion-design.md`.
+- **The default skin** (`Widget.vue`'s `<style skin>`) draws the frame (the bars, their buttons, the "Moves to…"
+  strip, Start), the toolbar's `>_` launcher, and the terminal: its box and the screen over it. The terminal stays dark
+  in every theme (its programs' colours assume it).
+- **The terminal's colours are the skin's:** background, text, cursor, selection, and **its 16 ANSI colours** (the
+  default skin keeps xterm.js's own). Customize shows them; a skin is a terminal colour scheme.
+- **Its font is the skin's** (the terminal slot's `font-family`): **DejaVu Sans Mono** carried by the default skin
+  (`skin-assets/`, Bitstream Vera licence), the same on every computer.
+- xterm.js draws the rows, so it's handed the colours and the font (`termTheme.ts`, read on a hidden probe) and takes
+  them again when the look changes (a skin worn or edited, the theme: GEM Shell's context `look`). The terminal slot's
+  text effects (a glow) reach the rows; the `screen` slot is drawn over them (scanlines, the tube's corners).
+- **Two skins:** **Amber CRT** and **Green phosphor** (`skins/`): an old monochrome monitor, every colour a shade of
+  its phosphor, the text glowing, scanlines, a faint flicker.
+- The terminal part (in GEM Forge) wears the console's skin too (GEM Shell draws a part in its provider's skin).
+- The place, the text scale and the box come from GEM Shell's context (`useGemContext()`).
+
 ## Places
 
 - **A hub's grid: a pane** (`role: 'navigable'`). Click it to focus it.

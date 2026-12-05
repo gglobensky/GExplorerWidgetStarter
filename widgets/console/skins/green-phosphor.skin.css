@@ -1,0 +1,49 @@
+/* Skin: Green phosphor
+   Author: GEM
+
+   A green-screen terminal: P1 green phosphor on a dark tube, every colour a shade of green, the text glowing,
+   scanlines and the tube's darker corners, a faint flicker. The bars in the same green. (GEM Console 0.4.0,
+   2026-12-04.) */
+
+:root {
+    --my-text: #39ff6a;
+    --my-muted: #1fa846;
+    --my-chrome: #04140a;
+    --my-line: #0c3a1a;
+    --my-accent: #6cff92;
+    --my-busy: #b0ffc4;
+    --my-error: #d8ffe2;
+    --my-term-bg: #020d05;
+    --my-term-text: #39ff6a;
+    --my-term-muted: #1c9a40;
+    --my-cursor: #6cff92;
+    --my-selection: #39ff6a4d;
+    --my-ansi-black: #052a10;
+    --my-ansi-red: #2ed15a;
+    --my-ansi-green: #39ff6a;
+    --my-ansi-yellow: #8affa8;
+    --my-ansi-blue: #1fa846;
+    --my-ansi-magenta: #27c052;
+    --my-ansi-cyan: #7affa0;
+    --my-ansi-white: #39ff6a;
+    --my-ansi-bright-black: #0f5a26;
+    --my-ansi-bright-red: #5cff84;
+    --my-ansi-bright-green: #6cff92;
+    --my-ansi-bright-yellow: #b0ffc4;
+    --my-ansi-bright-blue: #3ed868;
+    --my-ansi-bright-magenta: #52e87a;
+    --my-ansi-bright-cyan: #c4ffd4;
+    --my-ansi-bright-white: #e0ffe8;
+}
+terminal {
+    background-image: radial-gradient(ellipse at center, #06240f 0%, #020d05 78%);
+    text-shadow: 0px 0px 3px #39ff6a99, 0px 0px 10px #00ff4033;
+}
+@keyframes crt-flicker { from { opacity: 100%; } 96% { opacity: 100%; } 97% { opacity: 82%; } 98% { opacity: 100%; } to { opacity: 100%; } }
+screen {
+    background-image: repeating-linear-gradient(0deg, #00000059 0px 1px, transparent 1px 3px),
+        radial-gradient(ellipse at center, transparent 62%, #000000b0 100%);
+    animation: crt-flicker 7s linear infinite;
+}
+start { border-radius: 0px; }
+tool { border-radius: 0px; }

@@ -1,0 +1,49 @@
+/* Skin: Amber CRT
+   Author: GEM
+
+   An amber monochrome monitor of the early eighties: amber phosphor on a brown-black tube, every colour a shade of
+   amber, the text glowing a little, scanlines and the tube's darker corners, a faint flicker. The bars in the same
+   amber. (GEM Console 0.4.0, 2026-12-04.) */
+
+:root {
+    --my-text: #ffb000;
+    --my-muted: #b87a0a;
+    --my-chrome: #1a1105;
+    --my-line: #3d2a0a;
+    --my-accent: #ffc23d;
+    --my-busy: #ffd27a;
+    --my-error: #ffe0a0;
+    --my-term-bg: #130c02;
+    --my-term-text: #ffb000;
+    --my-term-muted: #a06a08;
+    --my-cursor: #ffc23d;
+    --my-selection: #ffb00059;
+    --my-ansi-black: #2a1a04;
+    --my-ansi-red: #e08e00;
+    --my-ansi-green: #ffa800;
+    --my-ansi-yellow: #ffbf3a;
+    --my-ansi-blue: #b87a0a;
+    --my-ansi-magenta: #d08a10;
+    --my-ansi-cyan: #ffc860;
+    --my-ansi-white: #ffb000;
+    --my-ansi-bright-black: #6a4608;
+    --my-ansi-bright-red: #ffb43a;
+    --my-ansi-bright-green: #ffc040;
+    --my-ansi-bright-yellow: #ffd27a;
+    --my-ansi-bright-blue: #e0a030;
+    --my-ansi-bright-magenta: #f0b050;
+    --my-ansi-bright-cyan: #ffdc90;
+    --my-ansi-bright-white: #ffe6b0;
+}
+terminal {
+    background-image: radial-gradient(ellipse at center, #2b1b05 0%, #130c02 78%);
+    text-shadow: 0px 0px 3px #ffb00099, 0px 0px 10px #ff900033;
+}
+@keyframes crt-flicker { from { opacity: 100%; } 96% { opacity: 100%; } 97% { opacity: 82%; } 98% { opacity: 100%; } to { opacity: 100%; } }
+screen {
+    background-image: repeating-linear-gradient(0deg, #00000052 0px 1px, transparent 1px 3px),
+        radial-gradient(ellipse at center, transparent 62%, #000000a8 100%);
+    animation: crt-flicker 6s linear infinite;
+}
+start { border-radius: 0px; }
+tool { border-radius: 0px; }

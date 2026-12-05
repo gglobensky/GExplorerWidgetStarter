@@ -2413,6 +2413,10 @@ declare module 'gexplorer/widgets' {
         readonly box: { readonly width: number; readonly height: number }
         /** NEW (2026-12-03): your box at 100 % text as of the last resize's end (box follows a resize; this holds until it ends). Base your own layout switches on it: they happen once, when the user lets go. 0 x 0 outside GEM Shell. */
         readonly settled: { readonly width: number; readonly height: number }
+        /** NEW (2026-12-04): GEM Shell's text scale (2 at 200 % Text size, the OS scale included). box × textScale is your box in px; text you draw outside CSS (a terminal, a canvas) follows it. 1 outside GEM Shell. */
+        readonly textScale: number
+        /** NEW (2026-12-04): goes up each time your look may have changed (a skin worn or edited, the theme), once the new look is in the page. Watch it when you hand your skin's values to something CSS doesn't reach (a terminal's colours and font, a canvas) and read them again. 0 outside GEM Shell. */
+        readonly look: number
     }
     /** entry.ts `sizes` (px at 100 % text): s when either side is below `s.below`; l when both reach `l.from`. */
     export type WidgetSizes = {

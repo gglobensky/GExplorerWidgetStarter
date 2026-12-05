@@ -16,6 +16,7 @@
 -->
 <template>
     <div ref="rootEl" class="gc-widget p-part">
+        <i class="gc-probe" data-gem-skin="terminal" aria-hidden="true"></i>
         <ConsoleView :con="con" mode="part" />
     </div>
 </template>
@@ -25,7 +26,7 @@ import { inject, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { WidgetSdk } from 'gexplorer/widgets'
 import ConsoleView from './ConsoleView.vue'
 import { createConsoles } from './consoles'
-import { termColors } from './termTheme'
+import { termLook } from './termTheme'
 import './console.css'
 
 const props = defineProps<{ hostName?: string; textScale?: number }>()
@@ -37,7 +38,7 @@ const rootEl = ref<HTMLElement | null>(null)
 
 const con = markRaw(createConsoles(sdk, {
     notify: text => { void ui.snack({ id: 'gem-console-part', text, dedupe: 'replace', timeoutMs: 5000 }) },
-    theme: () => termColors(rootEl.value),
+    look: () => termLook(rootEl.value),   // 0.4.0: the console's skin (GEM Shell draws a part in its provider's skin)
     openLink: url => { void sdk.openUrl?.(url) },
     textScale: () => Number(props.textScale) || 1,
     onExit: code => emit('exit', code),
@@ -45,7 +46,9 @@ const con = markRaw(createConsoles(sdk, {
 watch(() => props.textScale, () => con.applyTextScale())
 
 // The host's consoles still running (it reloaded, or this part was shown again): drawn again
-onMounted(() => { void con.init() })
+// 0.4.0: the skin's font loaded before the first terminal measures its cells (a skin changed while the part shows is
+// taken by its next terminal: the part has no context of its own)
+onMounted(async () => { await con.applyLook(); void con.init() })
 onBeforeUnmount(() => con.dispose())
 
 const done = { ok: true as const }

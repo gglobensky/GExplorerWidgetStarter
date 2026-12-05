@@ -13,9 +13,11 @@
 -->
 <template>
     <div ref="rootEl" class="gc-widget" :class="'p-' + context" :style="boxStyle">
+        <!-- 0.4.0: the terminal's look (its skin's font and colours), read for xterm.js (termTheme.ts) -->
+        <i class="gc-probe" data-gem-skin="terminal" aria-hidden="true"></i>
         <template v-if="context === 'toolbar'">
-            <button ref="toolBtn" class="gc-toolbtn" type="button" :class="{ open: popOpen, busy: anyBusy }"
-                    :title="toolTip" aria-label="GEM Console" :aria-expanded="popOpen" @click="togglePopover">
+            <button ref="toolBtn" class="gc-toolbtn" data-gem-skin="launcher" :data-gem-state="launcherState" type="button"
+                    v-gex-tooltip="toolTip" aria-label="GEM Console" :aria-expanded="popOpen" @click="togglePopover">
                 <span class="gc-prompt">&gt;_</span>
                 <span v-if="anyBusy" class="gc-busy" aria-hidden="true"></span>
             </button>
@@ -29,24 +31,21 @@
 import '@xterm/xterm/css/xterm.css'
 import './console.css'
 import { ref, computed, inject, onMounted, onBeforeUnmount, markRaw, watch, nextTick } from 'vue'
-import type { WidgetSdk } from 'gexplorer/widgets'
+import { useGemContext, type WidgetSdk } from 'gexplorer/widgets'   // 0.4.0: GEM Shell's context (place, text scale, look)
 import ConsoleView from './ConsoleView.vue'
 import ToolbarPanel from './ToolbarPanel.vue'
 import { createConsoles, isFolderPath, samePath } from './consoles'
-import { termColors } from './termTheme'
+import { termLook } from './termTheme'
 
 const props = defineProps<{
     sourceId: string
     config?: Record<string, any>
-    placement?: { context?: 'grid' | 'sidebar' | 'toolbar' | 'embedded' | 'window' | 'dialog'; size?: any }
 }>()
 
 const sdk = inject<WidgetSdk>('widgetSdk')!
 const ui = sdk.ui!()
-const context = computed<'grid' | 'sidebar' | 'toolbar'>(() => {
-    const c = props.placement?.context
-    return c === 'toolbar' ? 'toolbar' : c === 'grid' ? 'grid' : 'sidebar'
-})
+const ctx = useGemContext()
+const context = computed<'grid' | 'sidebar' | 'toolbar'>(() => ctx.place === 'toolbar' ? 'toolbar' : ctx.place === 'grid' ? 'grid' : 'sidebar')
 const view = ref<{ focus(): void } | null>(null)
 const toolBtn = ref<HTMLElement | null>(null)
 const savedShell = computed<string | undefined>(() => {
@@ -54,10 +53,9 @@ const savedShell = computed<string | undefined>(() => {
     return typeof s === 'string' ? s : undefined
 })
 
-// The terminal's colours: the widget's own CSS variables (console.css), resolved by a probe in its box
-// (0.2.0: in termTheme.ts, shared with the terminal part)
+// The terminal's look: its skin's colours and font, read on the probe in its box (termTheme.ts, shared with the
+// terminal part); 0.4.0: again whenever the look changes (GEM Shell's context: a skin worn or edited, the theme)
 const rootEl = ref<HTMLElement | null>(null)
-const themeColors = () => termColors(rootEl.value)
 
 // In a hub's grid the console is a pane: its moves are the pane's (no click needed for its own pane, one folder).
 // Elsewhere the pane isn't ours: nothing is reported.
@@ -69,14 +67,15 @@ function report(folder: string, how: { replace: boolean }) {
 const con = markRaw(createConsoles(sdk, {
     onFolder: report,
     notify: text => { void ui.snack({ id: 'gem-console', text, dedupe: 'replace', timeoutMs: 5000 }) },
-    theme: themeColors,
+    look: () => termLook(rootEl.value),
     key: props.sourceId,
     // 0.1.6: a link Ctrl+clicked in the output: GEM Shell asks before opening it (the click is the gesture)
     openLink: url => { void sdk.openUrl?.(url) },
     // 0.1.10: the terminal's text follows GEM Shell's Text size
-    textScale: () => Number(props.placement?.size?.textScale) || 1,
+    textScale: () => ctx.textScale,   // 0.4.0: GEM Shell's context
 }))
-watch(() => props.placement?.size?.textScale, () => con.applyTextScale())
+watch(() => ctx.textScale, () => con.applyTextScale())
+watch(() => ctx.look, () => { void con.applyLook() })   // 0.4.0
 
 // The sidebar sizes its place from the content: the console takes the height GEM Shell measured for the place (the
 // user's choice, within entry.ts minHeight / maxHeight), never less than SIDEBAR_MIN (else only the path field showed).
@@ -86,12 +85,14 @@ watch(() => props.placement?.size?.textScale, () => con.applyTextScale())
 const SIDEBAR_MIN = 220
 const boxStyle = computed(() => {
     if (context.value !== 'sidebar') return undefined
-    const h = Number(props.placement?.size?.height)
+    const h = ctx.box.height * ctx.textScale   // 0.4.0: the context's box (at 100 % text) in px
     const px = `${Math.max(SIDEBAR_MIN, Number.isFinite(h) ? Math.round(h) : 0)}px`
     return { height: px, minHeight: px }
 })
 
 const anyBusy = computed(() => con.tabs.value.some(t => t.busy && !t.ended))
+/** 0.4.0: the launcher's states (its skin's). */
+const launcherState = computed(() => [popOpen.value ? 'open' : '', anyBusy.value ? 'busy' : ''].filter(Boolean).join(' ') || undefined)
 const toolTip = computed(() => {
     const n = con.tabs.value.length
     if (!n) return 'GEM Console'
@@ -210,6 +211,7 @@ let initDoneResolve: () => void = () => { }
 const initDone = new Promise<void>(r => { initDoneResolve = r })
 
 onMounted(async () => {
+    await con.applyLook()   // 0.4.0: the skin's font loaded before the first terminal measures its cells
     try { await con.init() } finally { initDoneResolve() }
     ready = true
     const t = con.active.value
@@ -229,3 +231,74 @@ onBeforeUnmount(() => {
 
 defineExpose({ applyExternalCwd, getNavState, onWidgetAction })
 </script>
+
+<style skin>
+/* 0.4.0 (2026-12-04; GEM Shell's claude/console-conversion-design.md): GEM Console's look, its default skin: the frame
+   (the bars, their buttons, the "Moves to…" strip, Start), the toolbar's launcher, and the terminal: its box, the screen
+   over it, its colours and its 16 ANSI colours (xterm.js's own: unchanged), its font (DejaVu Sans Mono, carried: the
+   same on every computer). The terminal stays dark in every theme (its programs' colours assume it). xterm.js draws the
+   rows: it takes the colours and the font from here (termTheme.ts), and the terminal slot's text effects reach them. */
+@font-face {
+    font-family: "DejaVu Sans Mono";
+    src: url(skin-assets/DejaVuSansMono.ttf) format("truetype");
+    -gem-license: "Bitstream Vera License (DejaVu)";
+    -gem-license-url: "https://dejavu-fonts.github.io/License.html";
+}
+
+@colours frame "The frame" {
+    text "Text": theme(fg);
+    muted "Quiet text": theme(muted);
+    chrome "Bars": fill theme(surface2);
+    line "Lines": decor theme(border);
+    accent "Accent": control theme(accent);
+    busy "Running a command": #e0b04a;
+    error "Errors": #e07a6a;
+}
+@colours terminal "The terminal" {
+    term-bg "Background": fill #0c0c0c;
+    term-text "Text": #e6e6e6;
+    term-muted "Quiet text": #9a9a9a;
+    cursor "Cursor": control theme(accent);
+    selection "Selection": #5aa9d659;
+}
+@colours ansi "The terminal's 16 colours (ANSI)" {
+    ansi-black "Black": #2e3436;
+    ansi-red "Red": #cc0000;
+    ansi-green "Green": #4e9a06;
+    ansi-yellow "Yellow": #c4a000;
+    ansi-blue "Blue": #3465a4;
+    ansi-magenta "Magenta": #75507b;
+    ansi-cyan "Cyan": #06989a;
+    ansi-white "White": #d3d7cf;
+    ansi-bright-black "Bright black": #555753;
+    ansi-bright-red "Bright red": #ef2929;
+    ansi-bright-green "Bright green": #8ae234;
+    ansi-bright-yellow "Bright yellow": #fce94f;
+    ansi-bright-blue "Bright blue": #729fcf;
+    ansi-bright-magenta "Bright magenta": #ad7fa8;
+    ansi-bright-cyan "Bright cyan": #34e2e2;
+    ansi-bright-white "Bright white": #eeeeec;
+}
+
+@slot chrome "Bars";
+@slot pending "Moves at the next prompt";
+@slot tool "Bar buttons";
+@slot start "Start";
+@slot link "Links";
+@slot launcher "Toolbar button" states(open "Open", busy "Running a command");
+@slot terminal "Terminal";
+@slot screen "Screen (over the terminal)";
+
+chrome { background-color: var(--my-chrome); border-bottom: 1px solid var(--my-line); }
+pending { background-color: mix(var(--my-busy) 16%, var(--my-chrome)); border-bottom: 1px solid mix(var(--my-busy) 40%, transparent); }
+tool { background-color: transparent; color: var(--my-muted); border: 0; border-radius: 5px; }
+tool:hover { background-color: mix(var(--my-text) 10%, transparent); color: var(--my-text); }
+tool:disabled { opacity: 35%; }
+start { background-color: mix(var(--my-accent) 18%, var(--my-chrome)); color: var(--my-text); border: 1px solid mix(var(--my-accent) 45%, transparent); border-radius: 8px; }
+start:hover { background-color: mix(var(--my-accent) 28%, var(--my-chrome)); }
+link { background-color: transparent; color: var(--my-accent); border: 0; text-decoration: underline; }
+launcher { background-color: transparent; color: var(--my-text); border: 1px solid #00000000; border-radius: 6px; }
+launcher:hover { background-color: mix(var(--my-text) 10%, transparent); }
+launcher:open { background-color: mix(var(--my-accent) 22%, transparent); border-color: mix(var(--my-accent) 50%, transparent); }
+terminal { background-color: var(--my-term-bg); font-family: "DejaVu Sans Mono"; }
+</style>

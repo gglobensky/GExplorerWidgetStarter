@@ -18,6 +18,7 @@ import { reactive, markRaw, shallowRef, computed } from 'vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import type { WidgetSdk, WidgetTerminal, TerminalSession, TerminalShellInfo, TerminalReason } from 'gexplorer/widgets'
+import type { TermLook } from './termTheme'
 
 export type Tab = {
     key: number
@@ -109,8 +110,9 @@ export type ConsolesOptions = {
     onFolder?: (folder: string, how: { replace: boolean }) => void
     /** Something to tell the user (a refused move). */
     notify?: (text: string) => void
-    /** The terminal's colours, read from the theme when a terminal is made. */
-    theme?: () => Record<string, string>
+    /** CHANGED (0.4.0): the terminal's look (its colours and font: the skin's, termTheme.ts), read when a terminal is made
+     *  and again by applyLook (the look changed). */
+    look?: () => TermLook
     /** This instance (its sourceId): which tab was active, across remounts. */
     key?: string
     /** 0.1.6: a link the user Ctrl+clicked in the output (http / https only): GEM Shell's openUrl (it asks first). */
@@ -189,9 +191,27 @@ export function createConsoles(sdk: WidgetSdk, opts: ConsolesOptions = {}) {
         fitNow()
     }
 
+    /**
+     * NEW (0.4.0, 2026-12-04; GEM Shell's claude/console-conversion-design.md): the look changed (a skin worn or edited,
+     * the theme: GEM Shell's context `look`): every terminal takes its colours and font again, once the font is loaded
+     * (xterm.js measures its cells with it), and the active one is fitted again.
+     */
+    async function applyLook(): Promise<void> {
+        const look = opts.look?.()
+        if (!look) return
+        try { await Promise.all([document.fonts.load(`${fontPx()}px ${look.font}`), document.fonts.load(`bold ${fontPx()}px ${look.font}`)]) } catch { /* drawn with what is there */ }
+        for (const t of tabs.value) {
+            const o = t.rt.term.options
+            o.theme = look.theme
+            if (o.fontFamily !== look.font) o.fontFamily = look.font
+        }
+        fitNow()
+    }
+
     function makeTerminal(windows: boolean): { term: Terminal; fit: FitAddon } {
+        const look = opts.look?.()   // CHANGED (0.4.0): the skin's font and colours
         const term = new Terminal({
-            fontFamily: '"Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace',
+            fontFamily: look?.font ?? '"Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace',
             fontSize: fontPx(),
             cursorBlink: true,
             scrollback: SCROLLBACK,
@@ -199,7 +219,7 @@ export function createConsoles(sdk: WidgetSdk, opts: ConsolesOptions = {}) {
             // ConPTY (GEM Shell's sessions on Windows): xterm.js's workarounds for it
             // (0.1.4: only for a Windows session: a Linux one, later, is a real pty)
             ...(windows ? { windowsPty: { backend: 'conpty' as const } } : {}),
-            theme: opts.theme?.() ?? {},
+            theme: look?.theme ?? {},
             // 0.1.6: a program's own links (OSC 8): http / https only, on Ctrl+click
             linkHandler: { activate: (e: MouseEvent, uri: string) => activateLink(e, uri), allowNonHttpProtocols: false },
         })
@@ -546,7 +566,7 @@ export function createConsoles(sdk: WidgetSdk, opts: ConsolesOptions = {}) {
 
     return {
         st, tabs, active, api,
-        init, open, close, restart, select, moveTo, cancelPending, attach, detach, focus, fitNow, applyTextScale, dispose,
+        init, open, close, restart, select, moveTo, cancelPending, attach, detach, focus, fitNow, applyTextScale, applyLook, dispose,
         runLine, printOutput,
         defaultShell, shellLabel, copySelection,
         captureKeys: (el: HTMLElement) => api?.captureKeys(el) ?? (() => { }),

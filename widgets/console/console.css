@@ -1,35 +1,25 @@
-/* widgets/console/console.css: GEM Console. Colours from GEM Shell's theme (with fallbacks). */
+/* widgets/console/console.css: GEM Console's structure. 0.4.0 (2026-12-04; GEM Shell's claude/console-conversion-design.md):
+   its look is its skin's (Widget.vue's <style skin>: the frame, its buttons, the launcher, the terminal and its screen);
+   the colours here are the skin's (var(--my-…)). */
 .gc-widget, .gc-panel {
-    --gc-fg: var(--gex-fg, #e6e6e6);
-    --gc-muted: color-mix(in oklab, var(--gc-fg) 60%, transparent);
-    --gc-chrome: var(--gex-surface, #26262b);
-    /* 0.2.2: the terminal stays dark in every look (its programs' colours assume it): GEM Console's own design */
-    --gc-term: #0c0c0c;
-    --gc-term-fg: #e6e6e6;
-    --gc-term-muted: #9a9a9a;
-    --gc-line: var(--gex-border, rgba(255, 255, 255, .14));
-    --gc-accent: var(--gex-accent, #5aa9d6);
-    --gc-busy: #e0b04a;
-    --gc-mono: var(--gex-font-mono, "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace);   /* 0.1.9: GEM Shell's fonts and colours */
-    color: var(--gc-fg);
+    color: var(--my-text);
     font: 12px/1.3 var(--gex-font, system-ui, "Segoe UI", sans-serif);
 }
 .gc-widget { width: 100%; height: 100%; min-height: 0; display: flex; }
 .gc-widget.p-toolbar { align-items: center; justify-content: center; }
+/* 0.4.0: the terminal's look, read for xterm.js (termTheme.ts): never shown. Its font, the skin's (its terminal slot);
+   shown in another widget (the terminal part), the usual monospace fonts */
+.gc-probe { display: none; }
+.gc-probe, .gc-main { font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; }
 
 /* ── the toolbar button ── */
-.gc-toolbtn {
-    position: relative; width: calc(var(--gex-px, 1px) * 32); height: calc(var(--gex-px, 1px) * 26); border-radius: 6px; border: 1px solid transparent;
-    background: transparent; color: var(--gc-fg); cursor: pointer; display: grid; place-items: center; padding: 0;
-}
-.gc-toolbtn:hover { background: color-mix(in oklab, var(--gc-fg) 10%, transparent); }
-.gc-toolbtn.open { background: color-mix(in oklab, var(--gc-accent) 22%, transparent); border-color: color-mix(in oklab, var(--gc-accent) 50%, transparent); }
+.gc-toolbtn { position: relative; width: calc(var(--gex-px, 1px) * 32); height: calc(var(--gex-px, 1px) * 26); cursor: pointer; display: grid; place-items: center; padding: 0; }
 .gc-toolbtn .gc-busy { position: absolute; right: 3px; top: 3px; }
-.gc-prompt { font: 700 12px/1 var(--gc-mono); letter-spacing: -.5px; }
+.gc-prompt { font: 700 12px/1 var(--gex-font-mono, monospace); letter-spacing: -.5px; }
 
 /* ── the toolbar's popover: grows out of the button ── */
 .gc-panel {
-    width: calc(var(--gex-px, 1px) * 44); height: calc(var(--gex-px, 1px) * 30); overflow: hidden; border-radius: 8px; background: var(--gc-chrome);
+    width: calc(var(--gex-px, 1px) * 44); height: calc(var(--gex-px, 1px) * 30); overflow: hidden; border-radius: 8px; background: var(--my-chrome);
     transition: width .22s cubic-bezier(.2, .8, .2, 1), height .22s cubic-bezier(.2, .8, .2, 1);
 }
 .gc-panel.grown { width: min(620px, calc(100vw - 32px)); height: min(400px, calc(100vh - 120px)); }
@@ -38,67 +28,58 @@
 @media (prefers-reduced-motion: reduce) { .gc-panel, .gc-panel > .gc-root { transition: none; } }
 
 /* ── a view ── */
-.gc-root { flex: 1; width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--gc-term); }
-.gc-bar { display: flex; align-items: stretch; gap: 2px; height: calc(var(--gex-px, 1px) * 28); flex: none; background: var(--gc-chrome); border-bottom: 1px solid var(--gc-line); padding: 0 4px; }
+.gc-root { flex: 1; width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--my-term-bg); }
+.gc-bar { display: flex; align-items: stretch; gap: 2px; height: calc(var(--gex-px, 1px) * 28); flex: none; padding: 0 4px; }
 /* 0.2.2: the first tab clears the pane's floating Back / Forward / Up (GEM Shell's --gex-pane-overlay-start) */
 .gc-bar { padding-left: max(4px, var(--gex-pane-overlay-start, 0px)); }
 /* 0.2.1: the tabs are GEM Shell's tab strip (header look), in the console's colours */
 .gc-tabs {
     flex: 1; min-width: 0; padding-top: 3px;
-    --tab-header-fg: var(--gc-muted); --tab-header-hover-fg: var(--gc-fg);
-    --tab-header-hover-bg: color-mix(in oklab, var(--gc-fg) 6%, transparent);
-    --tab-header-active-fg: var(--gc-fg); --tab-header-active-bg: var(--gc-term); --tab-header-active-border: var(--gc-line);
+    --tab-header-fg: var(--my-muted); --tab-header-hover-fg: var(--my-text);
+    --tab-header-hover-bg: color-mix(in oklab, var(--my-text) 6%, transparent);
+    --tab-header-active-fg: var(--my-text); --tab-header-active-bg: var(--my-term-bg); --tab-header-active-border: var(--my-line);
 }
 .gc-tl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .gc-tl.ended { text-decoration: line-through; opacity: .7; }
-.gc-busy { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gc-busy); box-shadow: 0 0 0 2px color-mix(in oklab, var(--gc-busy) 30%, transparent); animation: gc-pulse 1.6s ease-in-out infinite; }
+.gc-busy { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--my-busy); box-shadow: 0 0 0 2px color-mix(in oklab, var(--my-busy) 30%, transparent); animation: gc-pulse 1.6s ease-in-out infinite; }
 @keyframes gc-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .gc-busy { animation: none; } }
 /* 0.2.0: the "Tool output" tab printed while hidden */
-.gc-unread { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gc-accent); }
+.gc-unread { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--my-accent); }
 /* 0.2.0: the terminal part (TerminalPart.vue) fills the box GEM Shell draws it in */
 .gc-widget.p-part { flex-direction: column; }
-.gc-ib {
-    flex: none; min-width: 24px; padding: 0 5px; border: 0; border-radius: 5px; background: transparent; color: var(--gc-muted);
-    cursor: pointer; font: inherit; font-size: 13px; align-self: center; height: calc(var(--gex-px, 1px) * 22);
-}
-.gc-ib:hover:not(:disabled) { color: var(--gc-fg); background: color-mix(in oklab, var(--gc-fg) 10%, transparent); }
-.gc-ib:disabled { opacity: .35; cursor: default; }
+.gc-ib { flex: none; min-width: 24px; padding: 0 5px; cursor: pointer; font: inherit; font-size: 13px; align-self: center; height: calc(var(--gex-px, 1px) * 22); }
+.gc-ib:disabled { cursor: default; }
 .gc-caret { min-width: 16px; padding: 0 2px; font-size: 10px; margin-left: -3px; }
 
-.gc-path { display: flex; align-items: center; gap: 4px; padding: 4px 6px; flex: none; background: var(--gc-chrome); border-bottom: 1px solid var(--gc-line); }
+.gc-path { display: flex; align-items: center; gap: 4px; padding: 4px 6px; flex: none; }
 .gc-pin { flex: 1; min-width: 0; --gpi-font-size: 12px; }
 
-.gc-pending {
-    display: flex; align-items: center; gap: 8px; padding: 4px 8px; flex: none; font-size: 12px;
-    background: color-mix(in oklab, var(--gc-busy) 16%, var(--gc-chrome)); border-bottom: 1px solid color-mix(in oklab, var(--gc-busy) 40%, transparent);
-}
+.gc-pending { display: flex; align-items: center; gap: 8px; padding: 4px 8px; flex: none; font-size: 12px; }
 .gc-pt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gc-pt b { font-family: var(--gc-mono); font-weight: 600; }
-.gc-link { border: 0; background: none; color: var(--gc-accent); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+.gc-pt b { font-family: var(--gex-font-mono, monospace); font-weight: 600; }
+.gc-link { cursor: pointer; font: inherit; padding: 0; }
 
-.gc-main { position: relative; flex: 1; min-height: 0; color: var(--gc-term-fg); }
-.gc-main .gc-dim { color: var(--gc-term-muted); }
+.gc-main { position: relative; flex: 1; min-height: 0; color: var(--my-term-text); }
+.gc-main .gc-dim { color: var(--my-term-muted); }
 .gc-term { position: absolute; inset: 4px 2px 2px 6px; }
 .gc-term.hidden { visibility: hidden; }
 .gc-term .xterm { height: 100%; }
 .gc-term .xterm-viewport { scrollbar-width: thin; }
+/* 0.4.0: the screen over the terminal (a skin's scanlines, its glass): never in the way */
+.gc-screen { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 
 .gc-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; }
 .gc-empty p { margin: 0; max-width: 340px; }
-.gc-start {
-    display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px;
-    color: var(--gc-fg); background: color-mix(in oklab, var(--gc-accent) 18%, var(--gc-chrome)); border: 1px solid color-mix(in oklab, var(--gc-accent) 45%, transparent);
-}
-.gc-start:hover { background: color-mix(in oklab, var(--gc-accent) 28%, var(--gc-chrome)); }
-.gc-start .gc-prompt { color: var(--gc-accent); }
-.gc-dim { color: var(--gc-muted); }
-.gc-where { font-family: var(--gc-mono); font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-start { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px; cursor: pointer; font: inherit; font-size: 13px; }
+.gc-dim { color: var(--my-muted); }
+.gc-where { font-family: var(--gex-font-mono, monospace); font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gc-note { font-size: 11px; }
-.gc-err { color: #e07a6a; font-size: 12px; }
+.gc-err { color: var(--my-error); font-size: 12px; }
 
-/* xterm.js paints its viewport and the space under the last row: the console's own colour (the theme is the same) */
-.gc-term .xterm, .gc-term .xterm-viewport, .gc-term .xterm-screen { background-color: var(--gc-term) !important; }
+/* xterm.js paints its viewport and the space under the last row: 0.4.0 not at all, the terminal slot's paint shows
+   through (its colour, a skin's glow behind the text) */
+.gc-term .xterm, .gc-term .xterm-viewport, .gc-term .xterm-screen { background-color: transparent !important; }
 /* 0.1.2: the sidebar: the terminal keeps some height whatever its box does (Widget.vue sets the box's own) */
 .gc-widget.p-sidebar .gc-main { min-height: 140px; }
 /* 0.1.3: Start ▾ (a split button: the shell to start) */
@@ -108,10 +89,10 @@
 /* 0.1.4: a console starting */
 .gc-spin {
     display: inline-block; width: 18px; height: 18px; border-radius: 50%; flex: none;
-    border: 2px solid color-mix(in oklab, var(--gc-accent) 25%, transparent); border-top-color: var(--gc-accent);
+    border: 2px solid color-mix(in oklab, var(--my-accent) 25%, transparent); border-top-color: var(--my-accent);
     animation: gc-turn .8s linear infinite;
 }
 .gc-spin-sm { width: 10px; height: 10px; border-width: 2px; }
 @keyframes gc-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .gc-spin { animation-duration: 2.4s; } }
-.gc-starting { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 13px; color: var(--gc-muted); }
+.gc-starting { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 13px; color: var(--my-muted); }
