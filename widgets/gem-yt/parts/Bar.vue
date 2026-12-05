@@ -180,13 +180,13 @@ const {
 .bar.std { gap: 6px; padding: 6px 8px; }
 .seg { display: flex; height: 28px; overflow: hidden; }
 .seg button { width: 30px; min-width: 0; height: 100%; padding: 0; font-size: 15px; line-height: 1; }
-.seg button + button { border-left: 1px solid color-mix(in srgb, var(--my-line, #ffffff24) 55%, transparent); }
+.seg button + button { border-left: 1px solid color-mix(in srgb, var(--my-line) 55%, transparent); }
 .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-width: 0; padding: 0 11px;
   font: 600 11px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; white-space: nowrap; }
 .shield { min-width: 3.5em; font-variant-numeric: tabular-nums; }
 .scan-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px;
   font: 600 11px/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.scan-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--my-accent, #ff4545); animation: scan-pulse 1.6s ease-in-out infinite; }
+.scan-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--my-accent); animation: scan-pulse 1.6s ease-in-out infinite; }
 @keyframes scan-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .scan-dot { animation: none; } }
 </style>

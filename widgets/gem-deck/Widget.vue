@@ -176,23 +176,22 @@ const gem = useGemContext()
 const hostLayout = computed<string>(() =>
     // Priority order:
     // 1. config.view.layout (set by WidgetHost via context menu or cycle button)
-    // 2. placement.layout (legacy GridLayout)
-    // 3. variant (Sidebar prop)
-    // 4. Default to 'expanded'
+    // 2. variant (Sidebar prop)
+    // 3. Default to 'expanded'
+    // 1.6.6: placement.layout dropped (GEM Shell set it from config.view.layout: the same choice)
     props.config?.view?.layout ??
-    props.placement?.layout ??
     props.variant ??
     'expanded'
 )
 
-const hostWidth = computed(() => {
-    const p = props.placement?.size
-    return typeof p?.width === 'number' && p.width > 0
-        ? p.width
+// 1.6.6: the box in px from GEM Shell's context (ctx.box is at 100 % text; was placement.size.width)
+const hostWidth = computed(() =>
+    gem.box.width > 0
+        ? gem.box.width * gem.textScale
         : typeof props.width === 'number' && props.width > 0
             ? props.width
             : 0
-})
+)
 // 1.6.4 (2026-12-03): the layout follows GEM Shell's settled box (ctx.settled: at 100 % text, changes when a resize
 // ends): it switches once, on release. Was its own ResizeObserver and width pipeline (every frame of a drag, held
 // only where the place said it resized). Outside GEM Shell (a preview): its own width, through observeSize.
@@ -200,8 +199,8 @@ const ownWidth = ref(0)
 observeSize(widgetRootEl, (size) => { ownWidth.value = Math.round(size.width) })
 
 const layoutClass = computed(() => {
-    // 1.0.6 (2026-11-14): "as at 100 %" text (the thresholds below are at 100 %; GEM Shell's placement.size.textScale)
-    const scale = props.placement?.size?.textScale || 1
+    // 1.0.6 (2026-11-14): "as at 100 %" text (the thresholds below are at 100 %; 1.6.6: GEM Shell's ctx.textScale)
+    const scale = gem.textScale || 1
     const w = gem.settled.width || (ownWidth.value || hostWidth.value || 0) / scale
     if (w <= 160) return 'micro'
     if (w <= 260) return 'ultra'

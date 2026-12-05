@@ -18,7 +18,7 @@ defineProps<{ kind: ConditionKind; colored?: boolean }>()
   </svg>
 </template>
 <style scoped>
-/* 2.2.0: Weather's own colours (--my-*). The fallbacks are for a part (NowPart), drawn in another widget's place where
-   Weather's colours aren't set yet (GEM Shell's W5-3); in Weather itself they never show */
-svg{width:30px;height:30px;flex:none}.colored .sun{stroke:var(--my-sun,#dca632)}.colored .cloud{stroke:var(--my-cloud,#77a5c2)}.colored .rain{stroke:var(--my-rain,#429bd0)}.colored .snow{stroke:var(--my-cloud,#77a5c2)}
+/* 2.2.0: Weather's own colours (--my-*). 2.2.2: no fallbacks (a part in another widget's place wears Weather's skin
+   and colours since GEM Shell's parts-wear-on, 2026-12-04) */
+svg{width:30px;height:30px;flex:none}.colored .sun{stroke:var(--my-sun)}.colored .cloud{stroke:var(--my-cloud)}.colored .rain{stroke:var(--my-rain)}.colored .snow{stroke:var(--my-cloud)}
 </style>

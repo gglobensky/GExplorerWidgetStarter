@@ -11,7 +11,7 @@
     while one runs with this view gone).
 -->
 <template>
-    <div class="gm-widget" :class="'p-' + context" ref="rootEl">
+    <div class="gm-widget" :class="['p-' + context, { 'tb-tiny': context === 'toolbar' && gem.box.width > 0 && gem.box.width <= 90 }]" ref="rootEl">
         <button v-if="context === 'toolbar'" ref="toolBtn" type="button" class="gm-toolbtn" data-gem-skin="tool-button" :data-gem-state="popOpen || pinned ? 'open' : undefined"
                 v-gex-tooltip="toolTip" aria-label="GEM Monitor" @click="toggleDetail" @contextmenu.prevent="configure">
             <Gauge :value="s?.cpu?.total ?? 0" mini :size="22" />
