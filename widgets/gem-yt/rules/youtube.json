@@ -2,7 +2,7 @@
   "schema": 1,
   "site": "youtube",
   "name": "YouTube",
-  "version": "2026.11.26.3",
+  "version": "2026.12.05.1",
   "about": "YouTube's own page data (ytInitialData) -> channels and videos. Written against the shapes captured on 2026-11-22. GEM YT's rules (moved from GEM Shell, 2026-11-22: the widget brings them).",
   "domains": ["youtube.com"],
   "base": "https://www.youtube.com",
@@ -299,6 +299,22 @@
     "--yt-spec-text-primary": "fg",
     "--yt-spec-text-secondary": "fg-muted",
     "--yt-spec-10-percent-layer": "border",
-    "--yt-spec-call-to-action": "accent"
+    "--yt-spec-call-to-action": "accent",
+    "--yt-spec-additive-background": "surface-2",
+    "--yt-spec-icon-active-other": "fg",
+    "--yt-spec-icon-inactive": "fg-muted",
+    "--yt-sys-color-baseline--base-background": "bg",
+    "--yt-sys-color-baseline--raised-background": "surface",
+    "--yt-sys-color-baseline--menu-background": "surface",
+    "--yt-sys-color-baseline--additive-background": "surface-2",
+    "--yt-sys-color-baseline--badge-chip-background": "surface-2",
+    "--yt-sys-color-baseline--text-primary": "fg",
+    "--yt-sys-color-baseline--text-secondary": "fg-muted",
+    "--yt-sys-color-baseline--text-disabled": "fg-muted",
+    "--yt-sys-color-baseline--icon-active-other": "fg",
+    "--yt-sys-color-baseline--icon-inactive": "fg-muted",
+    "--yt-sys-color-baseline--10-percent-layer": "border",
+    "--yt-sys-color-baseline--outline": "border",
+    "--yt-sys-color-baseline--call-to-action": "accent"
   }
 }

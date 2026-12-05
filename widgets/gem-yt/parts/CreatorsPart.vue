@@ -147,11 +147,13 @@ onBeforeUnmount(() => { menu?.close() })
 .banner { position: relative; background-position: center; background-size: cover; background-repeat: no-repeat; }
 .flag { position: absolute; top: 6px; right: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; }
 /* above the banner (it's positioned: without this it covers the avatar's top) */
-.head { position: relative; z-index: 1; display: flex; gap: 9px; align-items: flex-end; min-width: 0; margin-top: -22px; padding: 0 10px; }
+.head { position: relative; z-index: 1; display: flex; gap: 9px; align-items: flex-start; min-width: 0; margin-top: -22px; padding: 0 10px; }
 /* the ring: the tile's own colour, cut out of the banner */
 .avatar { flex: 0 0 auto; display: grid; place-items: center; width: 52px; height: 52px; overflow: hidden; border: 3px solid var(--my-card); font-size: 20px; font-weight: 700; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
-.who { display: grid; min-width: 0; padding-bottom: 2px; }
+/* 0.26.1: the name and its line start under the banner (the avatar overlaps it by 22 px; the text did too, hard to
+   read over a picture): a bigger text grows down, never onto the banner */
+.who { display: grid; min-width: 0; padding-top: 26px; }
 .name { overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .line { overflow: hidden; color: var(--my-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .bars { display: flex; gap: 2px; align-items: flex-end; height: 28px; margin: 8px 12px 0; }

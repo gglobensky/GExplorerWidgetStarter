@@ -1424,6 +1424,16 @@ declare module 'gexplorer/widgets' {
         /** 'auto', 'desktop' or 'mobile'. A change loads the page again; a playing video goes on where it was. */
         setVersion?(mode: WebVersion): void
         /**
+         * 2026-12-05 (older GEM Shells: absent): the colour scheme its page is told (prefers-color-scheme): 'light' or
+         * 'dark' ('' before it opens). A site following the device's theme (YouTube's default) draws its own light or
+         * dark look from it.
+         */
+        readonly scheme?: 'light' | 'dark' | ''
+        /** How it's chosen: 'theme' (default: the theme's background where your widget is), or what you set. */
+        readonly schemeMode?: WebScheme
+        /** 'theme', 'light' or 'dark' (a widget drawn dark in a light theme asks for 'dark'). No reload. */
+        setScheme?(mode: WebScheme): void
+        /**
          * 2026-11-24 (older GEM Shells: absent): parts of the page placed into your tiles, from ONE live page (one
          * player, one load). `place`: each region's rectangle in px from the surface element's top-left; the regions are
          * those your rules file declares for `site` ("regions": names and selectors; the first selector that matches
@@ -1478,6 +1488,8 @@ declare module 'gexplorer/widgets' {
     export type WebRegionRect = { x: number; y: number; width: number; height: number }
     /** 2026-11-22: which version of sites a surface asks for (surface(el, { url, version })). */
     export type WebVersion = 'auto' | 'desktop' | 'mobile'
+    /** 2026-12-05: how a web page's colour scheme is chosen (WebSurface.setScheme). */
+    export type WebScheme = 'theme' | 'light' | 'dark'
     /**
      * 2026-11-22: why sdk.pageData(site).read() gave nothing. not-declared (no usable rules for the site: the console
      * says why), bad-argument (no such page, or a parameter missing or not matching its pattern), declined (the user
