@@ -3,7 +3,16 @@
 
    A green-screen terminal: P1 green phosphor on a dark tube, every colour a shade of green, the text glowing,
    scanlines and the tube's darker corners, a faint flicker. The bars in the same green. (GEM Console 0.4.0,
-   2026-12-04.) */
+   2026-12-04.) Its font: IBM's DOS text font (Ac437 IBM DOS ISO8, the Ultimate Oldschool PC Font Pack by VileR,
+   CC BY-SA 4.0). */
+
+@font-face {
+    font-family: "IBM DOS ISO8";
+    src: url(skin-assets/Ac437_IBM_DOS_ISO8.ttf) format("truetype");
+    -gem-license: "CC BY-SA 4.0";
+    -gem-license-url: "https://creativecommons.org/licenses/by-sa/4.0/";
+    -gem-copyright: "The Ultimate Oldschool PC Font Pack, (c) 2016-2020 VileR (int10h.org)";
+}
 
 :root {
     --my-text: #39ff6a;
@@ -36,6 +45,7 @@
     --my-ansi-bright-white: #e0ffe8;
 }
 terminal {
+    font-family: "IBM DOS ISO8";
     background-image: radial-gradient(ellipse at center, #06240f 0%, #020d05 78%);
     text-shadow: 0px 0px 3px #39ff6a99, 0px 0px 10px #00ff4033;
 }

@@ -12,6 +12,9 @@
 .gc-probe { display: none; }
 .gc-probe, .gc-main { font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; }
 
+/* 0.4.1: the console's own buttons start bare (no browser look): their skin paints them (tool, start, link, launcher) */
+.gc-toolbtn, .gc-ib, .gc-start, .gc-link { appearance: none; background: none; border: 0; color: inherit; }
+
 /* ── the toolbar button ── */
 .gc-toolbtn { position: relative; width: calc(var(--gex-px, 1px) * 32); height: calc(var(--gex-px, 1px) * 26); cursor: pointer; display: grid; place-items: center; padding: 0; }
 .gc-toolbtn .gc-busy { position: absolute; right: 3px; top: 3px; }

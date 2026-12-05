@@ -291,13 +291,13 @@ defineExpose({ applyExternalCwd, getNavState, onWidgetAction })
 
 chrome { background-color: var(--my-chrome); border-bottom: 1px solid var(--my-line); }
 pending { background-color: mix(var(--my-busy) 16%, var(--my-chrome)); border-bottom: 1px solid mix(var(--my-busy) 40%, transparent); }
-tool { background-color: transparent; color: var(--my-muted); border: 0; border-radius: 5px; }
+tool { color: var(--my-muted); border: 0; border-radius: 5px; }
 tool:hover { background-color: mix(var(--my-text) 10%, transparent); color: var(--my-text); }
 tool:disabled { opacity: 35%; }
 start { background-color: mix(var(--my-accent) 18%, var(--my-chrome)); color: var(--my-text); border: 1px solid mix(var(--my-accent) 45%, transparent); border-radius: 8px; }
 start:hover { background-color: mix(var(--my-accent) 28%, var(--my-chrome)); }
-link { background-color: transparent; color: var(--my-accent); border: 0; text-decoration: underline; }
-launcher { background-color: transparent; color: var(--my-text); border: 1px solid #00000000; border-radius: 6px; }
+link { color: var(--my-accent); border: 0; text-decoration: underline; }
+launcher { color: var(--my-text); border: 1px solid #00000000; border-radius: 6px; }
 launcher:hover { background-color: mix(var(--my-text) 10%, transparent); }
 launcher:open { background-color: mix(var(--my-accent) 22%, transparent); border-color: mix(var(--my-accent) 50%, transparent); }
 terminal { background-color: var(--my-term-bg); font-family: "DejaVu Sans Mono"; }
