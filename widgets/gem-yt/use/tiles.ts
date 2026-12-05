@@ -65,10 +65,25 @@ export function useTiles(d: TilesDeps) {
    * recoloured to fit the theme (GEM Shell's page recolouring; the rest of its colours follow on their own)
    */
   const YOUTUBE_ACCENTS = ['#065fd4', '#3ea6ff']
+  /**
+   * 0.29.0: how YouTube's page looks, as the skin GEM YT wears chooses (its `page` variant): 'themed' (the default
+   * skin's) fits the theme (its scheme the theme's, its parts recoloured in the tiles); 'dark' or 'light' (the YouTube
+   * skin's: dark) is YouTube in its own colours, that scheme, never recoloured
+   */
+  const pageLook = computed(() => { const v = d.gemCtx.variant.page; return v === 'dark' || v === 'light' ? v : 'themed' })
+  const recolourTiles = () => void d.surface?.recolour?.(pageLook.value === 'themed', pageLook.value === 'themed' ? { accent: YOUTUBE_ACCENTS } : undefined)
+  // The page's scheme once it's open (its address known) and whenever the skin changes it (GEM Shell does nothing when
+  // the scheme is the same; a change loads the page again, a playing video going on where it was)
+  watch(() => [pageLook.value, !!currentUrl.value] as const, ([look, open], before) => {
+    if (!open || !d.surface) return
+    d.surface.setScheme?.(look === 'themed' ? 'theme' : look)
+    if (regionsShown && before && before[0] !== look) recolourTiles()
+  })
   async function placeRegions(place: Record<string, { x: number; y: number; width: number; height: number }>) {
     if (!d.surface?.regions || !showTiles.value) return
     // 0.26.2: in the tiles YouTube's parts take the theme's colours; Standard mode shows YouTube as it is
-    if (!regionsShown) void d.surface.recolour?.(true, { accent: YOUTUBE_ACCENTS })
+    // 0.29.0: unless the skin wants YouTube's own colours (pageLook)
+    if (!regionsShown && pageLook.value === 'themed') recolourTiles()
     regionsShown = true
     const r = await d.surface.regions('youtube', place)
     if (!r.ok) d.status.value = `Tiles: ${r.error ?? r.reason}`

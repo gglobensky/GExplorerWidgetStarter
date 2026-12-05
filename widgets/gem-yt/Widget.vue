@@ -553,6 +553,10 @@ onBeforeUnmount(() => {
 @slot toolbar-panel "In the toolbar: the panel";
 @slot panel-button "The panel's buttons (☰ ▣ ✕)";
 
+/* 0.29.0: how YouTube's page looks (GEM YT reads the skin's choice: use/tiles.ts pageLook): fit the theme (its scheme,
+   and its parts recoloured in the tiles), or YouTube's own colours, dark or light */
+@variant page "YouTube's page": themed "Fit the theme", dark "YouTube dark", light "YouTube light";
+
 @keyframes yt-shimmer { from { background-position: 100% 0%; } to { background-position: 0% 0%; } }
 
 bar { color: var(--my-text); }
