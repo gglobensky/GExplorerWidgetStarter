@@ -82,15 +82,15 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mlc">
-    <div class="mlc-title" :title="title">{{ title }}</div>
+    <div class="mlc-title" v-gex-tooltip="title">{{ title }}</div>
     <div v-if="showPicture" class="mlc-picture" @click="toggle">
       <gex-video-surface :video="parkedVideo" />
     </div>
     <div class="mlc-row">
-      <button class="mlc-btn" aria-label="Back 10 seconds" title="Back 10 s" @click="skip(-10)">↺</button>
-      <button class="mlc-btn mlc-main" :aria-label="playing ? 'Pause' : 'Play'" :title="playing ? 'Pause' : 'Play'" @click="toggle">{{ playing ? '⏸' : '▶' }}</button>
-      <button class="mlc-btn" aria-label="Forward 30 seconds" title="Forward 30 s" @click="skip(30)">↻</button>
-      <button v-if="canPip" class="mlc-btn" :class="{ active:pip }" :aria-label="pip ? 'Back from picture-in-picture' : 'Picture-in-picture'" :title="pip ? 'Back from picture-in-picture' : 'Picture-in-picture'" @click="togglePip">⧉</button>
+      <button class="mlc-btn" aria-label="Back 10 seconds" v-gex-tooltip="'Back 10 s'" @click="skip(-10)">↺</button>
+      <button class="mlc-btn mlc-main" :aria-label="playing ? 'Pause' : 'Play'" v-gex-tooltip="playing ? 'Pause' : 'Play'" @click="toggle">{{ playing ? '⏸' : '▶' }}</button>
+      <button class="mlc-btn" aria-label="Forward 30 seconds" v-gex-tooltip="'Forward 30 s'" @click="skip(30)">↻</button>
+      <button v-if="canPip" class="mlc-btn" :class="{ active:pip }" :aria-label="pip ? 'Back from picture-in-picture' : 'Picture-in-picture'" v-gex-tooltip="pip ? 'Back from picture-in-picture' : 'Picture-in-picture'" @click="togglePip">⧉</button>
       <span class="mlc-time">{{ clock(time) }}<template v-if="duration"> / {{ clock(duration) }}</template></span>
     </div>
     <div class="mlc-bar" aria-hidden="true"><div class="mlc-fill" :style="{ width:progress + '%' }"></div></div>

@@ -385,16 +385,16 @@ onBeforeUnmount(() => {
     @close="emit('close')"
   >
     <template #controls>
-      <button type="button" class="primary" :disabled="ejecting" :title="resumeLabel || undefined" @click="playMedia"><span aria-hidden="true">▶</span><b>{{ item.resumeSeconds ? 'Resume' : item.watched ? 'Watch again' : 'Play' }}</b></button>
+      <button type="button" class="primary" :disabled="ejecting" v-gex-tooltip="resumeLabel || undefined" @click="playMedia"><span aria-hidden="true">▶</span><b>{{ item.resumeSeconds ? 'Resume' : item.watched ? 'Watch again' : 'Play' }}</b></button>
       <button v-if="item.resumeSeconds" type="button" @click="emit('play-from-start')"><span aria-hidden="true">⏮</span><b>Start over</b></button>
-      <button v-if="item.path && canOpenExternally" type="button" :title="openWithChoice ? 'Open it in another app' : 'Open with your default video app'" @click="emit('open-external', $event.currentTarget as HTMLElement)"><span aria-hidden="true">⧉</span><b>{{ openWithChoice ? 'Open with…' : 'Default app' }}</b></button>
+      <button v-if="item.path && canOpenExternally" type="button" v-gex-tooltip="openWithChoice ? 'Open it in another app' : 'Open with your default video app'" @click="emit('open-external', $event.currentTarget as HTMLElement)"><span aria-hidden="true">⧉</span><b>{{ openWithChoice ? 'Open with…' : 'Default app' }}</b></button>
       <button v-if="item.path && canShowInFolder" type="button" @click="emit('show-in-folder')"><span aria-hidden="true">⌖</span><b>Show media file</b></button>
     </template>
 
     <template #behind>
       <span class="glu-dvd-disc" aria-hidden="true"><i></i></span>
       <!-- 0.17.5: not while the back is shown (its T / G / ¶ buttons are in that corner) -->
-      <button v-if="item.path && !flipped" type="button" class="glu-artwork-edit" title="Change artwork" aria-label="Change artwork" @click="emit('edit-artwork')">✎</button>
+      <button v-if="item.path && !flipped" type="button" class="glu-artwork-edit" v-gex-tooltip="'Change artwork'" aria-label="Change artwork" @click="emit('edit-artwork')">✎</button>
     </template>
 
     <template #front>
@@ -454,9 +454,9 @@ onBeforeUnmount(() => {
         <i :style="{ transform:`scaleX(${activeProgress(activeStorePreview.index)})` }"></i>
       </span>
       <div v-if="flipped && item.path" class="glu-sd-edit-tools" aria-label="Edit case details" @click.stop>
-        <button type="button" title="Rename title" aria-label="Rename title" @click="beginTitleRename">T</button>
-        <button type="button" title="Edit genres locally" aria-label="Edit genres locally" @click="beginGenresEdit">G</button>
-        <button type="button" title="Edit synopsis locally" aria-label="Edit synopsis locally" @click="beginSynopsisEdit">¶</button>
+        <button type="button" v-gex-tooltip="'Rename title'" aria-label="Rename title" @click="beginTitleRename">T</button>
+        <button type="button" v-gex-tooltip="'Edit genres locally'" aria-label="Edit genres locally" @click="beginGenresEdit">G</button>
+        <button type="button" v-gex-tooltip="'Edit synopsis locally'" aria-label="Edit synopsis locally" @click="beginSynopsisEdit">¶</button>
       </div>
       <form v-if="flipped && editingGenres" class="glu-sd-editor" aria-label="Edit genres" @click.stop @submit.prevent="saveGenres">
         <label for="glu-store-genres">Genres, separated by commas</label>
@@ -471,7 +471,7 @@ onBeforeUnmount(() => {
     </template>
 
     <template #side>
-      <button v-if="hasTmdbPage" type="button" class="glu-sd-rating" title="Read reviews on TMDB" @click="emit('open-tmdb')">
+      <button v-if="hasTmdbPage" type="button" class="glu-sd-rating" v-gex-tooltip="'Read reviews on TMDB'" @click="emit('open-tmdb')">
         <span class="glu-sd-stars" aria-hidden="true"><i :style="{ width:tmdbRatingPercent }">★★★★★</i>★★★★★</span>
         <strong>{{ item.tmdbRating ? item.tmdbRating.toFixed(1) : '—' }}<small>/10</small></strong>
         <span>TMDB rating</span>
@@ -486,25 +486,25 @@ onBeforeUnmount(() => {
         <header>
           <span>Extras</span>
           <span v-if="extrasPages > 1" class="glu-store-extras-pager">
-            <button type="button" aria-label="Previous extras" title="Previous" @click="turnExtras(-1)">‹</button>
+            <button type="button" aria-label="Previous extras" v-gex-tooltip="'Previous'" @click="turnExtras(-1)">‹</button>
             <small :aria-label="`Page ${extrasPage + 1} of ${extrasPages}, ${item.extras.length} extras`">{{ extrasPage + 1 }}/{{ extrasPages }}</small>
-            <button type="button" aria-label="More extras" title="More" @click="turnExtras(1)">›</button>
+            <button type="button" aria-label="More extras" v-gex-tooltip="'More'" @click="turnExtras(1)">›</button>
           </span>
           <small v-else>{{ item.extras.length }}</small>
         </header>
         <div class="glu-store-extra-tiles" @wheel="onExtrasWheel">
           <div v-for="extra in pagedExtras" :key="extra.id" class="glu-store-extra">
-            <span class="glu-store-extra-caption" :title="fileName(extra)">{{ extraDisplayName(extra, item.title) }}</span>
+            <span class="glu-store-extra-caption" v-gex-tooltip="fileName(extra)">{{ extraDisplayName(extra, item.title) }}</span>
             <div
               class="glu-store-extra-chip"
               :class="{ bare:!extraThumbs?.[extra.path ?? ''] }"
               :style="extraThumbs?.[extra.path ?? ''] ? { backgroundImage:`url(${JSON.stringify(extraThumbs[extra.path ?? ''])})` } : undefined"
             >
-              <button type="button" class="glu-store-extra-play" :aria-label="`Play ${extraDisplayName(extra, item.title)}`" :title="`Play ${fileName(extra)}`" @click="emit('play-extra', extra)">
+              <button type="button" class="glu-store-extra-play" :aria-label="`Play ${extraDisplayName(extra, item.title)}`" v-gex-tooltip="`Play ${fileName(extra)}`" @click="emit('play-extra', extra)">
                 <span class="glu-store-extra-icon" aria-hidden="true">▶</span>
                 <small>{{ formatRuntime(extra.runtimeMinutes) }}</small>
               </button>
-              <button v-if="extra.path && canShowInFolder" type="button" class="glu-store-extra-find" :aria-label="`Show ${extraDisplayName(extra, item.title)} in GExplorer`" title="Show in GExplorer" @click="emit('show-extra-in-folder', extra)"><span aria-hidden="true">⌖</span><b>Find</b></button>
+              <button v-if="extra.path && canShowInFolder" type="button" class="glu-store-extra-find" :aria-label="`Show ${extraDisplayName(extra, item.title)} in GExplorer`" v-gex-tooltip="'Show in GExplorer'" @click="emit('show-extra-in-folder', extra)"><span aria-hidden="true">⌖</span><b>Find</b></button>
             </div>
           </div>
         </div>
@@ -514,7 +514,7 @@ onBeforeUnmount(() => {
 
   <article v-else class="glu-detail" :aria-label="`${item.title} details`">
     <header class="glu-detail-header">
-      <button type="button" class="glu-back-icon" aria-label="Back" title="Back" @click="emit('close')"><span aria-hidden="true">←</span></button>
+      <button type="button" class="glu-back-icon" aria-label="Back" v-gex-tooltip="'Back'" @click="emit('close')"><span aria-hidden="true">←</span></button>
       <span>From {{ item.primaryGenre }}</span>
       <span aria-hidden="true"></span>
     </header>
@@ -541,20 +541,20 @@ onBeforeUnmount(() => {
             </span>
           </button>
         </div>
-        <button v-if="item.path" type="button" class="glu-artwork-edit" title="Change artwork" aria-label="Change artwork" @click="emit('edit-artwork')">✎</button>
+        <button v-if="item.path" type="button" class="glu-artwork-edit" v-gex-tooltip="'Change artwork'" aria-label="Change artwork" @click="emit('edit-artwork')">✎</button>
         <button type="button" class="glu-turn" @click="emit('flip')">{{ flipped ? 'Show front' : 'Turn case over' }}</button>
       </div>
       <div class="glu-detail-copy">
         <p class="glu-eyebrow">{{ item.seriesTitle ? `${item.seriesTitle} · Season ${item.seasonNumber}` : item.primaryGenre }} · {{ formatYear(item.year) }}</p>
         <h1>{{ item.title }}</h1>
-        <p class="glu-meta">{{ formatRuntime(item.runtimeMinutes) }} <span>•</span> {{ item.rating }} <template v-if="item.tmdbRating"><span>•</span> ★ {{ item.tmdbRating.toFixed(1) }}</template> <template v-if="item.watched"><span>•</span> ✓ Watched</template> <span v-if="item.resolution">•</span> {{ item.resolution }} <span>•</span> {{ item.genres.join(', ') }} <button v-if="item.path" type="button" class="glu-edit-icon" title="Edit genres locally" aria-label="Edit genres locally" @click="beginGenresEdit">✎</button></p>
+        <p class="glu-meta">{{ formatRuntime(item.runtimeMinutes) }} <span>•</span> {{ item.rating }} <template v-if="item.tmdbRating"><span>•</span> ★ {{ item.tmdbRating.toFixed(1) }}</template> <template v-if="item.watched"><span>•</span> ✓ Watched</template> <span v-if="item.resolution">•</span> {{ item.resolution }} <span>•</span> {{ item.genres.join(', ') }} <button v-if="item.path" type="button" class="glu-edit-icon" v-gex-tooltip="'Edit genres locally'" aria-label="Edit genres locally" @click="beginGenresEdit">✎</button></p>
         <div v-if="editingGenres" class="glu-local-editor glu-genre-editor">
           <input v-model="genresDraft" aria-label="Genres separated by commas" @keydown.enter.prevent="saveGenres" @keydown.escape.stop.prevent="editingGenres = false" />
           <button type="button" class="primary" @click="saveGenres">Save</button><button type="button" @click="editingGenres = false">Cancel</button>
         </div>
         <div v-if="!editingSynopsis" class="glu-synopsis-row">
           <p class="glu-synopsis">{{ item.synopsis }}</p>
-          <button v-if="item.path" type="button" class="glu-edit-icon" title="Edit description locally" aria-label="Edit description locally" @click="beginSynopsisEdit">✎</button>
+          <button v-if="item.path" type="button" class="glu-edit-icon" v-gex-tooltip="'Edit description locally'" aria-label="Edit description locally" @click="beginSynopsisEdit">✎</button>
         </div>
         <div v-else class="glu-local-editor glu-synopsis-editor">
           <textarea v-model="synopsisDraft" rows="5" aria-label="Local media description" @keydown.escape.stop.prevent="editingSynopsis = false"></textarea>
@@ -562,9 +562,9 @@ onBeforeUnmount(() => {
         </div>
         <p v-if="item.metadataSource === 'tmdb'" class="glu-metadata-credit">{{ item.localMetadataOverride ? 'Base metadata supplied by TMDB · local edits applied.' : 'Metadata supplied by TMDB.' }}</p>
         <div class="glu-actions">
-          <button type="button" class="primary" :title="resumeLabel || undefined" @click="playMedia">{{ item.resumeSeconds ? `▶ ${resumeLabel}` : item.mediaKind === 'episode' ? '▶ Play episode' : '▶ Play movie' }}</button>
+          <button type="button" class="primary" v-gex-tooltip="resumeLabel || undefined" @click="playMedia">{{ item.resumeSeconds ? `▶ ${resumeLabel}` : item.mediaKind === 'episode' ? '▶ Play episode' : '▶ Play movie' }}</button>
           <button v-if="item.resumeSeconds" type="button" @click="emit('play-from-start')">⏮ Start over</button>
-          <button v-if="item.path && canOpenExternally" type="button" :title="openWithChoice ? 'Open it in another app' : 'Open with your default video app'" @click="emit('open-external', $event.currentTarget as HTMLElement)">⧉ {{ openWithChoice ? 'Open with…' : 'Open in default app' }}</button>
+          <button v-if="item.path && canOpenExternally" type="button" v-gex-tooltip="openWithChoice ? 'Open it in another app' : 'Open with your default video app'" @click="emit('open-external', $event.currentTarget as HTMLElement)">⧉ {{ openWithChoice ? 'Open with…' : 'Open in default app' }}</button>
           <button v-if="item.path && canShowInFolder" type="button" @click="emit('show-in-folder')">Show media file</button>
         </div>
 

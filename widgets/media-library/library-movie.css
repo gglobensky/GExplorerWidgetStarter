@@ -153,24 +153,22 @@
   58% { opacity:1; transform:translate(-118%,-50%) rotate(-210deg); }
   100% { opacity:1; transform:translate(-132%,-50%) rotate(-285deg) scale(1.03); }
 }
-@container (max-width:700px) {
-  .glu-detail-body { grid-template-columns:150px minmax(0,1fr); gap:24px; align-items:start; padding:24px 18px 40px; }
-  .glu-detail-case-wrap { width:145px; }
-  .glu-preview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .glu-store-extra-caption,.glu-store-extra-chip .glu-store-extra-play small,.glu-store-extra-chip .glu-store-extra-find b { display:none; }
-}
-@container (max-width:470px) {
-  .glu-season-filter>span { display:none; }
-  .glu-season-filter select { width:83px; }
-  .glu-detail-header>span { display:none; }
-  .glu-detail-body { display:block; }
-  .glu-detail-case-wrap { width:138px; margin:0 auto 25px; }
-  .glu-detail-back>span:not(.glu-back-kicker) { -webkit-line-clamp:6; }
-  .glu-detail-copy h1 { font-size:28px; }
-  .glu-synopsis { font-size:12px; }
-  .glu-extra { grid-template-columns:1fr; }
-  .glu-extra-actions { justify-content:flex-start; }
-}
+/* was @container (max-width:700px) */
+:where(.glu-w700) .glu-detail-body { grid-template-columns:150px minmax(0,1fr); gap:24px; align-items:start; padding:24px 18px 40px; }
+:where(.glu-w700) .glu-detail-case-wrap { width:145px; }
+:where(.glu-w700) .glu-preview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+:where(.glu-w700) .glu-store-extra-caption, :where(.glu-w700) .glu-store-extra-chip .glu-store-extra-play small, :where(.glu-w700) .glu-store-extra-chip .glu-store-extra-find b { display:none; }
+/* was @container (max-width:470px) */
+:where(.glu-w470) .glu-season-filter>span { display:none; }
+:where(.glu-w470) .glu-season-filter select { width:83px; }
+:where(.glu-w470) .glu-detail-header>span { display:none; }
+:where(.glu-w470) .glu-detail-body { display:block; }
+:where(.glu-w470) .glu-detail-case-wrap { width:138px; margin:0 auto 25px; }
+:where(.glu-w470) .glu-detail-back>span:not(.glu-back-kicker) { -webkit-line-clamp:6; }
+:where(.glu-w470) .glu-detail-copy h1 { font-size:28px; }
+:where(.glu-w470) .glu-synopsis { font-size:12px; }
+:where(.glu-w470) .glu-extra { grid-template-columns:1fr; }
+:where(.glu-w470) .glu-extra-actions { justify-content:flex-start; }
 @media (prefers-reduced-motion:reduce) {
   .glu-detail-case,.glu-preview .glu-artwork { transition:none!important; }
   .glu-detail { animation:none!important; }

@@ -20,7 +20,7 @@ const percent = computed(() => total.value ? Math.min(100, (done.value / total.v
 <template>
   <div class="mtc">
     <div class="mtc-row">
-      <span class="mtc-title" :title="current">{{ current || 'Matching with TMDB' }}</span>
+      <span class="mtc-title" v-gex-tooltip="current">{{ current || 'Matching with TMDB' }}</span>
       <span class="mtc-count">{{ done.toLocaleString() }} of {{ total.toLocaleString() }}</span>
     </div>
     <div class="mtc-bar" role="progressbar" :aria-valuenow="done" aria-valuemin="0" :aria-valuemax="total"><div class="mtc-fill" :style="{ width: percent + '%' }"></div></div>

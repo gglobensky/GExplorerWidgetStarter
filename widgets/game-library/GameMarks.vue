@@ -34,14 +34,14 @@ function play(event: Event) {
   <span v-if="wrapped" class="gl-wrap" aria-hidden="true"><span class="gl-wrap-sticker">Not installed</span></span>
   <span v-if="launching" class="gl-launching" aria-hidden="true"><span class="gl-disc"></span></span>
   <span class="gl-stickers">
-    <span v-for="store in stores" :key="store" class="gl-sticker" :class="`gl-sticker-${store}`" :title="STORE_LABELS[store]">{{ STICKERS[store] }}</span>
+    <span v-for="store in stores" :key="store" class="gl-sticker" :class="`gl-sticker-${store}`" v-gex-tooltip="STORE_LABELS[store]">{{ STICKERS[store] }}</span>
   </span>
   <span
     v-if="canPlay"
     class="gl-play"
     role="button"
     :aria-label="`Play ${game.title}`"
-    title="Play"
+    v-gex-tooltip="'Play'"
     @click="play"
     @keydown.enter="play"
   >▶</span>

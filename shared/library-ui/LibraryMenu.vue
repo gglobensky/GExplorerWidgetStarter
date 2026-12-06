@@ -35,7 +35,7 @@ defineExpose({ close, open })
 
 <template>
   <details ref="menu" class="glu-menu" @keydown.esc.stop="close">
-    <summary :aria-label="label" :title="label"><span aria-hidden="true">⚙</span></summary>
+    <summary :aria-label="label" v-gex-tooltip="label"><span aria-hidden="true">⚙</span></summary>
     <div class="glu-menu-panel">
       <div v-if="tabs.length > 1" class="glu-menu-tabs" role="tablist" :aria-label="`${label}: sections`" :style="{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }">
         <button v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" :class="{ active: tab === t.id }" @click="tab = t.id">

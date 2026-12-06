@@ -128,18 +128,17 @@
 .media-library.sidebar .media-library-tools { width:100%; justify-self:stretch; }
 .media-library.sidebar .media-library-tools .glu-picker { flex:1; min-width:0; }
 .media-library.sidebar .media-library-browse { padding:9px 10px 26px; --glu-bleed-x:10px; --glu-bleed-b:26px; }
-@container (max-width:520px) {
-  .media-library-topbar { grid-template-columns:1fr; gap:7px; padding:10px 12px; }
-  .media-library-tools { width:100%; justify-self:stretch; }
-  .media-library-tools .glu-picker { flex:1; min-width:0; }
-  .media-library-browse { padding:9px 10px 26px; --glu-bleed-x:10px; --glu-bleed-b:26px; }
-  .media-library-display-mode { grid-template-columns:1fr; }
-  .media-store-season-filter { justify-self:start; }
-  .media-library-player header { grid-template-columns:1fr auto; }
-  .media-library-player header strong { display:none; }
-  .media-library-cover-editor-body { grid-template-columns:1fr; }
-  .media-library-cover-sample { display:none; }
-}
+/* was @container (max-width:520px) */
+:where(.glu-w520) .media-library-topbar { grid-template-columns:1fr; gap:7px; padding:10px 12px; }
+:where(.glu-w520) .media-library-tools { width:100%; justify-self:stretch; }
+:where(.glu-w520) .media-library-tools .glu-picker { flex:1; min-width:0; }
+:where(.glu-w520) .media-library-browse { padding:9px 10px 26px; --glu-bleed-x:10px; --glu-bleed-b:26px; }
+:where(.glu-w520) .media-library-display-mode { grid-template-columns:1fr; }
+:where(.glu-w520) .media-store-season-filter { justify-self:start; }
+:where(.glu-w520) .media-library-player header { grid-template-columns:1fr auto; }
+:where(.glu-w520) .media-library-player header strong { display:none; }
+:where(.glu-w520) .media-library-cover-editor-body { grid-template-columns:1fr; }
+:where(.glu-w520) .media-library-cover-sample { display:none; }
 .media-library-up-next { position:absolute; z-index:4; right:18px; bottom:72px; display:grid; gap:6px; width:min(300px,calc(100% - 36px)); padding:14px 16px; border:1px solid color-mix(in srgb,var(--glu-accent) 45%,#ffffff24); border-radius:10px; color:var(--glu-fg); background:#0b1117f2; box-shadow:0 16px 36px #000c; }
 .media-library-up-next small { color:var(--glu-accent); font-size:9px; font-weight:750; letter-spacing:.14em; text-transform:uppercase; }
 .media-library-up-next strong { overflow:hidden; font-size:14px; text-overflow:ellipsis; white-space:nowrap; }

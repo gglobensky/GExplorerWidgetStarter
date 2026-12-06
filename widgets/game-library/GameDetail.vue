@@ -168,14 +168,14 @@ watch(flipped, value => { if (!value) editing.value = null })
       <button v-if="main" type="button" class="primary" @click="emit('play', main)">
         <span aria-hidden="true">▶</span><b>Play</b><small v-if="launcherNote(main)">{{ launcherNote(main) }}</small>
       </button>
-      <button v-else-if="toInstall" type="button" class="primary" :title="`Opens ${toInstall.install?.kind === 'link' ? toInstall.install.launcher : 'its store'}'s install window`" @click="emit('install', toInstall)">
+      <button v-else-if="toInstall" type="button" class="primary" v-gex-tooltip="`Opens ${toInstall.install?.kind === 'link' ? toInstall.install.launcher : 'its store'}'s install window`" @click="emit('install', toInstall)">
         <span aria-hidden="true">⤓</span><b>Install</b><small>Opens {{ toInstall.install?.kind === 'link' ? toInstall.install.launcher : 'its store' }}</small>
       </button>
       <button v-else type="button" class="primary" disabled><span aria-hidden="true">▶</span><b>Not installed</b></button>
-      <button v-if="canReveal && folder" type="button" title="Show its folder" @click="emit('reveal', folder)"><span aria-hidden="true">⌖</span><b>Show folder</b></button>
-      <button v-if="steam" type="button" title="Its page in Steam's store" @click="emit('store-page')"><span aria-hidden="true">🛒</span><b>Steam page</b></button>
-      <button type="button" title="Find the right game on IGDB and take its details" @click="emit('link')"><span aria-hidden="true">🔎</span><b>Find details</b></button>
-      <button v-if="isManual" type="button" title="Take it off the shelves (the game itself stays)" @click="emit('remove')"><span aria-hidden="true">✕</span><b>Remove</b></button>
+      <button v-if="canReveal && folder" type="button" v-gex-tooltip="'Show its folder'" @click="emit('reveal', folder)"><span aria-hidden="true">⌖</span><b>Show folder</b></button>
+      <button v-if="steam" type="button" v-gex-tooltip="'Its page in Steam\'s store'" @click="emit('store-page')"><span aria-hidden="true">🛒</span><b>Steam page</b></button>
+      <button type="button" v-gex-tooltip="'Find the right game on IGDB and take its details'" @click="emit('link')"><span aria-hidden="true">🔎</span><b>Find details</b></button>
+      <button v-if="isManual" type="button" v-gex-tooltip="'Take it off the shelves (the game itself stays)'" @click="emit('remove')"><span aria-hidden="true">✕</span><b>Remove</b></button>
     </template>
 
     <template #behind>
@@ -212,14 +212,14 @@ watch(flipped, value => { if (!value) editing.value = null })
 
     <template #stage>
       <div v-if="flipped" class="glu-sd-edit-tools" aria-label="Edit the box" @click.stop>
-        <button type="button" title="Edit the genres" aria-label="Edit the genres" @click="beginGenres">G</button>
-        <button type="button" title="Edit the description" aria-label="Edit the description" @click="beginSynopsis">¶</button>
+        <button type="button" v-gex-tooltip="'Edit the genres'" aria-label="Edit the genres" @click="beginGenres">G</button>
+        <button type="button" v-gex-tooltip="'Edit the description'" aria-label="Edit the description" @click="beginSynopsis">¶</button>
       </div>
       <form v-if="flipped && editing === 'genres'" class="glu-sd-editor" aria-label="Edit the genres" @click.stop @submit.prevent="saveGenres">
         <label for="gl-edit-genres">Genres, separated by commas</label>
         <input id="gl-edit-genres" v-model="genresDraft" autofocus @keydown.esc.stop.prevent="editing = null" />
         <div>
-          <button v-if="edited?.genres" type="button" class="quiet" title="Back to Steam's genres" @click="revert('genres')">Use Steam's</button>
+          <button v-if="edited?.genres" type="button" class="quiet" v-gex-tooltip="'Back to Steam\'s genres'" @click="revert('genres')">Use Steam's</button>
           <button type="button" @click="editing = null">Cancel</button>
           <button type="submit" class="primary">Save</button>
         </div>
@@ -228,7 +228,7 @@ watch(flipped, value => { if (!value) editing.value = null })
         <label for="gl-edit-synopsis">Description</label>
         <textarea id="gl-edit-synopsis" v-model="synopsisDraft" rows="6" autofocus @keydown.esc.stop.prevent="editing = null"></textarea>
         <div>
-          <button v-if="edited?.synopsis" type="button" class="quiet" title="Back to Steam's description" @click="revert('synopsis')">Use Steam's</button>
+          <button v-if="edited?.synopsis" type="button" class="quiet" v-gex-tooltip="'Back to Steam\'s description'" @click="revert('synopsis')">Use Steam's</button>
           <button type="button" @click="editing = null">Cancel</button>
           <button type="submit" class="primary">Save</button>
         </div>
@@ -236,28 +236,28 @@ watch(flipped, value => { if (!value) editing.value = null })
     </template>
 
     <template #side>
-      <button v-if="score" type="button" class="glu-sd-rating" title="Read the reviews on Metacritic" @click="emit('open-reviews')">
+      <button v-if="score" type="button" class="glu-sd-rating" v-gex-tooltip="'Read the reviews on Metacritic'" @click="emit('open-reviews')">
         <span class="glu-sd-stars" aria-hidden="true"><i :style="{ width: `${score}%` }">★★★★★</i>★★★★★</span>
         <strong>{{ score }}<small>/100</small></strong>
         <span>Metacritic</span>
-        <small v-if="reviews" class="gl-steam-says" :class="reviews.tone" :title="`${reviews.percent}% of ${reviews.count} Steam reviews are positive`">Steam: {{ reviews.desc }}</small>
+        <small v-if="reviews" class="gl-steam-says" :class="reviews.tone" v-gex-tooltip="`${reviews.percent}% of ${reviews.count} Steam reviews are positive`">Steam: {{ reviews.desc }}</small>
         <em>Read reviews ↗</em>
       </button>
-      <button v-else-if="reviews" type="button" class="glu-sd-rating" :title="`${reviews.percent}% of ${reviews.count} Steam reviews are positive. Read them on Steam's store`" @click="emit('open-steam-reviews')">
+      <button v-else-if="reviews" type="button" class="glu-sd-rating" v-gex-tooltip="`${reviews.percent}% of ${reviews.count} Steam reviews are positive. Read them on Steam's store`" @click="emit('open-steam-reviews')">
         <span class="glu-sd-stars" aria-hidden="true"><i :style="{ width: `${reviews.percent}%` }">★★★★★</i>★★★★★</span>
         <strong>{{ reviews.percent }}<small>%</small></strong>
         <b class="gl-steam-says" :class="reviews.tone">{{ reviews.desc }}</b>
         <span>{{ reviews.count }} Steam reviews</span>
         <em>Read reviews ↗</em>
       </button>
-      <button v-else-if="details?.igdbRating" type="button" class="glu-sd-rating" :title="details.igdbUrl ? 'Its page on IGDB' : 'IGDB'" @click="emit('open-igdb')">
+      <button v-else-if="details?.igdbRating" type="button" class="glu-sd-rating" v-gex-tooltip="details.igdbUrl ? 'Its page on IGDB' : 'IGDB'" @click="emit('open-igdb')">
         <span class="glu-sd-stars" aria-hidden="true"><i :style="{ width: `${details.igdbRating}%` }">★★★★★</i>★★★★★</span>
         <strong>{{ details.igdbRating }}<small>/100</small></strong>
         <span>IGDB</span>
         <small v-if="details.igdbRatingCount" class="gl-igdb-count">{{ details.igdbRatingCount.toLocaleString() }} ratings</small>
         <em v-if="details.igdbUrl">IGDB page ↗</em>
       </button>
-      <button v-else-if="steamAppId" type="button" class="glu-sd-rating" title="Its page on Steam's store" @click="emit('open-steam-reviews')">
+      <button v-else-if="steamAppId" type="button" class="glu-sd-rating" v-gex-tooltip="'Its page on Steam\'s store'" @click="emit('open-steam-reviews')">
         <span class="glu-sd-stars" aria-hidden="true">★★★★★</span>
         <strong>—</strong>
         <span>{{ details?.reviewsAt ? 'No Steam reviews' : 'Reviews not looked up yet' }}</span>
@@ -275,9 +275,9 @@ watch(flipped, value => { if (!value) editing.value = null })
       </div>
       <ul class="gl-sd-stores" aria-label="Where you have it">
         <li v-for="release in game.releases" :key="`${release.store}:${release.storeId}`" :class="{ main: release === main, off: !release.installed }">
-          <span class="gl-sticker" :class="`gl-sticker-${release.store}`" :title="release.installed ? (launcherNote(release) || 'Starts by itself') : 'Not installed'">{{ STORE_LABELS[release.store] }}</span>
-          <button v-if="release.installed && release.launches.length" type="button" :aria-label="`Play with ${STORE_LABELS[release.store]}`" :title="`Play with ${STORE_LABELS[release.store]}`" @click="emit('play', release)">▶</button>
-          <button v-if="installed.length > 1 && release.installed && release !== main" type="button" class="gl-sd-use" title="Play uses this store" @click="emit('prefer', release.store)">Use for Play</button>
+          <span class="gl-sticker" :class="`gl-sticker-${release.store}`" v-gex-tooltip="release.installed ? (launcherNote(release) || 'Starts by itself') : 'Not installed'">{{ STORE_LABELS[release.store] }}</span>
+          <button v-if="release.installed && release.launches.length" type="button" :aria-label="`Play with ${STORE_LABELS[release.store]}`" v-gex-tooltip="`Play with ${STORE_LABELS[release.store]}`" @click="emit('play', release)">▶</button>
+          <button v-if="installed.length > 1 && release.installed && release !== main" type="button" class="gl-sd-use" v-gex-tooltip="'Play uses this store'" @click="emit('prefer', release.store)">Use for Play</button>
         </li>
       </ul>
     </template>

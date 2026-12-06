@@ -103,11 +103,11 @@ defineExpose({ close, open:(tab?: string) => menu.value?.open(tab) })
       <template v-else>
         <div class="glu-menu-heading"><p class="glu-menu-label">Media folders</p><small>{{ sources.length }}</small></div>
         <ul v-if="sources.length" class="glu-menu-list">
-          <li v-for="source in sources" :key="source" :title="source"><span><b>{{ sourceLabel(source) }}</b><small>{{ source }}</small></span><button type="button" :aria-label="`Remove ${sourceLabel(source)}`" @click="emit('remove-source', source)">×</button></li>
+          <li v-for="source in sources" :key="source" v-gex-tooltip="source"><span><b>{{ sourceLabel(source) }}</b><small>{{ source }}</small></span><button type="button" :aria-label="`Remove ${sourceLabel(source)}`" @click="emit('remove-source', source)">×</button></li>
         </ul>
         <p v-else class="glu-menu-empty">No folders selected yet.</p>
         <p class="glu-menu-status">This Video Club's own: another one on the hub can show other folders.</p>
-        <p v-if="scanWarnings.length" class="glu-menu-note" :title="scanWarnings.join('\n')">{{ scanWarnings.length }} folder {{ scanWarnings.length === 1 ? 'warning' : 'warnings' }}</p>
+        <p v-if="scanWarnings.length" class="glu-menu-note" v-gex-tooltip="scanWarnings.join('\n')">{{ scanWarnings.length }} folder {{ scanWarnings.length === 1 ? 'warning' : 'warnings' }}</p>
         <p v-if="scanTruncated" class="glu-menu-note">Some folders are nested too deep to read; showing {{ scannedCount }} videos.</p>
         <p v-if="artworkProgress" class="glu-menu-note">Preparing artwork {{ artworkProgress.completed }}/{{ artworkProgress.total }}…</p>
         <p v-if="tmdbArtworkProgress" class="glu-menu-note">Importing TMDB artwork {{ tmdbArtworkProgress.completed }}/{{ tmdbArtworkProgress.total }}…</p>

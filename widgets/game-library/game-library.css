@@ -68,7 +68,8 @@
 .gl-steam-says.mixed { color:#d6b26b; }
 .gl-steam-says.negative { color:#e0714f; }
 small.gl-steam-says { font-size:9px; font-weight:700; }
-@container (max-width:700px) { .gl-steam-says { font-size:8px; } small.gl-steam-says { font-size:7px; } }
+/* was @container (max-width:700px) */
+:where(.glu-w700) .gl-steam-says { font-size:8px; } :where(.glu-w700) small.gl-steam-says { font-size:7px; }
 .gl-sd-stores { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
 .gl-sd-stores li { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:6px; border:1px solid #ffffff14; border-radius:7px; background:#080c0fc0; }
 .gl-sd-stores li.main { border-color:color-mix(in srgb,var(--store-accent) 55%,transparent); }
@@ -124,12 +125,11 @@ small.gl-steam-says { font-size:9px; font-weight:700; }
 .gl-sd-time>strong { font:700 clamp(20px,2.2vw,28px)/1 Georgia,serif; }
 .gl-sd-time>span { color:color-mix(in srgb,var(--store-text) 68%,transparent); font-size:9px; font-weight:750; letter-spacing:.13em; text-transform:uppercase; }
 .gl-sd-time>em { margin-top:3px; color:color-mix(in srgb,var(--store-text) 88%,var(--store-accent)); font:italic clamp(9px,.95vw,11px)/1.35 Georgia,serif; }
-@container (max-width:700px) {
-  .gl-sd-time { padding:7px 4px; }
-  .gl-sd-time>strong { font-size:17px; }
-  .gl-sd-time>span { font-size:7px; }
-  .gl-sd-time>em { display:none; }
-}
+/* was @container (max-width:700px) */
+:where(.glu-w700) .gl-sd-time { padding:7px 4px; }
+:where(.glu-w700) .gl-sd-time>strong { font-size:17px; }
+:where(.glu-w700) .gl-sd-time>span { font-size:7px; }
+:where(.glu-w700) .gl-sd-time>em { display:none; }
 /* 0.10.0: a game owned and not installed, still in its shrink-wrap: a sheen of plastic over the box, a sticker */
 .gl-wrap { position:absolute; z-index:4; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none; background:linear-gradient(115deg,#ffffff00 18%,#ffffff2e 27%,#ffffff00 36%,#ffffff00 58%,#ffffff1f 66%,#ffffff00 74%),linear-gradient(180deg,#d8e6ee1c,#0a10141f); box-shadow:inset 0 0 0 1px #ffffff40,inset 0 0 18px #ffffff14; }
 .gl-wrap::after { content:""; position:absolute; inset:0; opacity:.5; background:repeating-linear-gradient(28deg,#ffffff00 0 11px,#ffffff10 12px,#ffffff00 14px); }
@@ -148,25 +148,22 @@ small.gl-steam-says { font-size:9px; font-weight:700; }
 @keyframes gl-spin { to { transform:rotate(360deg); } }
 @keyframes gl-detail-in { from { opacity:0; transform:translateY(8px); } }
 
-@container (max-width:640px) {
-  .gl-topbar { grid-template-columns:1fr auto; gap:8px; padding:9px 12px; }
-  .gl-search { grid-column:1/-1; grid-row:2; }
-}
+/* was @container (max-width:640px) */
+:where(.glu-w640) .gl-topbar { grid-template-columns:1fr auto; gap:8px; padding:9px 12px; }
+:where(.glu-w640) .gl-search { grid-column:1/-1; grid-row:2; }
 /* Narrow (0.7.0, as the Video Club's): the lists take the row's width under the brand and the search */
-@container (max-width:520px) {
-  .gl-topbar { grid-template-columns:1fr; gap:7px; padding:10px 12px; }
-  .gl-search { grid-column:auto; grid-row:auto; }
-  .gl-tools { width:100%; justify-self:stretch; }
-  .gl-tools .glu-picker { flex:1; min-width:0; }
-}
+/* was @container (max-width:520px) */
+:where(.glu-w520) .gl-topbar { grid-template-columns:1fr; gap:7px; padding:10px 12px; }
+:where(.glu-w520) .gl-search { grid-column:auto; grid-row:auto; }
+:where(.glu-w520) .gl-tools { width:100%; justify-self:stretch; }
+:where(.glu-w520) .gl-tools .glu-picker { flex:1; min-width:0; }
 .game-library.sidebar .gl-topbar { grid-template-columns:1fr; gap:7px; padding:10px; }
 .game-library.sidebar .gl-search { grid-column:auto; grid-row:auto; }
 .game-library.sidebar .gl-tools { width:100%; justify-self:stretch; }
 .game-library.sidebar .gl-tools .glu-picker { flex:1; min-width:0; }
-@container (max-width:420px) {
-  .gl-brand, .gl-brand-logo { display:none; }
-  .gl-browse { padding:9px 10px 26px; --glu-bleed-x:10px; --glu-bleed-b:26px; }
-}
+/* was @container (max-width:420px) */
+:where(.glu-w420) .gl-brand, :where(.glu-w420) .gl-brand-logo { display:none; }
+:where(.glu-w420) .gl-browse { padding:9px 10px 26px; --glu-bleed-x:10px; --glu-bleed-b:26px; }
 @media (prefers-reduced-motion:reduce) {
   .gl-activity>span,.gl-shot-big,.gl-store-detail.launching .glu-sd-case { animation:none; }
   .gl-play { transition:none; }

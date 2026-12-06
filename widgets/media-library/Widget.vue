@@ -7,7 +7,8 @@
 // user's edits), useTmdbMatching (optional TMDB metadata), usePreviewMedia (scene stills and the
 // preview stream), useWatchProgress (Resume, Continue watching, watched marks).
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { MediaImage, VideoHandle, WidgetMenuItemMessage, WidgetSdk } from 'gexplorer/widgets'
+import { useGemContext, type MediaImage, type VideoHandle, type WidgetMenuItemMessage, type WidgetSdk } from 'gexplorer/widgets'
+import { narrowClasses } from '../../shared/library-ui/narrow'
 import type { MovieItem } from './movie-types'
 import LibraryDetail from './LibraryDetail.vue'
 import ClubShelf from './ClubShelf.vue'
@@ -42,6 +43,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ (e:'event', value:{ type:string; payload:unknown }):void }>()
 const sdk = inject<WidgetSdk>('widgetSdk')
+// GEM Shell's sweep (2026-12-05): the place and the narrow layouts from GEM Shell's context (were placement.context and
+// container queries; library-ui's narrow.ts)
+const gem = useGemContext()
 
 const ctx = createLibraryContext(sdk, props.sourceId ?? 'default', props.config?.data?.sources ?? [])
 const covers = useCovers(ctx)
@@ -739,27 +743,27 @@ onBeforeUnmount(() => {
   <section
     ref="surface"
     class="media-library gem-library-surface"
-    :class="{ sidebar: placement?.context === 'sidebar', atmosphere: config?.view?.atmosphere !== false }"
+    :class="[{ sidebar: gem.place === 'sidebar', atmosphere: config?.view?.atmosphere !== false }, narrowClasses(gem.box.width)]"
     aria-label="GEM Video Club"
     @keydown="keydown"
   >
     <i class="glu-wall" data-gem-skin="wall" aria-hidden="true"></i>
     <header class="media-library-topbar" data-gem-skin="bar">
       <nav class="media-library-navigation" aria-label="Library navigation">
-        <button type="button" :disabled="!canNavigateBack" aria-label="Go back" title="Back" @click="navigateBack"><span aria-hidden="true">←</span></button>
-        <button type="button" aria-label="Go to library home" title="Home" @click="returnHome"><span aria-hidden="true">⌂</span></button>
+        <button type="button" :disabled="!canNavigateBack" aria-label="Go back" v-gex-tooltip="'Back'" @click="navigateBack"><span aria-hidden="true">←</span></button>
+        <button type="button" aria-label="Go to library home" v-gex-tooltip="'Home'" @click="returnHome"><span aria-hidden="true">⌂</span></button>
         <NeonSign class="media-library-brand-neon" />
       </nav>
       <div class="media-library-search" data-gem-skin="search" role="search"><span aria-hidden="true">⌕</span><input ref="searchInput" v-model="query" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" :spellcheck="false" placeholder="Find a movie or genre" aria-label="Find a movie or genre" /><button v-if="query" type="button" aria-label="Clear search" @click="query = ''">×</button></div>
       <div class="media-library-tools">
-        <label class="glu-picker" data-gem-skin="picker" :title="libraryMode === 'store' ? 'Go to a rack' : 'Go to a shelf'">
+        <label class="glu-picker" data-gem-skin="picker" v-gex-tooltip="libraryMode === 'store' ? 'Go to a rack' : 'Go to a shelf'">
           <span aria-hidden="true">▦</span>
           <select v-model="genreJump" aria-label="Jump to a genre" @change="jumpToGenre">
             <option value="">Genres</option>
             <option v-for="genre in genres" :key="genre" :value="genre.toLocaleLowerCase().split(' ').join('-')">{{ genre }}</option>
           </select>
         </label>
-        <label class="glu-picker" data-gem-skin="picker" title="Sort titles">
+        <label class="glu-picker" data-gem-skin="picker" v-gex-tooltip="'Sort titles'">
           <span aria-hidden="true">⇅</span>
           <select :value="sortMode" aria-label="Sort titles" @change="setSortMode(($event.target as HTMLSelectElement).value as SortMode)">
             <option v-for="mode in SORT_MODES" :key="mode.id" :value="mode.id">{{ mode.label }}</option>

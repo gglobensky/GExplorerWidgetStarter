@@ -77,7 +77,7 @@ onMounted(() => {
       <header>
         <b>Find its details</b>
         <small>{{ title }}</small>
-        <button type="button" class="gl-link-x" aria-label="Close" title="Close" @click="emit('close')">×</button>
+        <button type="button" class="gl-link-x" aria-label="Close" v-gex-tooltip="'Close'" @click="emit('close')">×</button>
       </header>
       <form class="gl-link-search" role="search" @submit.prevent="find">
         <input ref="input" v-model="query" type="text" :spellcheck="false" autocomplete="off" aria-label="The game's name" placeholder="The game's name" :disabled="!connected" />
@@ -89,7 +89,7 @@ onMounted(() => {
       <p class="gl-link-status" :class="{ warn: state === 'error' || !connected }" role="status" aria-live="polite">{{ status }}</p>
       <ul v-if="results.length" class="gl-link-results">
         <li v-for="g in results" :key="g.id">
-          <button type="button" data-gem-skin="link-result" :aria-current="g.id === linkedId || undefined" :title="g.summary || g.name" @click="emit('choose', g)">
+          <button type="button" data-gem-skin="link-result" :aria-current="g.id === linkedId || undefined" v-gex-tooltip="g.summary || g.name" @click="emit('choose', g)">
             <span class="gl-link-cover" :style="g.cover && covers[g.cover] ? { backgroundImage: `url(${JSON.stringify(covers[g.cover])})` } : undefined" aria-hidden="true">
               <i v-if="!g.cover || !covers[g.cover]">{{ g.name.slice(0, 1) }}</i>
             </span>
@@ -103,7 +103,7 @@ onMounted(() => {
         </li>
       </ul>
       <footer>
-        <button v-if="linkedId" type="button" class="quiet" title="Its details come from Steam and IGDB's own guess again" @click="emit('unlink')">Back to automatic</button>
+        <button v-if="linkedId" type="button" class="quiet" v-gex-tooltip="'Its details come from Steam and IGDB\'s own guess again'" @click="emit('unlink')">Back to automatic</button>
         <span></span>
         <button type="button" @click="emit('close')">Close</button>
       </footer>

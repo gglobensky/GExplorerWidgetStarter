@@ -7,7 +7,7 @@ defineProps<{ item: MovieItem }>()
 </script>
 
 <template>
-  <span v-if="item.watched" class="glu-case-watched" title="Watched" aria-label="Watched">✓</span>
+  <span v-if="item.watched" class="glu-case-watched" v-gex-tooltip="'Watched'" aria-label="Watched">✓</span>
   <span v-if="item.progress" class="glu-case-progress" aria-label="Partly watched">
     <span :style="{ width: `${Math.round(item.progress * 100)}%` }"></span>
   </span>

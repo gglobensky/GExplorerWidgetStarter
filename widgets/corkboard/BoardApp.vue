@@ -525,7 +525,8 @@ board {
         radial-gradient(circle at 70% 70%, var(--my-light) 0px 1px, transparent 1.6px) 0 0 / 13px 7px,
         radial-gradient(circle at 50% 10%, var(--my-fleck) 0px 0.8px, transparent 1.4px) 0 0 / 17px 19px;
 }
-bar { background-color: var(--my-chrome); border-bottom: 1px solid var(--my-line); }
+/* 0.6.3: tinted toward the text colour, so the bar stands apart from GEM Shell's background (both were the theme's) */
+bar { background-color: mix(var(--my-text) 8%, var(--my-chrome)); border-bottom: 1px solid var(--my-line); }
 
 note { background-color: var(--my-paper); background-image: linear-gradient(135deg, transparent 86%, #00000012); box-shadow: 0 1px 1px #0000001f, 0 9px 14px -9px #1e120661; }
 note:lifted { box-shadow: 0 20px 30px -12px #1e120661; }

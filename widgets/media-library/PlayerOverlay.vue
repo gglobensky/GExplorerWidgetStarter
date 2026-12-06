@@ -347,17 +347,17 @@ onBeforeUnmount(() => {
 <template>
   <section class="media-library-player" data-gem-skin="player" aria-label="Video player" @pointerdown.capture="closeMenuOutside">
     <header>
-      <button type="button" class="glu-back-icon" aria-label="Back" title="Back" @click="emit('close')"><span aria-hidden="true">←</span></button>
+      <button type="button" class="glu-back-icon" aria-label="Back" v-gex-tooltip="'Back'" @click="emit('close')"><span aria-hidden="true">←</span></button>
       <strong>{{ item?.title || 'Preparing movie…' }}</strong>
       <div class="media-library-player-actions">
         <template v-if="tracks && url">
-          <label class="media-library-track" :class="{ off:tracks.audio.length < 2 }" :title="tracks.audio.length < 2 ? 'This movie has one audio track' : 'Audio track'">
+          <label class="media-library-track" :class="{ off:tracks.audio.length < 2 }" v-gex-tooltip="tracks.audio.length < 2 ? 'This movie has one audio track' : 'Audio track'">
             <span aria-hidden="true">♪</span>
             <select :disabled="tracks.audio.length < 2" :value="audioTrack ?? 0" aria-label="Audio track" @change="chooseAudio">
               <option v-for="(track, index) in tracks.audio" :key="index" :value="index">{{ audioTrackLabel(track, index) }}</option>
             </select>
           </label>
-          <label class="media-library-track" :class="{ off:!tracks.subtitles.length }" :title="tracks.subtitles.length ? 'Subtitles' : 'This movie has no subtitles'">
+          <label class="media-library-track" :class="{ off:!tracks.subtitles.length }" v-gex-tooltip="tracks.subtitles.length ? 'Subtitles' : 'This movie has no subtitles'">
             <span aria-hidden="true">CC</span>
             <select :disabled="!tracks.subtitles.length" :value="subtitleTrack ?? -1" aria-label="Subtitles" @change="chooseSubtitle">
               <option :value="-1">Subtitles off</option>
