@@ -8,7 +8,7 @@
         </label>
         <div class="cb-fl">Colour
             <div class="cb-sw">
-                <button v-for="c in PAPER_COLORS" :key="c" type="button" :class="'c-' + c" class="cb-swatch" :title="COLOR_NAMES[c]" :aria-label="COLOR_NAMES[c]"
+                <button v-for="c in PAPER_COLORS" :key="c" type="button" :class="'c-' + c" class="cb-swatch" v-gex-tooltip="COLOR_NAMES[c]" :aria-label="COLOR_NAMES[c]"
                         :aria-pressed="color === c" @click="setColor(c)"></button>
             </div>
         </div>

@@ -237,24 +237,22 @@
 .cb-ghost { position: absolute; z-index: 99; pointer-events: none; width: 150px; transform: rotate(-3deg); box-shadow: 0 12px 22px -8px var(--cb-shadow); background: var(--pc); }
 .cb-ghost.nodrop { opacity: .65; }
 
-@container cb (max-width: 520px) {
-    .cb-focus { flex-direction: column; }
-    .cb-dock { flex: 0 0 58px; flex-direction: row; padding: 0 14px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid rgba(0, 0, 0, .1); }
-    .cb-chips .cb-chip .cb-cl { display: none; }
-}
-@container cb (max-width: 460px) {
-    .cb-hint, .cb-boardchip .cb-bt { display: none; }
-    .cb-tabs { flex-basis: 42px; }
-    .cb-tab .cb-tl { display: none; }
-    .cb-tab .cb-tn { display: inline; }
-    .cb-tab { justify-content: center; padding: 0 4px; }
-    .cb-sh-body { padding: 4px 12px 24px 12px; }
-    .cb-stage { padding: 10px 4px 10px 10px; }
-    .cb-sh-head { padding-left: 12px; }
-    .cb-sh-name { font-size: 21px; }
-    .cb-fb .cb-lbl { display: none; }
-    .cb-deskhint:not(.drag) { display: none; }
-}
+/* 0.6.2: the narrow layouts from GEM Shell's context (.tight, .tiny on .cb-root: its box at 100 % text; were container
+   queries). The root stays a container for its cqw sizes. */
+:where(.cb-root.tight) .cb-focus { flex-direction: column; }
+:where(.cb-root.tight) .cb-dock { flex: 0 0 58px; flex-direction: row; padding: 0 14px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid rgba(0, 0, 0, .1); }
+:where(.cb-root.tight) .cb-chips .cb-chip .cb-cl { display: none; }
+:where(.cb-root.tiny) .cb-hint, :where(.cb-root.tiny) .cb-boardchip .cb-bt { display: none; }
+:where(.cb-root.tiny) .cb-tabs { flex-basis: 42px; }
+:where(.cb-root.tiny) .cb-tab .cb-tl { display: none; }
+:where(.cb-root.tiny) .cb-tab .cb-tn { display: inline; }
+:where(.cb-root.tiny) .cb-tab { justify-content: center; padding: 0 4px; }
+:where(.cb-root.tiny) .cb-sh-body { padding: 4px 12px 24px 12px; }
+:where(.cb-root.tiny) .cb-stage { padding: 10px 4px 10px 10px; }
+:where(.cb-root.tiny) .cb-sh-head { padding-left: 12px; }
+:where(.cb-root.tiny) .cb-sh-name { font-size: 21px; }
+:where(.cb-root.tiny) .cb-fb .cb-lbl { display: none; }
+:where(.cb-root.tiny) .cb-deskhint:not(.drag) { display: none; }
 
 /* tables in a note (0.2.0): a simple grid on the paper, pencil lines; widths by dragging a column's right edge */
 .cb-table { display: block; padding-left: calc(var(--lvl) * var(--cb-ind)); margin: 4px 0 10px; }

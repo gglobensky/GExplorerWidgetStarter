@@ -5,12 +5,12 @@
     right-click menus are GEM Shell's (menus.ts, onMenuItem), dialogs are GEM Shell popovers and message boxes.
 -->
 <template>
-    <div ref="rootEl" class="cb-root" :class="['surf-' + (board?.surface ?? 'cork'), { narrow }]" tabindex="-1" @paste="onPaste">
+    <div ref="rootEl" class="cb-root" :class="['surf-' + (board?.surface ?? 'cork'), { narrow, tight, tiny }]" tabindex="-1" @paste="onPaste">
         <div class="cb-bar" data-gem-skin="bar">
-            <button ref="boardBtn" class="cb-boardchip" type="button" :title="`Boards (${desk.d.value.boards.length})`" @click="boardMenu">
+            <button ref="boardBtn" class="cb-boardchip" type="button" v-gex-tooltip="`Boards (${desk.d.value.boards.length})`" @click="boardMenu">
                 <span class="cb-bsw" :class="'surf-' + board?.surface"></span>
                 <span class="cb-bt" data-gem-skin="hand">{{ board?.title || 'Untitled board' }}</span>
-                <span v-if="due" class="cb-bdue" :title="`${due} due today or late`">{{ due }}</span>
+                <span v-if="due" class="cb-bdue" v-gex-tooltip="`${due} due today or late`">{{ due }}</span>
                 <span class="cb-caret">▾</span>
             </button>
             <div class="cb-search">
@@ -28,9 +28,9 @@
             </div>
             <button class="cb-ib" type="button" v-gex-command="'new-note'" aria-label="New note">＋</button>
             <button v-if="!desk.focused.value" class="cb-ib" type="button" :aria-pressed="desk.d.value.snap"
-                    :title="desk.d.value.snap ? 'Snapping to the grid (Alt while dragging: freely)' : 'Placing freely (Alt while dragging: snap)'"
+                    v-gex-tooltip="desk.d.value.snap ? 'Snapping to the grid (Alt while dragging: freely)' : 'Placing freely (Alt while dragging: snap)'"
                     aria-label="Snap to the grid" @click="toggleSnap">▦</button>
-            <button ref="moreBtn" class="cb-ib" type="button" title="More" aria-label="More" @click="appMenu">⋯</button>
+            <button ref="moreBtn" class="cb-ib" type="button" v-gex-tooltip="'More'" aria-label="More" @click="appMenu">⋯</button>
         </div>
         <div class="cb-main">
             <i class="cb-surface" data-gem-skin="board" aria-hidden="true"></i>
@@ -47,7 +47,7 @@
 
 <script setup lang="ts">
 import { ref, computed, provide, inject, onMounted, onBeforeUnmount, markRaw } from 'vue'
-import type { WidgetSdk, WidgetMenuItemMessage } from 'gexplorer/widgets'
+import { useGemContext, type WidgetSdk, type WidgetMenuItemMessage } from 'gexplorer/widgets'
 import Board from './Board.vue'
 import StackView from './StackView.vue'
 import PhotoView from './PhotoView.vue'
@@ -66,7 +66,6 @@ import type { InkTool } from './model'
 const props = defineProps<{
     sourceId: string
     config?: Record<string, any>
-    placement?: { context?: 'grid' | 'sidebar' | 'toolbar' | 'embedded'; size?: any }
 }>()
 
 const sdk = inject<WidgetSdk>('widgetSdk')!
@@ -143,7 +142,12 @@ const focusedId = computed(() => desk.focused.value?.id ?? null)
 
 const board = computed(() => desk.board.value)
 const due = computed(() => { void desk.tick.value; return board.value ? dueCount(desk.d.value, board.value.id) : 0 })
-const narrow = computed(() => props.placement?.context === 'sidebar')
+// 0.6.2: from GEM Shell's context (was placement.context); tight / tiny: the board's narrow layouts, by its box at 100 %
+// text (were container queries at 520 and 460 px)
+const gem = useGemContext()
+const narrow = computed(() => gem.place === 'sidebar')
+const tight = computed(() => gem.box.width > 0 && gem.box.width <= 520)
+const tiny = computed(() => gem.box.width > 0 && gem.box.width <= 460)
 
 // ── Dialogs (GEM Shell popovers) ─────────────────────────────────────────────
 function center(component: any, title: string, p: Record<string, unknown>) {

@@ -11,43 +11,43 @@
 <template>
     <div ref="rootEl" class="cb-focus" data-gem-skin="stack" :class="{ compact }" @keydown="onKey">
         <nav v-if="!compact" class="cb-dock" aria-label="Stacks">
-            <button class="cb-dk-back" type="button" :title="group ? 'Back to the group (Esc)' : 'Back to the board (Esc)'" aria-label="Back" @click="desk.closeStack()">▦</button>
+            <button class="cb-dk-back" type="button" v-gex-tooltip="group ? 'Back to the group (Esc)' : 'Back to the board (Esc)'" aria-label="Back" @click="desk.closeStack()">▦</button>
             <button v-for="x in dockStacks" :key="x.id" class="cb-dicon" data-gem-skin="hand" :class="['c-' + x.color, { on: x.id === stack.id }]" :data-id="x.id"
-                    type="button" :title="x.name" :aria-label="`${x.name}, ${x.notes.length} notes`" :style="{ '--tilt': x.tilt + 'deg' }"
+                    type="button" v-gex-tooltip="x.name" :aria-label="`${x.name}, ${x.notes.length} notes`" :style="{ '--tilt': x.tilt + 'deg' }"
                     @click="desk.openStack(x.id)" @contextmenu.prevent="dockCtx($event, x)">
                 {{ initials(x.name) }}<span class="cb-badge">{{ x.notes.length }}</span>
                 <span v-if="x.flags.length" class="cb-flags"><span v-for="f in x.flags" :key="f" class="cb-flag" :style="{ '--fc': `var(--cb-fl-${f})` }"></span></span>
                 <span v-if="x.due" class="cb-head p-red" data-gem-skin="pin"></span>
             </button>
-            <button class="cb-dk-add" type="button" title="New stack. Drop a tab here to move a note into a new stack." aria-label="New stack" @click="newStack">＋</button>
+            <button class="cb-dk-add" type="button" v-gex-tooltip="'New stack. Drop a tab here to move a note into a new stack.'" aria-label="New stack" @click="newStack">＋</button>
         </nav>
 
         <div class="cb-stage">
             <div class="cb-sheetwrap" :class="['c-' + stack.color, 'paper-' + stack.paper]">
                 <section class="cb-sheet" aria-label="Note" @contextmenu="onSheetCtx">
                     <header class="cb-sh-head">
-                        <span ref="nameEl" class="cb-sh-name" data-gem-skin="hand" title="Double-click to rename" @dblclick="rename">{{ stack.name }}</span>
+                        <span ref="nameEl" class="cb-sh-name" data-gem-skin="hand" v-gex-tooltip="'Double-click to rename'" @dblclick="rename">{{ stack.name }}</span>
                         <span v-if="stack.numbered && note.num" class="cb-sh-num">#{{ note.num }}</span>
                         <span class="cb-sh-pos">{{ index + 1 }}/{{ stack.notes.length }}</span>
-                        <button v-if="note.title" class="cb-sh-note" data-gem-skin="hand" type="button" title="The note's title (on its tab): click to change it" @click="titleNote(note.id)">{{ note.title }}</button>
+                        <button v-if="note.title" class="cb-sh-note" data-gem-skin="hand" type="button" v-gex-tooltip="'The note\'s title (on its tab): click to change it'" @click="titleNote(note.id)">{{ note.title }}</button>
                         <span class="cb-chips">
-                            <button v-for="f in stack.flags" :key="f" class="cb-chip" type="button" :style="{ '--fc': `var(--cb-fl-${f})` }" :title="FLAG_NAMES[f] + ': click for the stack’s options'" @click="panel"><span class="cb-fd"></span><span class="cb-cl">{{ FLAG_NAMES[f] }}</span></button>
-                            <button v-if="due" class="cb-chip" :class="'s-' + due.state" type="button" :title="'Due ' + due.long + ': click for the stack’s options'" @click="panel"><span class="cb-head p-red"></span><span class="cb-cl">{{ due.short }}</span></button>
+                            <button v-for="f in stack.flags" :key="f" class="cb-chip" type="button" :style="{ '--fc': `var(--cb-fl-${f})` }" v-gex-tooltip="FLAG_NAMES[f] + ': click for the stack’s options'" @click="panel"><span class="cb-fd"></span><span class="cb-cl">{{ FLAG_NAMES[f] }}</span></button>
+                            <button v-if="due" class="cb-chip" :class="'s-' + due.state" type="button" v-gex-tooltip="'Due ' + due.long + ': click for the stack’s options'" @click="panel"><span class="cb-head p-red"></span><span class="cb-cl">{{ due.short }}</span></button>
                         </span>
                         <span class="cb-sp"></span>
-                        <button ref="panelBtn" class="cb-ib" type="button" title="Stack options" aria-label="Stack options" @click="panel">⋯</button>
-                        <button class="cb-ib" type="button" title="Back (Esc)" aria-label="Back" @click="desk.closeStack()">✕</button>
+                        <button ref="panelBtn" class="cb-ib" type="button" v-gex-tooltip="'Stack options'" aria-label="Stack options" @click="panel">⋯</button>
+                        <button class="cb-ib" type="button" v-gex-tooltip="'Back (Esc)'" aria-label="Back" @click="desk.closeStack()">✕</button>
                     </header>
                     <div class="cb-sh-body"><div ref="pageEl" class="cb-page" @focusout="onPageFocusOut"></div></div>
                     <footer class="cb-sh-foot">
                         <button class="cb-fb" type="button" v-gex-command="'sketch'" aria-label="Insert a drawing">✎<span class="cb-lbl">Sketch</span></button>
                         <button class="cb-fb" type="button" v-gex-command="'table'" aria-label="Insert a table">▦<span class="cb-lbl">Table</span></button>
-                        <button v-if="hints.length" class="cb-hint" type="button" title="Every key and gesture: Keyboard shortcuts" @click="openKeys">
+                        <button v-if="hints.length" class="cb-hint" type="button" v-gex-tooltip="'Every key and gesture: Keyboard shortcuts'" @click="openKeys">
                             <span v-for="h in hints" :key="h.id"><kbd>{{ h.key }}</kbd> {{ h.text }}</span>
                         </button>
                         <span class="cb-sp"></span>
                         <div class="cb-tools" role="group" aria-label="Ink">
-                            <button v-for="t in TOOLS" :key="t.id" class="cb-tool" type="button" :title="t.label" :aria-label="t.label" :aria-pressed="sh.tool.value === t.id" @click="sh.tool.value = t.id">
+                            <button v-for="t in TOOLS" :key="t.id" class="cb-tool" type="button" v-gex-tooltip="t.label" :aria-label="t.label" :aria-pressed="sh.tool.value === t.id" @click="sh.tool.value = t.id">
                                 <span v-if="t.id === 'hl'" class="cb-hlbar"></span><span v-else-if="t.id === 'erase'">⌫</span><span v-else class="cb-dot" :style="{ '--c': `var(--cb-ink-${t.id})` }"></span>
                             </button>
                             <button class="cb-tool" type="button" v-gex-command="'ink-undo'" aria-label="Undo ink">↶</button>
@@ -56,7 +56,7 @@
                 </section>
                 <nav ref="tabsEl" class="cb-tabs" :class="{ numbered: stack.numbered }" aria-label="Notes in this stack">
                     <button v-for="(id, i) in stack.notes" :key="id" :data-gem-key="id" class="cb-tab" data-gem-skin="tab" :class="{ on: id === stack.active, lifting: tabDrag?.id === id, 'ins-before': tabDrag?.ins === i }"
-                            type="button" :data-note="id" :title="titleOf(id) + ' (double-click: its title)'" @pointerdown="tabDown($event, id)" @dblclick="titleNote(id)" @contextmenu.prevent="tabCtx($event, id)">
+                            type="button" :data-note="id" v-gex-tooltip="titleOf(id) + ' (double-click: its title)'" @pointerdown="tabDown($event, id)" @dblclick="titleNote(id)" @contextmenu.prevent="tabCtx($event, id)">
                         <span class="cb-tn">{{ stack.numbered && notes[id]?.num ? '#' + notes[id].num : i + 1 }}</span>
                         <span class="cb-tl">{{ titleOf(id) }}</span>
                         <span v-if="doneOf(id)" class="cb-tk" aria-label="all done">✓</span>

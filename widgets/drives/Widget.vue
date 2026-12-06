@@ -319,7 +319,7 @@ const columns = computed(() => {
   const padding = density.value === 'micro' ? 3 : DENSITY_BOXES[density.value].padding
   const automatic = boxWidth.value
     ? Math.max(1, Math.floor((boxWidth.value - 2 * padding + gap.value) / (minWidth + gap.value)))
-    : Math.max(1, props.placement?.size?.cols ?? 3)
+    : 3   // 0.10.3: outside GEM Shell (a preview: no box), three (was placement.size.cols)
   const preference = finiteNumber(view.value.columns) && view.value.columns > 0
     ? Math.floor(view.value.columns)
     : count
@@ -468,7 +468,7 @@ defineExpose({ onMenuItem, onCommand })
   min-height: 0;
   box-sizing: border-box;
   padding: 8px;
-  color: var(--gex-fg, #eee);
+  color: var(--gex-fg);
   container-type: size;
   overflow: hidden;
 }
@@ -505,11 +505,6 @@ defineExpose({ onMenuItem, onCommand })
   font: inherit;
   text-align: left;
   cursor: var(--gex-cursor-link, pointer);   /* 0.7.1: one click opens it (GEM Shell's cursor handle) */
-}
-
-.drive-item:focus-visible {
-  outline: 2px solid var(--gex-accent, #4ea1ff);
-  outline-offset: -2px;
 }
 
 .drive-item.empty {
@@ -564,29 +559,29 @@ defineExpose({ onMenuItem, onCommand })
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  /* 0.7.6: customizable (0.10.0: the skin block's @colours usage); the fallbacks for a GEM Shell before G7 */
-  background: var(--my-usage-track, color-mix(in srgb, var(--gex-fg, #fff) 12%, transparent));
+  /* 0.7.6: customizable (0.10.0: the skin block's @colours usage; 0.10.3: no fallbacks, GEM Shell always sets them) */
+  background: var(--my-usage-track);
 }
 
 .usage-fill {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--my-usage-fill, var(--gex-accent, #4ea1ff));
+  background: var(--my-usage-fill);
   transition: width 240ms ease, background-color 160ms ease;
 }
 
 /* CHANGED (0.9.0): by space used, the skin's "Bar colours" version (was the colorByUsage setting) */
 .usage-normal .usage-fill-tone {
-  background: var(--my-usage-normal, var(--drive-usage-normal, #22c55e));
+  background: var(--my-usage-normal);
 }
 
 .usage-warning .usage-fill-tone {
-  background: var(--my-usage-warning, var(--drive-usage-warning, #f59e0b));
+  background: var(--my-usage-warning);
 }
 
 .usage-critical .usage-fill-tone {
-  background: var(--my-usage-critical, var(--drive-usage-critical, #ef4444));
+  background: var(--my-usage-critical);
 }
 
 .capacity-text,
@@ -790,26 +785,26 @@ defineExpose({ onMenuItem, onCommand })
 }
 
 .ring-track {
-  stroke: var(--my-usage-track, color-mix(in srgb, var(--gex-fg, #fff) 12%, transparent));
+  stroke: var(--my-usage-track);
 }
 
 .ring-fill {
-  stroke: var(--my-usage-fill, var(--gex-accent, #4ea1ff));
+  stroke: var(--my-usage-fill);
   stroke-linecap: round;
   transition: stroke-dasharray 240ms ease, stroke 160ms ease;
 }
 
 /* CHANGED (0.9.0): by space used, the skin's "Bar colours" version */
 .usage-normal .ring-fill-tone {
-  stroke: var(--my-usage-normal, var(--drive-usage-normal, #22c55e));
+  stroke: var(--my-usage-normal);
 }
 
 .usage-warning .ring-fill-tone {
-  stroke: var(--my-usage-warning, var(--drive-usage-warning, #f59e0b));
+  stroke: var(--my-usage-warning);
 }
 
 .usage-critical .ring-fill-tone {
-  stroke: var(--my-usage-critical, var(--drive-usage-critical, #ef4444));
+  stroke: var(--my-usage-critical);
 }
 
 .ring-percent {
@@ -836,6 +831,9 @@ defineExpose({ onMenuItem, onCommand })
 
 /* 0.9.1: .drive-spec's and .drive-device's fades, the default skin's (drive-spec, drive-device) */
 
+/* 0.10.3 (GEM Shell's sweep, 2026-12-05): the container queries below are kept on purpose. They measure each card's
+   own box in real pixels to see whether its text fits at the current text size (a safety net), not the widget's box
+   for a layout choice (that is GEM Shell's context: chooseDensity, columns). */
 /* 0.7.8: the safety net in the grid: a card too short for its capacity line (very large text, a squeezed box) shows
    the percentage in its heading, as compact does, rather than half a line */
 .context-grid .drive-item,
@@ -918,6 +916,8 @@ card:hover {
     translate: 0 -1px;   /* 0.10.1: a small lift */
 }
 card:active { translate: 0 1px; }
+/* 0.10.3: the keyboard's focus (was the scoped style's) */
+card:focus-visible { box-shadow: inset 0px 0px 0px 2px theme(accent); }   /* inside the card, as it was */
 /* An empty drive (no disc): faded, and still under the hover and the press */
 card:disabled {
     opacity: 58%;

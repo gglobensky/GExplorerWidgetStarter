@@ -12,15 +12,15 @@
          @dblclick="onDbl" @contextmenu="onCtx" @wheel.passive="onWheel" @keydown="onKey" @dragover="onDragOver" @drop="onDrop">
         <div v-if="group" class="cb-crumbs" data-gem-skin="crumbs">
             <button class="cb-crumb" type="button" data-drop="root" :class="{ 'drop-target': drag?.mode === 'crumb' }"
-                    title="Back to the board. Drop a stack here to take it out of the group." @click="desk.leaveGroup()">‹ {{ boardTitle }}</button>
+                    v-gex-tooltip="'Back to the board. Drop a stack here to take it out of the group.'" @click="desk.leaveGroup()">‹ {{ boardTitle }}</button>
             <span class="cb-head" data-gem-skin="pin" :class="'p-' + group.pin"></span>
             <span class="cb-gtitle" data-gem-skin="hand">{{ group.name }}</span>
-            <span v-if="groupDue" class="cb-due" :class="'s-' + groupDue.state" :title="'Due ' + groupDue.long">{{ groupDue.short }}</span>
+            <span v-if="groupDue" class="cb-due" :class="'s-' + groupDue.state" v-gex-tooltip="'Due ' + groupDue.long">{{ groupDue.short }}</span>
         </div>
 
         <div v-for="c in cards" :key="c.it.id" class="cb-item" data-gem-skin="card" :data-gem-state="cardState(c)" :data-id="c.it.id" :data-kind="c.it.kind"
              :class="cardClass(c)" :style="cardStyle(c)" tabindex="0" role="button" :aria-label="ariaOf(c.it)"
-             :title="c.look !== 'full' ? desk.labelOf(c.it) : ''"
+             v-gex-tooltip="c.look !== 'full' ? desk.labelOf(c.it) : ''"
              @pointerdown="down($event, c.it)" @keydown.enter.prevent="openItem(c.it)" @keydown.space.prevent="openItem(c.it)">
             <template v-if="c.it.kind === 'stack'">
                 <div class="cb-paper" data-gem-skin="note" :data-gem-value="c.it.notes.length">
@@ -37,10 +37,10 @@
                 </div>
                 <span v-if="c.look === 'tiny'" class="cb-badge">{{ c.it.notes.length }}</span>
                 <div v-if="c.it.flags.length" class="cb-flags">
-                    <span v-for="f in c.it.flags" :key="f" class="cb-flag" :style="{ '--fc': `var(--cb-fl-${f})` }" :title="FLAG_NAMES[f]"></span>
+                    <span v-for="f in c.it.flags" :key="f" class="cb-flag" :style="{ '--fc': `var(--cb-fl-${f})` }" v-gex-tooltip="FLAG_NAMES[f]"></span>
                 </div>
                 <span v-if="dueOf(c.it)" class="cb-spin"><span class="cb-head p-red" data-gem-skin="pin"></span><span class="cb-due" :class="'s-' + dueOf(c.it)!.state">{{ dueOf(c.it)!.short }}</span></span>
-                <span v-if="'rect' in c.it.place" class="cb-resize" title="Drag to make it bigger or smaller"
+                <span v-if="'rect' in c.it.place" class="cb-resize" v-gex-tooltip="'Drag to make it bigger or smaller'"
                       @pointerdown.stop="resizeDown($event, c.it)"></span>
             </template>
             <template v-else-if="c.it.kind === 'photo'">
@@ -48,7 +48,7 @@
                     <div class="cb-pimg"><img :src="c.it.url" alt="" draggable="false" /><svg v-ink="c.it.ink" :viewBox="`0 0 1000 ${Math.round(1000 * c.it.h / Math.max(1, c.it.w))}`" preserveAspectRatio="none" aria-hidden="true"></svg></div>
                     <div v-if="c.look === 'full' && c.it.caption" class="cb-pcap" data-gem-skin="hand">{{ c.it.caption }}</div>
                     <span class="cb-head cb-ppin p-red" data-gem-skin="pin"></span>
-                    <span v-if="'rect' in c.it.place" class="cb-resize" title="Drag to make it bigger or smaller (it keeps its shape)"
+                    <span v-if="'rect' in c.it.place" class="cb-resize" v-gex-tooltip="'Drag to make it bigger or smaller (it keeps its shape)'"
                           @pointerdown.stop="resizeDown($event, c.it)"></span>
                 </div>
             </template>

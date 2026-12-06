@@ -10,27 +10,29 @@
 -->
 <template>
     <button v-if="context === 'toolbar'" ref="toolBtn" class="cb-toolbtn" data-gem-skin="quick-note" :class="{ open: popOpen }" type="button"
-            title="Quick note (GEM Corkboard)" aria-label="Quick note" @click="togglePad">📝</button>
+            v-gex-tooltip="'Quick note (GEM Corkboard)'" aria-label="Quick note" @click="togglePad">📝</button>
     <template v-else-if="layout === 'wait'"></template>
     <Pad v-else-if="layout === 'pad'" ref="padRef" :config="config" can-board @board="showBoard" />
-    <BoardApp v-else ref="boardRef" :source-id="sourceId" :config="config" :placement="placement" />
+    <BoardApp v-else ref="boardRef" :source-id="sourceId" :config="config" />
 </template>
 
 <script setup lang="ts">
 import { ref, computed, inject, onBeforeUnmount } from 'vue'
-import type { WidgetSdk, WidgetMenuItemMessage, WidgetPopoverHandle } from 'gexplorer/widgets'
+import { useGemContext, type WidgetSdk, type WidgetMenuItemMessage, type WidgetPopoverHandle } from 'gexplorer/widgets'
 import BoardApp from './BoardApp.vue'
 import Pad from './Pad.vue'
 
 const props = defineProps<{
     sourceId: string
     config?: Record<string, any>
+    /** GEM Shell passes it; 0.6.2: the place comes from GEM Shell's context (useGemContext) */
     placement?: { context?: 'grid' | 'sidebar' | 'toolbar' | 'embedded'; size?: any }
 }>()
 
 const sdk = inject<WidgetSdk>('widgetSdk')!
 const ui = sdk.ui!()
-const context = computed(() => props.placement?.context ?? 'grid')
+const gem = useGemContext()
+const context = computed(() => gem.place)
 /** The sidebar's choice (entry.ts contexts.sidebar.layouts: the pad unless the board is chosen); the hub always shows the board. */
 const removed = sdk.previewKind?.() === 'removed'
 /** A removed copy shown in Add widget ▸ Removed: did it keep a board? (null: not read yet) */

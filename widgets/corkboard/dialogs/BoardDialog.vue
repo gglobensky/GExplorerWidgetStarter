@@ -7,7 +7,7 @@
         <div class="cb-fl">Surface
             <div class="cb-sw">
                 <button v-for="[k, label] in SURFACES" :key="k" type="button" class="cb-bsw big" :class="'surf-' + k"
-                        :title="label" :aria-label="label" :aria-pressed="s === k" @click="s = k"></button>
+                        v-gex-tooltip="label" :aria-label="label" :aria-pressed="s === k" @click="s = k"></button>
             </div>
         </div>
         <div class="cb-row"><span class="cb-sp"></span>

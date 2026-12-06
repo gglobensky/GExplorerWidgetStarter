@@ -14,12 +14,12 @@
                    :maxlength="PHOTO_CAPTION_MAX" spellcheck="true" @input="onCaption" @keydown.escape.stop.prevent="capEl?.blur()" @keydown.enter.prevent="capEl?.blur()" />
             <span class="cb-sp"></span>
             <div class="cb-zoom" role="group" aria-label="Zoom">
-                <button class="cb-ib" type="button" title="Zoom out (-)" aria-label="Zoom out" @click="zoomBy(1 / 1.25)">−</button>
-                <button class="cb-zl" type="button" :title="fitted ? 'Actual size' : 'Fit to the view (0)'" @click="toggleFit">{{ fitted ? 'Fit' : Math.round(scale * 100) + '%' }}</button>
-                <button class="cb-ib" type="button" title="Zoom in (+)" aria-label="Zoom in" @click="zoomBy(1.25)">＋</button>
+                <button class="cb-ib" type="button" v-gex-tooltip="'Zoom out (-)'" aria-label="Zoom out" @click="zoomBy(1 / 1.25)">−</button>
+                <button class="cb-zl" type="button" v-gex-tooltip="fitted ? 'Actual size' : 'Fit to the view (0)'" @click="toggleFit">{{ fitted ? 'Fit' : Math.round(scale * 100) + '%' }}</button>
+                <button class="cb-ib" type="button" v-gex-tooltip="'Zoom in (+)'" aria-label="Zoom in" @click="zoomBy(1.25)">＋</button>
             </div>
-            <button ref="moreEl" class="cb-ib" type="button" title="Picture options" aria-label="Picture options" @click="more">⋯</button>
-            <button class="cb-ib" type="button" title="Back to the board (Esc)" aria-label="Back to the board" @click="desk.closePhoto()">✕</button>
+            <button ref="moreEl" class="cb-ib" type="button" v-gex-tooltip="'Picture options'" aria-label="Picture options" @click="more">⋯</button>
+            <button class="cb-ib" type="button" v-gex-tooltip="'Back to the board (Esc)'" aria-label="Back to the board" @click="desk.closePhoto()">✕</button>
         </header>
         <div ref="stageEl" class="cb-ph-stage" :class="{ panning: panMode || spaceDown, moving: !!pan }"
              @wheel="onWheel" @pointerdown="onDown" @dblclick="onDbl" @contextmenu="onCtx">
@@ -31,13 +31,13 @@
             </div>
         </div>
         <footer class="cb-ph-foot">
-            <button v-if="hints.length" class="cb-hint" type="button" title="Every key and gesture: Keyboard shortcuts" @click="openKeys">
+            <button v-if="hints.length" class="cb-hint" type="button" v-gex-tooltip="'Every key and gesture: Keyboard shortcuts'" @click="openKeys">
                 <span v-for="h in hints" :key="h.id"><kbd>{{ h.key }}</kbd> {{ h.text }}</span>
             </button>
             <span class="cb-sp"></span>
             <div class="cb-tools" role="group" aria-label="Ink">
-                <button class="cb-tool" type="button" title="Move the picture (or hold Space)" aria-label="Move" :aria-pressed="panMode" @click="panMode = !panMode">✋</button>
-                <button v-for="t in TOOLS" :key="t.id" class="cb-tool" type="button" :title="t.label" :aria-label="t.label" :aria-pressed="!panMode && sh.tool.value === t.id" @click="pick(t.id)">
+                <button class="cb-tool" type="button" v-gex-tooltip="'Move the picture (or hold Space)'" aria-label="Move" :aria-pressed="panMode" @click="panMode = !panMode">✋</button>
+                <button v-for="t in TOOLS" :key="t.id" class="cb-tool" type="button" v-gex-tooltip="t.label" :aria-label="t.label" :aria-pressed="!panMode && sh.tool.value === t.id" @click="pick(t.id)">
                     <span v-if="t.id === 'hl'" class="cb-hlbar"></span><span v-else-if="t.id === 'erase'">⌫</span><span v-else class="cb-dot" :style="{ '--c': `var(--cb-ink-${t.id})` }"></span>
                 </button>
                 <button class="cb-tool" type="button" v-gex-command="'ink-undo'" aria-label="Undo ink">↶</button>
