@@ -320,11 +320,23 @@ export function skinTagsOf(source, file, root = process.cwd(), declared = new Ma
 }
 
 /**
+ * NEW (2026-12-07): a script file's skin tags (a .ts beside the components): only the slots a popover's frame wears,
+ * named in its openPopover({ skin }) (GEM YT opens its toolbar panel from use/toolbar.ts).
+ */
+export function scriptSkinTagsOf(source, file, root = process.cwd(), declared = new Map()) {
+    const tags = [], problems = []
+    if (!/\bskin\s*:\s*\{/.test(source)) return { tags, problems }
+    const shortName = path.relative(root, file).split(path.sep).join('/')
+    popoverSlots(source, shortName, declared, tags, problems)
+    return { tags, problems }
+}
+
+/**
  * NEW (2026-12-07; GEM Shell's claude/shell-changes-2026-12-07-popover-frame-skin.md): the slots a popover's frame wears,
  * named in the script (ui.openPopover({ …, skin: { frame: '<slot>', title: '<slot>' } })): GEM Shell tags its dialog and
  * title bar with them, so they count as tagged here. Written as is (string literals), like a template's tags.
  */
-function popoverSlots(source, shortName, declared, tags, problems) {
+export function popoverSlots(source, shortName, declared, tags, problems) {
     const script = source.replace(/<style\b[\s\S]*?<\/style>/gi, m => m.replace(/[^\n]/g, ' ')).replace(/<template\b[\s\S]*?<\/template>/i, m => m.replace(/[^\n]/g, ' '))
     const lineAt = (i) => script.slice(0, i).split('\n').length
     for (const m of script.matchAll(/\bskin\s*:\s*\{([^{}]*)\}/g)) {
@@ -713,7 +725,10 @@ export function skinManifest({ root = process.cwd(), entry = null, declared = ()
         apply: 'build',
         buildStart() { manifest = null },
         transform(code, id) {
-            if (id.includes('\0') || id.includes('?') || !id.endsWith('.vue')) return null
+            if (id.includes('\0') || id.includes('?') || id.includes('node_modules')) return null
+            // NEW (2026-12-07): a script's popover skin slots (openPopover({ skin }) outside a component)
+            if (id.endsWith('.ts')) { const t = scriptSkinTagsOf(code, id, root, slots() ?? new Map()); if (t.tags.length || t.problems.length) tagsById.set(id, t); return null }
+            if (!id.endsWith('.vue')) return null
             tagsById.set(id, skinTagsOf(code, id, root, slots() ?? new Map()))   // CHANGED (2026-12-01): the @slot
             return null
         },

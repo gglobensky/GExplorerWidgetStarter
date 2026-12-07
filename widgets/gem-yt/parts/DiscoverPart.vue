@@ -69,7 +69,7 @@ const GEM_UNDER = 10_000
     <div class="cards" :style="{ gap: `${gap}px` }" role="list" aria-label="Suggested channels">
       <article v-for="c in cards" :key="c.id" class="card" data-gem-skin="card" :data-gem-key="c.id" role="listitem">
         <div class="head">
-          <span class="avatar" data-gem-skin="avatar">
+          <span class="avatar" data-gem-skin="avatar" :data-gem-value="pictureOf(c.avatar)">
             <img v-if="pictureOf(c.avatar)" :src="pictureOf(c.avatar)" alt="" draggable="false" />
             <template v-else>{{ c.name.slice(0, 1) }}</template>
           </span>
@@ -86,7 +86,7 @@ const GEM_UNDER = 10_000
         </div>
         <div v-if="c.videos.length" class="videos">
           <button v-for="v in c.videos" :key="v.id" class="video" data-gem-skin="video" v-gex-tooltip="`Play ${v.title}`" @click="emit('play', v.id)">
-            <span class="thumb" data-gem-skin="mini-thumb" :style="pictureOf(v.thumbnail) ? { backgroundImage: `url(&quot;${pictureOf(v.thumbnail)}&quot;)` } : undefined"></span>
+            <span class="thumb" data-gem-skin="mini-thumb" :data-gem-value="pictureOf(v.thumbnail)" :style="pictureOf(v.thumbnail) ? { backgroundImage: `url(&quot;${pictureOf(v.thumbnail)}&quot;)` } : undefined"></span>
             <span class="title">{{ v.title }}</span>
           </button>
         </div>

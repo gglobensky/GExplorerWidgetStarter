@@ -53,6 +53,8 @@ export function useToolbar(o: {
     let mine: Panel | null = null
     const h = ui.openPopover({
       anchor, component: o.panelComponent, props: panelProps(view, tab), placement: 'below', maxWidth: 640, maxHeight: 640,
+      // 0.30.0: its frame wears GEM YT's skin (GEM Shell 2026-12-07: popover skin slots), as the panel inside it does
+      skin: { frame: 'panel-frame' },
       onClose: () => { if (panel.value === mine) { panel.value = null; tick.value++; sent = ''; pageHome() } },
     })
     if (!h) return

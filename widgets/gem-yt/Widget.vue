@@ -518,6 +518,7 @@ onBeforeUnmount(() => {
 @slot topic-chip "A channel's topics";
 @slot add-chip "Tag a channel (＋)";
 @slot card "Discover: a card";
+@slot video-card "A video's card";
 @slot video "Discover: a video";
 @slot mini-thumb "Discover: a video's picture";
 @slot thumb "A video's picture" states(loading "Loading");
@@ -551,6 +552,7 @@ onBeforeUnmount(() => {
 @slot encourage "Encourage (💛)" states(on "On");
 @slot toolbar-button "In the toolbar: buttons" states(on "On");
 @slot toolbar-panel "In the toolbar: the panel";
+@slot panel-frame "In the toolbar: the panel's frame";
 @slot panel-button "The panel's buttons (☰ ▣ ✕)";
 
 /* 0.29.0: how YouTube's page looks (GEM YT reads the skin's choice: use/tiles.ts pageLook): fit the theme (its scheme,
@@ -558,6 +560,10 @@ onBeforeUnmount(() => {
 @variant page "YouTube's page": themed "Fit the theme", dark "YouTube dark", light "YouTube light";
 
 @keyframes yt-shimmer { from { background-position: 100% 0%; } to { background-position: 0% 0%; } }
+/* 0.30.0: quiet motion: cards and tiles come in (GEM Shell's :arrived, by their keys: a video, a channel shown for the
+   first time); a picture fades in when it comes (:changed on its address) */
+@keyframes yt-arrive { from { opacity: 0%; translate: 0 4px; } to { opacity: 100%; translate: 0 0; } }
+@keyframes yt-picture { from { opacity: 35%; } to { opacity: 100%; } }
 
 bar { color: var(--my-text); }
 group { border: 1px solid mix(var(--my-line) 70%, transparent); border-radius: 8px; background-color: mix(var(--my-text) 3%, transparent); }
@@ -682,6 +688,16 @@ toolbar-button:disabled { opacity: 35%; }
 toolbar-button:on { color: var(--my-on-accent); background-color: var(--my-accent); }
 toolbar-button:on:hover { background-color: var(--my-accent); }
 toolbar-panel { color: var(--my-text); background-color: var(--my-surface); }
+panel-frame { border: 1px solid mix(var(--my-line) 80%, transparent); border-radius: 10px; background-color: var(--my-surface); box-shadow: 0 8px 24px #00000073; }
+
+/* 0.30.0: motion */
+video-card:arrived { animation: yt-arrive 240ms ease-out; }
+tile:arrived { animation: yt-arrive 240ms ease-out; }
+card:arrived { animation: yt-arrive 240ms ease-out; }
+thumb:changed { animation: yt-picture 260ms ease-out; }
+mini-thumb:changed { animation: yt-picture 260ms ease-out; }
+banner:changed { animation: yt-picture 320ms ease-out; }
+avatar:changed { animation: yt-picture 260ms ease-out; }
 panel-button { color: var(--my-text); border-radius: 6px; }
 panel-button:hover { background-color: mix(var(--my-text) 8%, transparent); }
 </style>

@@ -95,12 +95,12 @@ onBeforeUnmount(() => { menu?.close() })
         <article v-for="c in shown" :key="c.id" class="tile" :class="{ dim: c.dim && !c.ghost, ghost: c.ghost }" data-gem-skin="tile" :data-gem-key="c.id"
                  :data-gem-state="c.ghost ? 'inactive' : c.dim ? 'quiet' : undefined" role="listitem" tabindex="0"
                  v-gex-tooltip="`${c.name}: open its videos`" @click="emit('open', c.id)" @keydown="onKey($event, c)">
-          <div class="banner" data-gem-skin="banner" :data-gem-state="c.bannerComing && !c.banner ? 'loading' : undefined"
+          <div class="banner" data-gem-skin="banner" :data-gem-state="c.bannerComing && !c.banner ? 'loading' : undefined" :data-gem-value="c.banner"
                :style="c.banner ? { backgroundImage: `url(&quot;${c.banner}&quot;)` } : undefined">
             <span v-if="c.flag" class="flag" data-gem-skin="flag" :data-gem-state="c.dim ? 'quiet' : undefined" v-gex-tooltip="c.ghost ? 'No video for two years and more' : undefined">{{ c.ghost ? `👻 ${c.flag}` : c.flag }}</span>
           </div>
           <div class="head">
-            <span class="avatar" data-gem-skin="avatar">
+            <span class="avatar" data-gem-skin="avatar" :data-gem-value="c.avatar">
               <img v-if="c.avatar" :src="c.avatar" alt="" draggable="false" />
               <template v-else>{{ c.name.slice(0, 1) }}</template>
             </span>

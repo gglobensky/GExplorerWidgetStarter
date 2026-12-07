@@ -5,7 +5,8 @@
    GEM Shell's buttons, lists and fields in the bar and on the pages take YouTube's shapes too: pill buttons, the
    white one first, dark fields. (GEM YT 0.26.0, 2026-12-04.) The player (0.28.0): the likes and the tiles' buttons as
    YouTube's grey pills (white while on), the toolbar's buttons round; the toolbar's strip keeps the theme's text, as it
-   sits on GEM Shell's toolbar. YouTube's page in its own dark colours (0.29.0: not recoloured to fit the theme). */
+   sits on GEM Shell's toolbar. YouTube's page in its own dark colours (0.29.0: not recoloured to fit the theme). The toolbar panel's frame in
+   YouTube's dark, rounded (0.30.0). */
 
 @variant page dark;
 
@@ -48,3 +49,4 @@ head-button:on { color: #0f0f0f; border-color: #00000000; background-color: #f1f
 head-button:on:hover { background-color: #d9d9d9; }
 toolbar-button { border-radius: 50%; }
 panel-button { border-radius: 50%; }
+panel-frame { border: 1px solid #303030; border-radius: 12px; background-color: #0f0f0f; box-shadow: 0 8px 24px #000000a6; }

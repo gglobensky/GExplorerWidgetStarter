@@ -41,14 +41,14 @@ const badge = (c: VideoCard) => (c.live ? 'LIVE' : c.length ? clock(c.length) : 
       </header>
       <p v-if="!s.cards.length && !s.reading" class="empty">{{ s.empty }}</p>
       <div class="cards" :style="{ gap: `${gap}px` }">
-        <article v-for="c in cards" :key="c.id" class="card" :data-gem-key="c.id">
-          <button class="thumb" data-gem-skin="thumb" :data-gem-state="c.coming && !c.thumb ? 'loading' : undefined" v-gex-tooltip="`Play ${c.title}`"
+        <article v-for="c in cards" :key="c.id" class="card" data-gem-skin="video-card" :data-gem-key="c.id">
+          <button class="thumb" data-gem-skin="thumb" :data-gem-state="c.coming && !c.thumb ? 'loading' : undefined" :data-gem-value="c.thumb" v-gex-tooltip="`Play ${c.title}`"
                   :style="c.thumb ? { backgroundImage: `url(&quot;${c.thumb}&quot;)` } : undefined" @click="emit('play', c.id)">
             <span v-if="badge(c)" class="badge" data-gem-skin="badge" :data-gem-state="c.live ? 'live' : undefined">{{ badge(c) }}</span>
             <span v-if="c.watched" class="watched" :style="{ width: `${Math.min(100, c.watched)}%` }"></span>
           </button>
           <div class="meta">
-            <span class="avatar" data-gem-skin="avatar"><img v-if="c.avatar" :src="c.avatar" alt="" draggable="false" /></span>
+            <span class="avatar" data-gem-skin="avatar" :data-gem-value="c.avatar"><img v-if="c.avatar" :src="c.avatar" alt="" draggable="false" /></span>
             <div class="text">
               <button class="title" data-gem-skin="video-title" v-gex-tooltip="c.title" @click="emit('play', c.id)">{{ c.title }}</button>
               <button v-if="c.channelName && c.channelId" class="channel" data-gem-skin="channel-link" v-gex-tooltip="`${c.channelName}: its videos`" @click="emit('openChannel', c.channelId)">{{ c.channelName }}</button>

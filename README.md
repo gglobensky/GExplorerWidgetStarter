@@ -1839,7 +1839,8 @@ rules stay GEM Shell's; a `'center'` panel keeps GEM Shell's frame and title (yo
 `'center'` dialog now wears them whole (its frame and title bar too). Name slots of your own skin for the frame to
 wear: `skin: { frame, title }` (`frame`: the dialog, or the popover beside its anchor, over `style`; `title`: the
 `'center'` title bar, your widget's name in its colour). Declare them with `@slot` like any other: the build counts a
-slot named there as tagged. Write the names as is (string literals), as in a template. GEM Shell's ✕ stays its own.
+slot named there as tagged, in a component or in a `.ts` file (a composable opening it). Write the names as is (string
+literals), as in a template. GEM Shell's ✕ stays its own.
 
 ```ts
 ui.openPopover({ anchor, component: PictureViewer, placement: 'center', skin: { frame: 'viewer', title: 'viewer-title' } })
