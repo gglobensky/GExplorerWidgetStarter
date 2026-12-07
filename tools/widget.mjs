@@ -399,6 +399,59 @@ function skinWatch(dir) {
     }
 }
 
+/**
+ * NEW (2026-12-06, GEM Shell's sdk.workers(); README "Work off the page: workers"): `import code from './x.ts?gem-worker'`
+ * bundles the module on its own (esbuild: the packages it imports included) into a string the widget's index.js carries,
+ * covered by its hash and its packaging check; entry.ts `compute: { name: code }`; GEM Shell runs it in a worker.
+ * 'gexplorer/worker' is its runtime (net.fetch, through GEM Shell). Not 'gexplorer/widgets', 'vue' or the DOM: a worker
+ * computes. The packages it carries are listed (credit them in entry.ts if the widget doesn't import them itself).
+ */
+const WORKER_SUFFIX = '?gem-worker'
+const WORKER_RUNTIME = path.join(ROOT, 'tools', 'gem-worker-runtime.mjs')
+function gemWorkers({ who, warn }) {
+    const PREFIX = '\0gem-worker:'
+    return {
+        name: 'gem-worker',
+        enforce: 'pre',
+        resolveId(source, importer) {
+            if (!source.endsWith(WORKER_SUFFIX) || !importer) return null
+            return PREFIX + path.resolve(path.dirname(importer), source.slice(0, -WORKER_SUFFIX.length))
+        },
+        async load(id) {
+            if (!id.startsWith(PREFIX)) return null
+            const file = id.slice(PREFIX.length)
+            if (!fs.existsSync(file)) this.error(`${who}: the worker module ${rel(file)} doesn't exist.`)
+            const esbuild = await dep('esbuild')
+            let result
+            try {
+                result = await esbuild.build({
+                    entryPoints: [file], bundle: true, format: 'iife', globalName: '__gemWorker', platform: 'browser',
+                    target: 'es2020', write: false, minify: true, legalComments: 'none', metafile: true, logLevel: 'silent',
+                    alias: { 'gexplorer/worker': WORKER_RUNTIME },
+                    external: [],
+                    plugins: [{
+                        name: 'gem-worker-imports',
+                        setup(b) {
+                            b.onResolve({ filter: /^(vue|gexplorer\/widgets)$/ }, (args) => ({
+                                errors: [{ text: `a worker module can't import '${args.path}' (no DOM, no SDK in a worker: compute only; its network is 'gexplorer/worker')` }],
+                            }))
+                        },
+                    }],
+                })
+            } catch (e) {
+                const errors = (e?.errors ?? []).map(x => `${x.location ? `${rel(path.resolve(x.location.file))}:${x.location.line}: ` : ''}${x.text}`)
+                this.error(`${who}: the worker module ${rel(file)} didn't build:\n${errors.join('\n') || e?.message}`)
+            }
+            const inputs = Object.keys(result.metafile.inputs).map(i => path.resolve(i))
+            for (const input of inputs) this.addWatchFile(input)
+            const packages = [...new Set(inputs.map(i => /node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)/.exec(i)?.[1]?.replace(/\\/g, '/')).filter(Boolean))]
+            const code = result.outputFiles[0].text
+            warn(`worker ${rel(file)}: ${(code.length / 1024).toFixed(1)} KB${packages.length ? `, carrying ${packages.join(', ')}` : ''}`)
+            return `export default ${JSON.stringify(code)}`
+        },
+    }
+}
+
 async function build(type, { watch = false, install: doInstall = true, sourcemap = false, allow = [] } = {}) {
     const dir = widgetDir(type)
     checkId(type, dir)
@@ -449,7 +502,7 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
                     for (const f of fs.readdirSync(skinsDir).filter(n => n.endsWith('.skin.css')).sort()) {
                         let one
                         try {
-                            one = buildSkinFile({ dir, type, file: path.join(skinsDir, f), manifest, defaultKeyframes, root: ROOT,
+                            one = buildSkinFile({ dir, type, file: path.join(skinsDir, f), manifest, defaultKeyframes, root: ROOT, baseBlocks: looks.blocks(),
                                 customize: { values: d?.values ?? new Map(), groups: d?.groups ?? new Set(), problems: [] } })
                         } catch (e) {
                             if (e instanceof DefaultSkinError) fail(`${type}: skins/${f}:\n${e.message}`)
@@ -482,7 +535,8 @@ async function build(type, { watch = false, install: doInstall = true, sourcemap
                 root: ROOT, who: type, warn: (m) => log(`${type}: ${m}`),
                 onUsed: (libs) => { if (libs.length) log(`${type} carries ${libs.map(l => `${l.name} ${l.version}`).join(', ')}`) },
             }),
-            widgetNotices({ widgetDir: dir, warn: (m) => log(`${type}: ${m}`) }), skins, looks, vue(), cssInjectedByJs(), skinWatch(dir), output,   // (R2) looks after skins: its generateBundle needs the manifest
+            widgetNotices({ widgetDir: dir, warn: (m) => log(`${type}: ${m}`) }), gemWorkers({ who: type, warn: (m) => log(`${type}: ${m}`) }),   // NEW (2026-12-06): ?gem-worker
+            skins, looks, vue(), cssInjectedByJs(), skinWatch(dir), output,   // (R2) looks after skins: its generateBundle needs the manifest
         ],
         define: { 'process.env.NODE_ENV': JSON.stringify('production') },
         css: { postcss: { plugins: [appearanceCss()] } },     // NEW (2026-11-14): sizes that follow Appearance
@@ -522,7 +576,7 @@ async function preview(type, port, text) {
         root: ROOT,
         clearScreen: false,
         // CHANGED (R2): the components' <style skin> blocks taken out, entry.ts given its colours
-        plugins: [sharedLibraries({ root: ROOT, who: type, warn: (m) => log(`${type}: ${m}`) }), skinBlocks({ dir, root: ROOT, entry: path.join(dir, 'entry.ts') }), vue(), ...(text ? [previewText(text)] : [])],
+        plugins: [sharedLibraries({ root: ROOT, who: type, warn: (m) => log(`${type}: ${m}`) }), gemWorkers({ who: type, warn: (m) => log(`${type}: ${m}`) }), skinBlocks({ dir, root: ROOT, entry: path.join(dir, 'entry.ts') }), vue(), ...(text ? [previewText(text)] : [])],
         resolve: { alias: { 'gexplorer/widgets': shim } },
         css: { postcss: { plugins: [appearanceCss()] } },     // NEW (2026-11-14): as built
         // Vite otherwise discovers every preview HTML file below the repository root and scans

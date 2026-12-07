@@ -55,7 +55,7 @@
 //       system-ui | serif | monospace | ui-monospace | ui-rounded | a family a @font-face names: the first one written),
 //       font-weight (100-900, normal, bold), font-style (italic, normal), letter-spacing (px, normal),
 //       text-transform (uppercase lowercase capitalize none), font-variant-caps (small-caps normal),
-//       font-variant-numeric (tabular-nums normal), text-decoration(-line) (underline none),
+//       font-variant-numeric (tabular-nums normal), text-decoration(-line) (underline, line-through, both, none: 2026-12-07),
 //       -webkit-text-stroke (<px> <colour> | 0), text-shadow (none | <x> <y> [<blur>] <colour>, ...), caret-color,
 //       -gem-text-size (<%>: on top of the widget's own size), -gem-condense (<%>: a horizontal squeeze)
 //       font-size, font, line-height: the widget's (Appearance's text size reaches them)
@@ -69,6 +69,7 @@
 //   opacity    a decoration, a layer slot or a decor slot (data-gem-skin-layer, -decor) down to 0 %; any other 30 % up
 //   outline: none; filter: none (or without drop-shadow): in a state, take the normal state's outline / glow away
 //   @font-face { font-family: "<name>"; src: url(<file>) [format(...)]; [font-weight: <n> [<n>];] [font-style: italic;]
+//   (2026-12-07: several for one family, its faces, told apart by font-style or font-weight)
 //                [-gem-license: "<name>"; -gem-license-url: "<https://…>"; -gem-copyright: "<text>";] }
 //       a font the skin carries (4 at most): the caller reads the file (font()) and says what the font declares of
 //       itself; -gem-license... over that. A font with no licence name stops the build.
@@ -231,7 +232,7 @@ const HIDES_IN = new Set(['base', 'selected', 'checked'])
  * CHANGED (G3): the compiler's body, on a parsed <root>: the skin's, or (<overlay>: { fonts }, the skin's fonts) an
  * @size / @context block's, compiled the same way into that overlay's slots, variants and colours.
  */
-function compileParsed(root, { file = 'skin.css', manifest, customize, picture, font, limits, lineOffset = 0, keyframesElsewhere = null }, overlay) {   // CHANGED (F5): keyframesElsewhere, the names the widget's other <style skin> blocks declare   // CHANGED (R2): lineOffset, a <style skin> block's first line - 1
+function compileParsed(root, { file = 'skin.css', manifest, customize, picture, font, limits, lineOffset = 0, keyframesElsewhere = null, fontsElsewhere = [] }, overlay) {   // CHANGED (F5): keyframesElsewhere, the names the widget's other <style skin> blocks declare   // CHANGED (R2): lineOffset, a <style skin> block's first line - 1
     const L = limits
     const problems = []
     const at = (node) => `${file}:${node.source?.start?.line !== undefined ? node.source.start.line + lineOffset : '?'}`   // CHANGED (R2): a block's line in its component
@@ -239,7 +240,9 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
     const span = (r, unit = '') => (r[0] < 0 ? `${r[0]} to ${r[1]}${unit}` : `${r[0]}-${r[1]}${unit}`)
     const slots = {}, variants = {}, colours = {}
     let opaque = null
-    const fonts = overlay ? overlay.fonts : []   // NEW (T3): the skin's fonts; (G3) an overlay names the skin's
+    // CHANGED (2026-12-07): <options.fontsElsewhere>, the fonts the blocks before this one carry (a skin built over the
+    // default names the default's fonts: kept once, by id, when the blocks are put together)
+    const fonts = overlay ? overlay.fonts : [...fontsElsewhere]   // NEW (T3): the skin's fonts; (G3) an overlay names the skin's
     const whenBlocks = []   // NEW (G3): the @size / @context blocks, compiled after the skin
     // NEW (F3): the keyframes (an overlay's animations name the skin's), each frame compiled as a slot "@kf/<name>/<i>";
     // the animations' names, checked once everything is read
@@ -573,11 +576,29 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
                 SIDES.forEach((s, i) => sideOf(name, state, s, where).width = four[i])
                 return
             }
+            // NEW (2026-12-07): one side's width or colour (border-bottom-width: 3px), as border-width / border-color for that side
+            case 'border-top-width': case 'border-right-width': case 'border-bottom-width': case 'border-left-width': {
+                const w = lengthOf(value)
+                if (w === null || !inRange(w, L.state.border)) { problems.push(`${where}: ${d.prop} is ${span(L.state.border, ' px')}.`); return }
+                sideOf(name, state, d.prop.split('-')[1], where).width = w
+                return
+            }
+            case 'border-top-style': case 'border-right-style': case 'border-bottom-style': case 'border-left-style': {
+                if (!BORDER_STYLES.includes(value)) { problems.push(`${where}: ${d.prop} is ${BORDER_STYLES.join(', ')}.`); return }
+                sideOf(name, state, d.prop.split('-')[1], where).style = value
+                return
+            }
+            case 'border-top-color': case 'border-right-color': case 'border-bottom-color': case 'border-left-color': {
+                const c = colour(value, where)
+                if (c !== null) sideOf(name, state, d.prop.split('-')[1], where).color = c
+                return
+            }
             case 'border-style': {
                 const ss = fourOf(value)
                 if (!ss.length || ss.some(s => !BORDER_STYLES.includes(s))) { problems.push(`${where}: border-style is ${BORDER_STYLES.join(', ')}.`); return }
-                if (new Set(ss).size > 1) { problems.push(`${where}: a border has one style for its four sides.`); return }
-                SIDES.forEach(s => sideOf(name, state, s, where).style = ss[0])
+                // CHANGED (2026-12-07; claude/skin-gaps-batch-design.md 2): one style, or 2-4 as CSS spreads them
+                const four = expand(ss)
+                SIDES.forEach((s, i) => sideOf(name, state, s, where).style = four[i])
                 return
             }
             case 'border-color': {
@@ -594,20 +615,21 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
             case 'outline': {
                 if (value === 'none' || value === '0') { clear(name, state, 'outline', where); return }
                 const words = splitSpaces(value)
-                const wi = words.findIndex(w => lengthOf(w) !== null), si = words.indexOf('solid')
+                // CHANGED (2026-12-07; claude/skin-gaps-batch-design.md 4): solid, double, dashed or dotted
+                const wi = words.findIndex(w => lengthOf(w) !== null), si = words.findIndex(w => ['solid', 'double', 'dashed', 'dotted'].includes(w))
                 const rest = words.filter((_, i) => i !== wi && i !== si)
                 const w = wi >= 0 ? lengthOf(words[wi]) : null
-                if (w === null || si < 0 || rest.length !== 1) { problems.push(`${where}: outline is <${span(L.state.outline)}>px solid <colour>.`); return }
+                if (w === null || si < 0 || rest.length !== 1) { problems.push(`${where}: outline is <${span(L.state.outline)}>px solid | double | dashed | dotted <colour>.`); return }
                 if (!inRange(w, L.state.outline)) { problems.push(`${where}: an outline is ${span(L.state.outline, ' px')} wide.`); return }
                 const c = colour(rest[0], where)
-                if (c) put(name, state, 'outline', { color: c, width: round1(w), offset: lookOf(name, state).look.outline?.offset ?? 0 })
+                if (c) put(name, state, 'outline', { color: c, width: round1(w), offset: lookOf(name, state).look.outline?.offset ?? 0, ...(words[si] !== 'solid' ? { style: words[si] } : {}) })
                 return
             }
             case 'outline-offset': {
                 const n = lengthOf(value)
                 if (!inRange(n, L.state.outlineOffset)) { problems.push(`${where}: outline-offset is ${span(L.state.outlineOffset, ' px')}.`); return }
                 const s = lookOf(name, state)
-                s.offset = round1(n); s.offsetAt = where
+                s.outlineOffset = round1(n); s.offsetAt = where   // FIX (2026-12-07): its own field (s.offset is a decoration's place)
                 return
             }
             case 'opacity': {
@@ -719,9 +741,16 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
             case 'font-variant-numeric':
                 if (value !== 'tabular-nums' && value !== 'normal') { problems.push(`${where}: font-variant-numeric is tabular-nums or normal.`); return }
                 putText(name, state, 'figures', value === 'tabular-nums' ? 'tabular' : 'normal'); return
-            case 'text-decoration': case 'text-decoration-line':
-                if (value !== 'underline' && value !== 'none') { problems.push(`${where}: ${prop} is underline or none.`); return }
-                putText(name, state, 'underline', value === 'underline'); return
+            case 'text-decoration': case 'text-decoration-line': {
+                // CHANGED (2026-12-07): line-through too (the GEM Bugle's struck-out wrong letters), with or without underline
+                const words = splitSpaces(value)
+                if (!words.length || words.some(w => !['underline', 'line-through', 'none'].includes(w)) || (words.includes('none') && words.length > 1)) {
+                    problems.push(`${where}: ${prop} is underline, line-through, both, or none.`); return
+                }
+                putText(name, state, 'underline', words.includes('underline'))
+                putText(name, state, 'strike', words.includes('line-through'))
+                return
+            }
             case '-webkit-text-stroke': {
                 if (value === '0' || value === 'none' || value === '0px') { if (state === 'base') dropText(name, state, 'stroke'); else putText(name, state, 'stroke', { width: 0 }); return }
                 const words = splitSpaces(value)
@@ -893,7 +922,13 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
             }
         }
         if (!f.family || !f.url) { problems.push(`${where}: @font-face needs font-family and src.`); return }
-        if (fonts.some(x => x.family.toLowerCase() === f.family.toLowerCase())) { problems.push(`${f.familyAt}: "${f.family}" is named twice: one @font-face a family.`); return }
+        // CHANGED (2026-12-07; claude/skin-gaps-batch-design.md 1): a family's faces (its italic, a bold), told apart by
+        // font-style or font-weight: one family drawn (the first face's), each face with its style and weights
+        const sameFamily = fonts.filter(x => x.family.toLowerCase() === f.family.toLowerCase())
+        const weightsOf = (x) => JSON.stringify(x.weight ?? [400, 400])
+        if (sameFamily.some(x => !!x.italic === !!f.italic && weightsOf(x) === JSON.stringify(f.weight ?? [400, 400]))) {
+            problems.push(`${f.familyAt}: "${f.family}" is named twice with the same style and weight: a family's faces differ by font-style or font-weight.`); return
+        }
         if (fonts.length >= L.fonts.count) { problems.push(`${where}: a skin carries ${L.fonts.count} fonts at most.`); return }
         if (typeof font !== 'function') { problems.push(`${where}: fonts aren't read here.`); return }
         let got
@@ -917,6 +952,7 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
         if (!/^[a-z]/.test(id)) id = 'f-' + id
         for (let n = 2; fonts.some(x => x.id === id); n++) id = `${id.replace(/-\d+$/, '')}-${n}`
         const entry = { id, family: f.family.slice(0, 64), file: got.ref }
+        if (sameFamily.length) entry.face = sameFamily[0].id   // NEW (2026-12-07): a face of that family
         if (f.weight && !(f.weight[0] === 400 && f.weight[1] === 400)) entry.weight = f.weight
         if (f.italic) entry.italic = true
         entry.license = license
@@ -1193,7 +1229,7 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
         const got = {}
         if (value !== 'none') {
             const rest = value.replace(FN, '').trim()
-            if (rest) { problems.push(`${where}: filter: "${rest}" isn't read (brightness(), blur() and drop-shadow() only).`); return }
+            if (rest) { problems.push(`${where}: filter: "${rest}" isn't read (brightness(), blur(), drop-shadow(), sepia(), grayscale(), contrast(), saturate()).`); return }
             for (const [, fn, arg] of value.matchAll(FN)) {
                 if (fn === 'brightness') {
                     const n = percent(arg.trim())
@@ -1211,7 +1247,12 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
                     const c = colour(words[3], where)
                     if (!c) return
                     got.glow = { color: c, size: round1(lens[2]) }
-                } else { problems.push(`${where}: filter: ${fn}() isn't read (brightness(), blur() and drop-shadow() only).`); return }
+                } else if (['sepia', 'grayscale', 'contrast', 'saturate'].includes(fn)) {
+                    // NEW (2026-12-07; claude/skin-gaps-batch-design.md 3): the paper filters, in % (a number: 0.12 is 12 %)
+                    const a = arg.trim(), n = /%$/.test(a) ? percent(a) : Number(a) * 100
+                    if (!inRange(n, L.state[fn])) { problems.push(`${where}: ${fn}() is ${span(L.state[fn], ' %')}.`); return }
+                    got[fn] = Math.round(n)
+                } else { problems.push(`${where}: filter: ${fn}() isn't read (brightness(), blur(), drop-shadow(), sepia(), grayscale(), contrast(), saturate()).`); return }
             }
         }
         // CHANGED (F3): a keyframe ("@kf/...") keeps 100 % and 0 px: they're where it animates to
@@ -1221,6 +1262,12 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
         else put(name, state, 'brightness', 100)
         if (got.blur || (frame && got.blur === 0)) put(name, state, 'blur', got.blur); else clear(name, state, 'blur', where)
         if (got.glow) put(name, state, 'glow', got.glow); else clear(name, state, 'glow', where)
+        // NEW (2026-12-07): the paper filters; as brightness, a state's filter is its own (what it leaves out: neutral)
+        for (const [k, neutral] of [['sepia', 0], ['grayscale', 0], ['contrast', 100], ['saturate', 100]]) {
+            if (got[k] !== undefined && (got[k] !== neutral || frame)) put(name, state, k, got[k])
+            else if (state === 'base') clear(name, state, k, where)
+            else put(name, state, k, neutral)
+        }
     }
 
     // ── values ──
@@ -1493,25 +1540,30 @@ function compileParsed(root, { file = 'skin.css', manifest, customize, picture, 
             // The outline's offset, whatever the order it was written in
             if (s.offsetAt) {
                 if (!s.look.outline) problems.push(`${s.offsetAt}: outline-offset without an outline in that state.`)
-                else s.look.outline.offset = s.offset
+                else s.look.outline.offset = s.outlineOffset
             }
-            // The border, from its sides: one width each (an unset side: 0), one style, one or four colours
+            // The border, from its sides: one width each (an unset side: 0), one style, one or four colours.
+            // CHANGED (2026-12-07): in a state, a side it doesn't set keeps the normal state's (as CSS draws a state over
+            // the normal one): ladder-rung:end { border-bottom-width: 3px } changes the bottom only
             const set = SIDES.filter(x => s.sides[x])
             if (set.length) {
                 const border = {}
-                const widths = SIDES.map(x => s.sides[x]?.width)
+                const under = state === 'base' ? {} : (w.states.base?.sides ?? {})
+                const widths = SIDES.map(x => s.sides[x]?.width ?? (s.sides[x] || state === 'base' ? undefined : under[x]?.width))
                 if (widths.some(x => x !== undefined)) border.width = widths.map(x => round1(x ?? 0))
-                const styles = [...new Set(SIDES.map(x => s.sides[x]?.style).filter(Boolean))]
-                const live = styles.filter(x => x !== 'none')
-                if (live.length > 1) problems.push(`${s.borderAt}: "${name}" (${state}): a border has one style for its four sides (${live.join(', ')}).`)
-                else if (live.length) border.style = live[0]
-                else if (styles.length) border.style = 'none'
-                const cols = SIDES.map(x => s.sides[x]?.color)
+                // CHANGED (2026-12-07): a style a side when they differ (a side set nowhere: solid), else one
+                const perSide = SIDES.map(x => s.sides[x]?.style ?? under[x]?.style)
+                const styles = [...new Set(perSide.filter(Boolean))]
+                if (styles.length > 1) border.style = perSide.map(x => x ?? 'solid')
+                else if (styles.length) border.style = styles[0]
+                const cols = SIDES.map(x => s.sides[x]?.color ?? under[x]?.color)
                 const given = cols.filter(Boolean)
                 if (given.length) {
                     if (new Set(given).size === 1) border.color = given[0]
                     else if (given.length === 4) border.color = cols
-                    else problems.push(`${s.borderAt}: "${name}" (${state}): sides with different colours: give all four (border-color: <t> <r> <b> <l>).`)
+                    // CHANGED (2026-12-07): a side with no colour of its own (none written, nor in the normal state) takes the
+                    // first one given (it draws no line unless it has a width; was an error: give all four)
+                    else border.color = cols.map(c => c ?? given[0])
                 }
                 if (Object.keys(border).length) s.look.border = border
             }

@@ -22,13 +22,13 @@ function added(feedUrl: string): boolean {
         <span class="source-kicker">Reviewed feeds</span>
         <h2 id="starter-shelf-title">From the wire desk</h2>
       </div>
-      <p>Optional official feeds, selected for a dependable first edition. Nothing is added automatically.</p>
+      <p>Official feeds, no account needed. The ones marked ★ are in every new Bugle; removed, they stay here.</p>
     </div>
     <div class="starter-grid">
       <article v-for="source in STARTER_SOURCES" :key="source.id">
         <div>
           <span>{{ source.publisher }}</span>
-          <h3>{{ source.title }}</h3>
+          <h3>{{ source.title }}<span v-if="source.default" title="In every new Bugle"> ★</span></h3>
           <p>{{ source.description }}</p>
           <small>{{ source.provenance }}</small>
         </div>

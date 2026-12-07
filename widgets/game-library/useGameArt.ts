@@ -13,7 +13,7 @@
 // checked in the background (loaded once, quietly); one the cache let go is made again. Until the memory is read
 // (a moment), what's asked waits.
 import { markRaw, ref } from 'vue'
-import type { WidgetLifecycle, WidgetSdk } from 'gexplorer/widgets'
+import type { WidgetJob, WidgetLifecycle, WidgetSdk } from 'gexplorer/widgets'
 import { ICON_APP, ICON_FILE } from './games'
 import { ART_DOC, normalizeArt, sourceHash, withChanges, type ArtMemory, type SavedPicture } from './art-memory'
 
@@ -27,6 +27,13 @@ const FLUSH_MS = 60
 const SAVE_MS = 2000
 /** 0.20.0: remembered pictures checked at once. */
 const CHECK_AT_ONCE = 8
+/** 0.27.0: the job's card only once the stocking lasts (no card for a few pictures) */
+const STOCK_JOB_AFTER_MS = 300
+/** NEW (0.27.0): stocking the shelves as a job (entry.ts `jobs.stock`, StockCard.vue) */
+export const STOCK_JOB = 'stock'
+/** How many pictures this stocking made so far (the card: made of made + remaining) */
+export const STOCK_MADE_CELL = 'game-library.art-made'
+export const STOCK_REMAINING_CELL = 'game-library.art-remaining'
 const SIZES: Record<ArtSize, { width?: number; height?: number; fit?: 'cover' | 'contain'; format?: 'jpeg' | 'png' }> = {
   // Steam's 600x900 box art as is (drawn at most ~300 px wide on a 2x screen)
   box: { width: 600, height: 900, fit: 'cover' },
@@ -78,11 +85,14 @@ type ArtState = {
   toSave: Record<string, SavedPicture>
   toForget: Set<string>
   saveTimer: ReturnType<typeof setTimeout> | undefined
+  /** 0.27.0: the stocking's job (its card while off screen; Stop there drops the pictures still to make) */
+  stockJob: WidgetJob | null
+  stockTimer: ReturnType<typeof setTimeout> | undefined
 }
 const freshState = (): ArtState => ({
   sizes: new Map(), failedKeys: new Set(), madeFrom: new Map(), asked: new Map(), queue: [], running: 0, pending: {}, flushTimer: undefined,
   memoryState: 'unread', memory: { version: 1, pictures: {} }, waiting: [], unchecked: new Map(), toCheck: [], checking: 0, jobs: new Map(),
-  toSave: {}, toForget: new Set(), saveTimer: undefined,
+  toSave: {}, toForget: new Set(), saveTimer: undefined, stockJob: null, stockTimer: undefined,
 })
 
 export function useGameArt(sdk: WidgetSdk | undefined, life?: WidgetLifecycle) {
@@ -91,7 +101,9 @@ export function useGameArt(sdk: WidgetSdk | undefined, life?: WidgetLifecycle) {
   const urls = life?.persistRef<Record<string, string>>('game-library.art-urls', {}, { transient: true }) ?? ref<Record<string, string>>({})
   const failures = life?.persistRef<number>('game-library.art-failures', 0, { transient: true }) ?? ref(0)
   /** 0.17.2: pictures still to make (asked, not yet made or given up): "Stocking shelves…". */
-  const remaining = life?.persistRef<number>('game-library.art-remaining', 0, { transient: true }) ?? ref(0)
+  const remaining = life?.persistRef<number>(STOCK_REMAINING_CELL, 0, { transient: true }) ?? ref(0)
+  /** 0.27.0: made in this stocking (since the shelves were last fully stocked) */
+  const made = life?.persistRef<number>(STOCK_MADE_CELL, 0, { transient: true }) ?? ref(0)
   // Plain (not reactive) state, kept by the lifecycle across remounts. 0.21.1: a resource cell (dispose), never copied
   // when GEM Shell puts the widget away: its Maps, Sets and timers aren't plain data ("part of its state can't be
   // kept", Guillaume 2026-11-02). After that, it starts again from the remembered pictures (readMemory).
@@ -100,6 +112,8 @@ export function useGameArt(sdk: WidgetSdk | undefined, life?: WidgetLifecycle) {
       const s = h.state
       if (s.flushTimer) clearTimeout(s.flushTimer)
       if (s.saveTimer) { clearTimeout(s.saveTimer); save() }
+      if (s.stockTimer) clearTimeout(s.stockTimer)
+      s.stockJob?.end()
     },
   }) ?? { value: { state: freshState() } }
   const st = holder.value.state
@@ -220,16 +234,54 @@ export function useGameArt(sdk: WidgetSdk | undefined, life?: WidgetLifecycle) {
     if (now === undefined || now === job.sources.join('\n')) { failedKeys.add(job.key); failures.value += 1 }
   }
 
+  // ── 0.27.0 (2026-12-07, Guillaume: every ongoing operation one click away): stocking the shelves is a job ────────
+  // The pictures are made on the page (GEM Shell's mediaImageCreate: a worker can't), by this state that outlives the
+  // Game Shop's mounts; the job is what shows it in the operations tray while the Game Shop is off screen (its card,
+  // StockCard.vue), and its Stop drops the pictures still to make (asked again when their boxes next show).
+  function stockSoon() {
+    if (st.stockJob?.alive || st.stockTimer) return
+    st.stockTimer = setTimeout(() => {
+      st.stockTimer = undefined
+      if (!remaining.value || st.stockJob?.alive) return
+      try { st.stockJob = sdk?.jobs?.().ensure(STOCK_JOB, { title: 'Stocking shelves' }) ?? null } catch { st.stockJob = null }
+    }, STOCK_JOB_AFTER_MS)
+  }
+  /** The shelves stocked (or stopped): the job ends, the count starts over */
+  function stockDone() {
+    if (st.stockTimer) { clearTimeout(st.stockTimer); st.stockTimer = undefined }
+    st.stockJob?.end()
+    st.stockJob = null
+    made.value = 0
+  }
+  /** Stop in the card: what's still to make is dropped, and asked again when its box next shows */
+  function stockStopped(): boolean {
+    if (!st.stockJob || st.stockJob.alive) return false
+    for (const job of queue) asked.delete(job.key)
+    queue.length = 0
+    st.stockJob = null
+    made.value = 0
+    return true
+  }
+
   function pump() {
+    if (stockStopped()) remaining.value = st.running
     while (st.running < AT_ONCE && queue.length) {
       const job = queue.shift()!
       st.running += 1
-      void make(job).finally(() => { st.running -= 1; remaining.value = queue.length + st.running; pump() })
+      void make(job).finally(() => {
+        st.running -= 1
+        made.value += 1
+        remaining.value = queue.length + st.running
+        pump()
+        if (!remaining.value) stockDone()
+      })
     }
   }
 
   /** Asks for these pictures (each once per session, again when its sources change before one worked). */
   function want(jobs: ArtJob[]) {
+    // 0.27.0: stopped in its card meanwhile: what was left is dropped first (these asks are kept)
+    stockStopped()
     // 0.20.0: the memory first (once a session)
     if (st.memoryState !== 'read' && sdk?.configRead) {
       st.waiting.push(...jobs)
@@ -258,7 +310,11 @@ export function useGameArt(sdk: WidgetSdk | undefined, life?: WidgetLifecycle) {
       failedKeys.delete(job.key)
       queue.push({ ...job, sources })
     }
-    if (sdk?.mediaImageCreate) { remaining.value = queue.length + st.running; pump() }
+    if (sdk?.mediaImageCreate) {
+      remaining.value = queue.length + st.running
+      pump()
+      if (remaining.value) stockSoon()
+    }
     check()
   }
 

@@ -2,6 +2,13 @@ import Widget from './Widget.vue'
 import { VIDEO_EXTENSIONS } from './scanner'
 import AudioCard from './AudioCard.vue'
 import TmdbCard from './TmdbCard.vue'
+// 0.21.0: the media folders' scan as a job (its card in the operations tray)
+import ScanCard from './ScanCard.vue'
+import { SCAN_JOB } from './scan-job'
+// 0.19.0: TMDB matching runs off GEM Shell's page (bundled into a string here by the starter: tmdb-worker.ts)
+import tmdbWorker from './tmdb-worker.ts?gem-worker'
+// 0.20.0: the media folders' scan too (scan-worker.ts: GEM Shell's `files`), a worker per scan
+import scanWorker from './scan-worker.ts?gem-worker'
 import bungeeLicense from './assets/Bungee-OFL.txt?raw'
 import tiltNeonLicense from './assets/OFL.txt?raw'
 import tmdbLogo from './assets/tmdb-logo.png?inline'
@@ -9,7 +16,7 @@ import tmdbLogo from './assets/tmdb-logo.png?inline'
 export default {
   api:'1.0',
   id:'media-library',
-  version:'0.18.3',   // 0.18.3 (2026-12-05): GEM Shell's sweep: every tooltip GEM Shell's (were title=), the place and the narrow layouts from GEM Shell's context (were placement.context and container queries; library-ui's narrow.ts). 0.18.2 (2026-12-04): library-ui 4.4.0 (the aisle straight again; the store page's box turns over as a box). 0.18.1 (2026-12-04): the activity bar shows over the shelves at the foot instead of pushing them down for a moment; library-ui 4.3.0 (boxes and racks in 3D, the aisle in perspective). 0.18.0 (2026-12-04): the store's look is a GEM Shell skin (library-ui 4.0.0: Late show by default, as a skin too; the Game Shop's looks offered, the gem-store family), its controls GEM Shell's (the player keeps its own); ⚙ ▸ Display ▸ Store and its .gemskin files are gone (and the Write capability with them). 0.17.8 (2026-12-03): measures itself with GEM Shell's observeSize (with its box, at the pace the page can take while it resizes; was its own ResizeObservers) (and library-ui 3.12.1). 0.17.7 (2026-11-21): a title with "The Movie" TMDB doesn't find is searched again without it (after the title as it is). 0.17.6 (2026-11-15): the detail page's header is shorter and its artwork leaves room for it at large text (library-ui 3.8.5). 0.17.5 (2026-11-15): the detail page's columns and rating card stay compact at large text; the artwork ✎ hides while the back is shown (library-ui 3.8.4). 0.17.4 (2026-11-15): the detail page scrolls when it doesn't fit; the rating box grows to its stars; the edit buttons grow with the text (library-ui 3.8.3). 0.17.3 (2026-11-14): the wall and floor fade with Widget backgrounds; the search box and buttons grow with the text (library-ui 3.8.2). 0.17.2 (2026-11-14): the store's floor follows Widget backgrounds; GEM Shell's colours (library-ui 3.8.1). 0.17.1 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
+  version:'0.21.0',   // 0.21.0 (2026-12-07, Guillaume: every ongoing operation one click away; show what's found as it comes): the media folders' scan is a job in its worker (scan-job.ts, ScanCard.vue: "Searching Movies · 1,204 found", "Reading movie details 300 of 1,200"; Stop keeps what's found on the shelves until the next scan); a first scan's shelves fill with the videos found as it goes (every 2 s) instead of after the whole scan; a scan still running when the Video Club comes back is followed, one that ended meanwhile taken from its cell. 0.20.0 (2026-12-06): the media folders' scan runs off GEM Shell's page, in a worker of its own (scan-worker.ts): the folders listed through GEM Shell's `files` (the Video Club's own Read capability, a denied folder asking as before) and the media details asked there (Media), a step a call so a big library never meets GEM Shell's 60 s a call, the progress shown between steps; a newer scan ends it; on the page as before where GEM Shell can't (scanner.ts: one scan, a step at a time, for both). 0.19.0 (2026-12-06, Guillaume): TMDB matching runs off GEM Shell's page, in its job's worker (tmdb-worker.ts), one for the whole Video Club wherever it's placed (the job was sometimes missing off screen, sometimes doubled: a newer run's job ended by the older one, a job per placement); it saves what it matches itself, as a patch; the Video Club's own changes go to it while it runs; every copy on screen follows it and imports the artwork; back on screen, the matches made meanwhile show. 0.18.3 (2026-12-05): GEM Shell's sweep: every tooltip GEM Shell's (were title=), the place and the narrow layouts from GEM Shell's context (were placement.context and container queries; library-ui's narrow.ts). 0.18.2 (2026-12-04): library-ui 4.4.0 (the aisle straight again; the store page's box turns over as a box). 0.18.1 (2026-12-04): the activity bar shows over the shelves at the foot instead of pushing them down for a moment; library-ui 4.3.0 (boxes and racks in 3D, the aisle in perspective). 0.18.0 (2026-12-04): the store's look is a GEM Shell skin (library-ui 4.0.0: Late show by default, as a skin too; the Game Shop's looks offered, the gem-store family), its controls GEM Shell's (the player keeps its own); ⚙ ▸ Display ▸ Store and its .gemskin files are gone (and the Write capability with them). 0.17.8 (2026-12-03): measures itself with GEM Shell's observeSize (with its box, at the pace the page can take while it resizes; was its own ResizeObservers) (and library-ui 3.12.1). 0.17.7 (2026-11-21): a title with "The Movie" TMDB doesn't find is searched again without it (after the title as it is). 0.17.6 (2026-11-15): the detail page's header is shorter and its artwork leaves room for it at large text (library-ui 3.8.5). 0.17.5 (2026-11-15): the detail page's columns and rating card stay compact at large text; the artwork ✎ hides while the back is shown (library-ui 3.8.4). 0.17.4 (2026-11-15): the detail page scrolls when it doesn't fit; the rating box grows to its stars; the edit buttons grow with the text (library-ui 3.8.3). 0.17.3 (2026-11-14): the wall and floor fade with Widget backgrounds; the search box and buttons grow with the text (library-ui 3.8.2). 0.17.2 (2026-11-14): the store's floor follows Widget backgrounds; GEM Shell's colours (library-ui 3.8.1). 0.17.1 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
   license:'PolyForm-Noncommercial-1.0.0',
   Component:Widget,
   displayName:'GEM Video Club',
@@ -28,9 +35,15 @@ export default {
   // shows in the operations tray meanwhile; Stop there ends it.
   jobs:{
     background:{ card:AudioCard },
-    // 0.12.0: TMDB matching goes on off screen (useTmdbMatching.ts); Stop on its card keeps what's matched
-    tmdb:{ card:TmdbCard },
+    // 0.12.0: TMDB matching goes on off screen (useTmdbMatching.ts); Stop on its card keeps what's matched.
+    // 0.19.0: in the job's worker (compute.tmdb), one for the whole Video Club wherever it's placed (scope 'widget')
+    tmdb:{ card:TmdbCard, worker:'tmdb', scope:'widget' },
+    // 0.21.0 (2026-12-07, Guillaume: every ongoing operation one click away): the media folders' scan, in its worker
+    // (scan-worker.ts run), one per copy; a big library's first scan goes on off screen with its card
+    [SCAN_JOB]:{ card:ScanCard, worker:'scan' },
   },
+  // 0.20.0: and the scan (compute.scan: scan-worker.ts), opened for a scan and ended after (useLibraryScan.ts)
+  compute:{ tmdb:tmdbWorker, scan:scanWorker },
   // Run while the library has your focus (Widget.vue's onCommand).
   commands:[
     { id:'find', name:'Find a title', keys:['Ctrl+F'], description:'Puts the cursor in the search box to find a movie, a series or a genre.' },

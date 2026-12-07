@@ -65,8 +65,17 @@ export class DefaultSkinError extends Error {}
  * <defaultKeyframes>: the default skin's keyframes' names (a skin is drawn over the default: it may play them).
  * { id, name, file (the zip's bytes), slots, ... }, or null for an empty file.
  */
-export function buildSkinFile({ dir, type, file, manifest, customize, defaultKeyframes = [], root = process.cwd() }) {
-    const content = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+export function buildSkinFile({ dir, type, file, manifest, customize, defaultKeyframes = [], root = process.cwd(), baseBlocks = [] }) {
+    let content = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+    // NEW (2026-12-07; claude/skin-gaps-batch-design.md 5): "@base default;" builds the skin over the widget's default
+    // skin (<baseBlocks>, its <style skin> blocks): theirs first, then the file's rules, merged field by field per state
+    // (as CSS: a later rule changes what it sets), the default's fonts, pictures and keyframes included. The result is a
+    // whole skin: GEM Shell draws it as any other. The line is blanked (the file's line numbers kept).
+    const based = /^\s*@base\s+default\s*;/m.exec(content)
+    if (based) {
+        if (!baseBlocks.length) throw new DefaultSkinError(`${path.relative(root, file)}: @base default: the widget has no <style skin> block to build over.`)
+        content = content.slice(0, based.index) + based[0].replace(/[^\n]/g, ' ') + content.slice(based.index + based[0].length)
+    } else if (/@base\b/.test(content)) throw new DefaultSkinError(`${path.relative(root, file)}: @base takes default only (@base default;), on a line of its own.`)
     const base = path.basename(file).replace(/\.skin\.css$/, '')
     const id = base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
     if (!id || id === 'default') throw new DefaultSkinError(`${path.relative(root, file)}: a skin file's name gives its id ([a-z0-9-], not "default").`)
@@ -74,7 +83,7 @@ export function buildSkinFile({ dir, type, file, manifest, customize, defaultKey
     const said = (k) => new RegExp(`^\\s*\\*?\\s*${k}:\\s*(.+?)\\s*$`, 'mi').exec(head)?.[1]
     const name = (said('Skin') ?? base.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase())).slice(0, 60)
     const built = buildDefaultSkin({ dir, type, name, manifest, customize, root, knownKeyframes: defaultKeyframes,
-        blocks: [{ file: path.relative(root, file).split(path.sep).join('/'), content, line: 1 }], id, author: said('Author') })
+        blocks: [...(based ? baseBlocks.map(b => ({ ...b, base: true })) : []), { file: path.relative(root, file).split(path.sep).join('/'), content, line: 1 }], id, author: said('Author') })
     return built && { ...built, id, name }
 }
 
@@ -147,8 +156,9 @@ export function buildDefaultSkin({ dir, type, name, manifest, customize, blocks,
     const fromLibrary = new Set()
     for (const b of blocks) {
         try {
-            const one = compileSkinCss(b.content, { file: b.file, lineOffset: b.line - 1, manifest, customize, picture: pictureIn(b.dir ?? dir), font: fontFileIn(b.dir ?? dir), limits: skinLimits(), keyframesElsewhere: keyframesOfWidget })
-            body = mergeBodies(body, one, b.file, problems, { library: !!b.dir && path.resolve(b.dir) !== path.resolve(dir), fromLibrary })
+            const one = compileSkinCss(b.content, { file: b.file, lineOffset: b.line - 1, manifest, customize, picture: pictureIn(b.dir ?? dir), font: fontFileIn(b.dir ?? dir), limits: skinLimits(), keyframesElsewhere: keyframesOfWidget, fontsElsewhere: body.fonts ?? [] })   // CHANGED (2026-12-07): fontsElsewhere
+            // CHANGED (2026-12-07): a skin's base blocks (@base default) are written over, like a shared library's
+            body = mergeBodies(body, one, b.file, problems, { library: b.base || (!!b.dir && path.resolve(b.dir) !== path.resolve(dir)), fromLibrary })
         } catch (e) {
             if (e instanceof SkinCssError) problems.push(...e.problems)
             else throw new DefaultSkinError(String(e?.message ?? e))

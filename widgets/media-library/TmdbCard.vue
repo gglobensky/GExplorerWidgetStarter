@@ -1,19 +1,27 @@
 <!--
   TMDB matching's card in GEM Shell's operations tray (entry.ts `jobs.tmdb`, 0.12.0), shown while the Video Club is off
   screen and still matching its titles. The host frames it (title, Open, Stop: Stop ends the job, and the matching
-  stops after the titles it's on; what was matched is kept). It reads the run's progress from the lifecycle's cell.
+  stops after the titles it's on; what was matched is kept).
+  CHANGED (0.19.0): the matching runs in its job's worker, one for the whole Video Club: the card follows its progress
+  from the worker's messages (the copy that started it may not be the one whose cells it reads), from the cell first.
 -->
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import type { WidgetSdk } from 'gexplorer/widgets'
 import type { TmdbProgress } from './tmdb'
-import { TMDB_PROGRESS_CELL } from './useTmdbMatching'
+import { TMDB_JOB, TMDB_PROGRESS_CELL, type TmdbMessage } from './tmdb-job'
 
 const sdk = inject<WidgetSdk>('widgetSdk')
-const progress = sdk?.lifecycle?.().persistRef<TmdbProgress | null>(TMDB_PROGRESS_CELL, null, { transient: true })
-const done = computed(() => progress?.value?.completed ?? 0)
-const total = computed(() => progress?.value?.total ?? 0)
-const current = computed(() => progress?.value?.title ?? '')
+const saved = sdk?.lifecycle?.().persistRef<TmdbProgress | null>(TMDB_PROGRESS_CELL, null, { transient: true })
+const progress = ref<TmdbProgress | null>(saved?.value ?? null)
+const off = sdk?.jobs?.().current(TMDB_JOB)?.worker?.onMessage(raw => {
+  const m = raw as TmdbMessage
+  if (m.t === 'progress') progress.value = m.progress
+})
+onBeforeUnmount(() => off?.())
+const done = computed(() => progress.value?.completed ?? 0)
+const total = computed(() => progress.value?.total ?? 0)
+const current = computed(() => progress.value?.title ?? '')
 const percent = computed(() => total.value ? Math.min(100, (done.value / total.value) * 100) : 0)
 </script>
 

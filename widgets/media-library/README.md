@@ -2,6 +2,39 @@
 
 GEM Video Club establishes the shared GEM Library UI and video-store shelf experience without requiring Shell changes. With no source folder selected it shows an empty shelf of DVD cases, the middle one asking for a media folder. Once folders are selected, it scans real local video files through the public widget SDK.
 
+## What's new in 0.21.0 (2026-12-07)
+
+- The media folders' scan is a job (`scan-job.ts`, entry.ts `jobs.scan`), run in its worker (`scan-worker.ts` `run`).
+  A big library's first scan takes minutes: it goes on off screen, its card in the operations tray ("Searching Movies ·
+  1,204 found", "Reading movie details 300 of 1,200"). Stop keeps what's found on the shelves until the next scan.
+- A first scan's shelves fill with the videos found as it goes (rebuilt every 2 s) instead of after the whole scan. A
+  rescan keeps the shelves it has until it's done, as before.
+- Back on screen, a scan still running is followed (its finds shown at once), and one that ended meanwhile is taken from
+  its cell: never scanned again for that.
+- Where GEM Shell has no jobs in a worker, the scan runs on the page as before.
+
+## What's new in 0.20.0 (2026-12-06)
+
+- The media folders' scan runs off GEM Shell's page, in a worker of its own (`scan-worker.ts`, entry.ts
+  `compute.scan`). The folders are listed through GEM Shell's `files` (the Video Club's own Read capability; a denied
+  folder asks, as before) and the media details are asked there (Media).
+- A step a call: the worker reads for about a second, reports, and the page asks for the next step. A big library never
+  meets GEM Shell's 60 s a call, and the progress moves as before. A newer scan ends the worker.
+- `scanner.ts` is one scan, a step at a time (`createVideoScan` over a `FolderPort`), for the worker and the page alike:
+  where GEM Shell has no workers, or the worker stops, the page scans as before (`scanVideoSources`, unchanged).
+
+## What's new in 0.19.0 (2026-12-06)
+
+- TMDB matching runs off GEM Shell's page, in its job's worker (`tmdb-worker.ts`; GEM Shell's jobs in a worker). One
+  run for the whole Video Club, wherever it's placed (`scope: 'widget'`): two Video Clubs no longer start two runs, and
+  a newer run no longer ends the job under an older one (the job sometimes went missing off screen).
+- The worker saves what it matches itself ('tmdb-metadata', as a patch: what the Video Club writes meanwhile, a scan's
+  file notes or a title matched by hand, goes to it and is saved with its own). A scan while it runs asks for one more
+  pass after it.
+- Every Video Club on screen follows the run: its progress, each batch of matches, and their artwork (imported by the
+  copies on screen: GEM Shell's image cache isn't reachable from a worker). Back on screen, the matches made meanwhile
+  show, and their artwork is imported then.
+
 ## What's new in 0.18.0 (2026-12-04)
 
 - The store's look is a GEM Shell skin (library-ui 4.0.0): chosen on GEM Shell's Skins page and in Edit Layout, like

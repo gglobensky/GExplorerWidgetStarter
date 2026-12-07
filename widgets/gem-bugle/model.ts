@@ -8,11 +8,14 @@ export const BUGLE_SECTIONS = [
   'culture',
   'sports',
   'opinion',
+  'brightside',
 ] as const
 
 export type BugleSection = typeof BUGLE_SECTIONS[number]
 export type SourceSection = BugleSection | 'auto'
 export type SourceDisplay = 'headlines' | 'summary'
+/** 0.5.0: the built-in desks (desks/*.ts): an API the Bugle reads itself, no address to add. */
+export type DeskId = 'wikipedia' | 'hackernews' | 'gdelt'
 
 export type BugleSource = {
   id: string
@@ -30,6 +33,10 @@ export type BugleSource = {
   lastCheckedAt?: number
   lastItemCount?: number
   lastError?: string
+  /** 0.5.0: a built-in desk (its feedUrl is the address it reads, for the colophon). */
+  desk?: DeskId
+  /** 0.5.0: the default this source came from (defaults.ts), so a removed default never comes back. */
+  defaultId?: string
 }
 
 export type FeedItem = {
@@ -41,6 +48,12 @@ export type FeedItem = {
   summary?: string
   categories: string[]
   imageUrl?: string
+  /** 0.5.0: the publication that wrote it, when the source gathers several (GDELT: the outlet's domain). */
+  outlet?: string
+  /** 0.5.0: how much the source itself rates it (Wikipedia's In the news, Hacker News' points), 0 to 3. */
+  weight?: number
+  /** 0.5.0: a source that points at other outlets' stories (Hacker News, Wikipedia): never the story shown. */
+  aggregator?: boolean
 }
 
 export type FeedDocument = {
@@ -67,10 +80,23 @@ export type BugleItem = FeedItem & {
 export type SourceDocument = {
   version: 1
   sources: BugleSource[]
+  /** 0.5.0: the defaults (defaults.ts) already offered, once each. */
+  defaults?: string[]
 }
 
 export function sectionLabel(section: BugleSection): string {
-  return section === 'technology'
-    ? 'Technology'
-    : section.charAt(0).toUpperCase() + section.slice(1)
+  if (section === 'brightside') return 'The Bright Side'
+  return section.charAt(0).toUpperCase() + section.slice(1)
+}
+
+/** 0.5.0: Wikipedia's day (desks/wikipedia.ts), for the inside page. */
+export type WikiArticle = { title: string; url: string; extract?: string; imageUrl?: string; views?: number }
+export type WikiPicture = { title: string; url: string; imageUrl: string; description?: string; credit?: string; license?: string }
+export type WikiOnThisDay = { year: number; text: string; url?: string }
+export type WikiDay = {
+  dateKey: string
+  featured?: WikiArticle
+  picture?: WikiPicture
+  mostRead: WikiArticle[]
+  onThisDay: WikiOnThisDay[]
 }

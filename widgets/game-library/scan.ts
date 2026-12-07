@@ -332,7 +332,13 @@ async function xboxReleases(fs: FilePort, folders: string[], warnings: string[],
  * Every store, then the boxes (one per game). A store that isn't installed is skipped quietly when its folder is
  * the usual one; a folder the user gave that can't be read becomes a warning.
  */
-export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?: AppsPort): Promise<ScanResult> {
+/** NEW (0.27.0): the stores, in the order the scan reads them (its progress: "Looking in Epic", 2 of 7). */
+export const SCAN_STAGES = ['Steam', 'Epic', 'GOG', 'Windows\' installed programs', 'Xbox', 'CurseForge', 'your games'] as const
+
+/** NEW (0.27.0): what the scan found so far, after each store (the shelves filled as it goes). */
+export type ScanPartial = ScanResult & { stage: number; stages: number }
+
+export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?: AppsPort, onPartial?: (partial: ScanPartial) => void): Promise<ScanResult> {
   const warnings: string[] = []
   const stores = { steam: true, epic: true, gog: true, rockstar: true, ea: true, ubisoft: true, battlenet: true, xbox: true, curseforge: true, ...settings.stores }
   const found: Record<StoreId, number> = { steam: 0, epic: 0, gog: 0, rockstar: 0, ea: 0, ubisoft: 0, battlenet: 0, xbox: 0, curseforge: 0, manual: 0 }
@@ -342,6 +348,44 @@ export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?
   let steamArt = new Map<string, ReturnType<typeof chooseSteamArt>>()
   let notInstalled = 0
   const epicArt = new Map<string, { box?: string; hero?: string; logo?: string; about?: string }>()
+  const xboxLogos = new Map<string, string>()
+  const cfArt = new Map<string, { box?: string; hero?: string; about: string }>()
+
+  /** The boxes (one per game) of what's found so far, with their art. */
+  function assemble(): GameItem[] {
+    const games = mergeReleases(releases)
+    for (const game of games) {
+      const steam = game.releases.find(r => r.store === 'steam')
+      const art = steam ? steamArt.get(steam.storeId) : undefined
+      if (art && (art.box || art.hero || art.logo)) game.art = { box: art.box, hero: art.hero, logo: art.logo }
+      // An Xbox game's own logo, from its package, when there's nothing better
+      const xbox = game.releases.find(r => r.store === 'xbox')
+      const logo = xbox ? xboxLogos.get(xbox.storeId) : undefined
+      if (logo && !game.art?.logo) game.art = { ...game.art, logo }
+      // An Epic game: Epic's own box art, banner and logo (after this computer's files: Steam's, the Xbox logo)
+      const epicOne = game.releases.find(r => r.store === 'epic')
+      const ea = epicOne ? epicArt.get(epicOne.storeId.toLowerCase()) : undefined
+      if (ea) {
+        game.art = { box: game.art?.box ?? ea.box, hero: game.art?.hero ?? ea.hero, logo: game.art?.logo ?? ea.logo }
+        if (!game.synopsis && ea.about) game.synopsis = ea.about
+      }
+      // A modpack: its picture, what it runs on, on its own rack
+      const cf = game.releases.find(r => r.store === 'curseforge')
+      if (cf) {
+        const pic = cfArt.get(cf.storeId)
+        if (pic?.box) game.art = { ...game.art, box: pic.box }
+        if (pic?.hero) game.art = { ...game.art, hero: pic.hero }
+        if (pic) game.synopsis = pic.about
+        game.genres = ['Minecraft modpacks']
+        game.primaryGenre = 'Minecraft modpacks'
+      }
+    }
+    return games
+  }
+  /** 0.27.0: what's found so far, after store <stage> (nothing when nobody listens) */
+  function emit(stage: number): void {
+    if (onPartial) onPartial({ games: assemble(), warnings: [...warnings], found: { ...found }, notInstalled, stage, stages: SCAN_STAGES.length })
+  }
 
   if (stores.steam) {
     const folder = await steamFolderOf(fs, settings, programs)
@@ -353,6 +397,7 @@ export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?
       notInstalled = steam.owned
     }
   }
+  emit(1)
   if (stores.epic) {
     const folder = await epicFolderOf(fs, settings)
     if (folder) {
@@ -372,6 +417,7 @@ export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?
       } catch { /* no catalog cache: the installed games only */ }
     }
   }
+  emit(2)
   if (stores.gog) {
     const own = (settings.gameFolders ?? []).filter(f => f.trim())
     const usual: string[] = []
@@ -383,6 +429,7 @@ export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?
     releases.push(...gog)
     found.gog = gog.length
   }
+  emit(3)
   // The launcher stores, from Windows' list; a game in a Steam or Epic folder is that store's (already found)
   const wanted = (['rockstar', 'ea', 'ubisoft', 'battlenet'] as const).filter(s => stores[s])
   const skipDirs = releases.filter(r => (r.store === 'steam' || r.store === 'epic') && r.installDir).map(r => r.installDir!)
@@ -390,7 +437,7 @@ export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?
     releases.push(release)
     found[release.store] += 1
   }
-  const xboxLogos = new Map<string, string>()
+  emit(4)
   if (stores.xbox) {
     const own = (settings.xboxFolders ?? []).filter(f => f.trim())
     const usual: string[] = []
@@ -404,8 +451,8 @@ export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?
     releases.push(...xbox)
     found.xbox = xbox.length
   }
+  emit(5)
   // 0.12.0: CurseForge's Minecraft instances
-  const cfArt = new Map<string, { box?: string; hero?: string; about: string }>()
   if (stores.curseforge) {
     const root = await curseforgeRootOf(fs, settings)
     if (root) {
@@ -415,40 +462,14 @@ export async function scanGames(fs: FilePort, settings: ScanSettings = {}, apps?
       found.curseforge = cf.length
     } else if (settings.curseforgeFolder?.trim()) warnings.push(`CurseForge (${settings.curseforgeFolder}): not found`)
   }
+  emit(6)
   for (const item of settings.manual ?? []) {
     if (!item.path?.trim()) continue
     releases.push(manualRelease(item.path, item.title?.trim() || titleFromExe(item.path)))
     found.manual += 1
   }
 
-  const games = mergeReleases(releases)
-  for (const game of games) {
-    const steam = game.releases.find(r => r.store === 'steam')
-    const art = steam ? steamArt.get(steam.storeId) : undefined
-    if (art && (art.box || art.hero || art.logo)) game.art = { box: art.box, hero: art.hero, logo: art.logo }
-    // An Xbox game's own logo, from its package, when there's nothing better
-    const xbox = game.releases.find(r => r.store === 'xbox')
-    const logo = xbox ? xboxLogos.get(xbox.storeId) : undefined
-    if (logo && !game.art?.logo) game.art = { ...game.art, logo }
-    // An Epic game: Epic's own box art, banner and logo (after this computer's files: Steam's, the Xbox logo)
-    const epicOne = game.releases.find(r => r.store === 'epic')
-    const ea = epicOne ? epicArt.get(epicOne.storeId.toLowerCase()) : undefined
-    if (ea) {
-      game.art = { box: game.art?.box ?? ea.box, hero: game.art?.hero ?? ea.hero, logo: game.art?.logo ?? ea.logo }
-      if (!game.synopsis && ea.about) game.synopsis = ea.about
-    }
-    // A modpack: its picture, what it runs on, on its own rack
-    const cf = game.releases.find(r => r.store === 'curseforge')
-    if (cf) {
-      const pic = cfArt.get(cf.storeId)
-      if (pic?.box) game.art = { ...game.art, box: pic.box }
-      if (pic?.hero) game.art = { ...game.art, hero: pic.hero }
-      if (pic) game.synopsis = pic.about
-      game.genres = ['Minecraft modpacks']
-      game.primaryGenre = 'Minecraft modpacks'
-    }
-  }
-  return { games, warnings, found, notInstalled }
+  return { games: assemble(), warnings, found, notInstalled }
 }
 
 // ── The real port: GEM Shell's listing and file reading ─────────────────────────────────────────────────────────

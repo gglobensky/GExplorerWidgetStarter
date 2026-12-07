@@ -10,12 +10,21 @@
 // time, from Steam's Web API with the user's own key (another secret, for api.steampowered.com).
 import Widget from './Widget.vue'
 import LookUpCard from './LookUpCard.vue'
+// 0.27.0: the scan and the stocking as jobs (their cards in the operations tray)
+import ScanCard from './ScanCard.vue'
+import StockCard from './StockCard.vue'
+import { SCAN_JOB } from './scan-job'
+import { STOCK_JOB } from './useGameArt'
 import { LOOKUP_JOB } from './online/lookup-job'
+// 0.25.0: the look-up runs off GEM Shell's page (bundled into a string here by the starter: online/lookup-worker.ts)
+import lookup from './online/lookup-worker.ts?gem-worker'
+// 0.26.0: the scan too (scan-worker.ts: the folders through GEM Shell's `files`), a worker per scan
+import scan from './scan-worker.ts?gem-worker'
 
 export default {
   api: '1.0',
   id: 'game-library',
-  version: '0.24.3',   // 0.24.3 (2026-12-05): GEM Shell's sweep: every tooltip GEM Shell's (were title=), the place and the narrow layouts from GEM Shell's context (were placement.context and container queries; library-ui's narrow.ts). 0.24.2 (2026-12-04): library-ui 4.4.0 (the aisle straight again; the store page's box turns over as a box, a big box's thickness). 0.24.1 (2026-12-04): the activity bar ("Stocking shelves…") shows over the shelves at the foot instead of pushing them down for a moment (the jerk opening a game); library-ui 4.3.0 (boxes and racks in 3D, the aisle in perspective). 0.24.0 (2026-12-04): the store's look is a GEM Shell skin (library-ui 4.0.0: Software aisle by default; Arcade night, In your theme and Software aisle as skins; the Video Club's Late show offered too, the gem-store family), its controls GEM Shell's; the ⚙ menu's Display ▸ Store and its .gemskin files are gone (and the Write capability with them). 0.23.9 (2026-11-21): one shelf per genre whoever named it (IGDB's "Sport", Steam's "Sports": Sports); the details' look-up asked again while it runs (coming back to the Game Shop) no longer starts over: one more run afterwards for what's still due. 0.23.8 (2026-11-15): the shelves' play button stays centred at large text. 0.23.7 (2026-11-15): the detail page's header is shorter and its artwork leaves room for it at large text (library-ui 3.8.5). 0.23.6 (2026-11-15): the detail page's columns and rating card stay compact at large text (library-ui 3.8.4). 0.23.5 (2026-11-15): the detail page scrolls when it doesn't fit; its buttons grow with the text (library-ui 3.8.3). 0.23.4 (2026-11-14): the wall and floor fade with Widget backgrounds; the search box and buttons grow with the text (library-ui 3.8.2). 0.23.3 (2026-11-14): the store's floor follows Widget backgrounds; GEM Shell's colours (library-ui 3.8.1). 0.23.2 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
+  version: '0.27.0',   // 0.27.0 (2026-12-07, Guillaume: every ongoing operation one click away; show what's found as it comes): the scan is a job in its worker (scan-job.ts, ScanCard.vue: "Looking in Epic", 2 of 7, Stop keeps what's found), the shelves filled after each store instead of after the whole scan, a scan still running when the Game Shop comes back followed rather than started over; stocking the shelves (the box art) is a job too (StockCard.vue: 37 of 210; Stop drops the rest until the boxes next show), made on the page as before. 0.26.0 (2026-12-06): the scan runs off GEM Shell's page, in a worker of its own (scan-worker.ts): the folders read through GEM Shell's `files` (the Game Shop's own Read capability, its consent and audit), the manifests, Epic's catalog cache and CurseForge's instances parsed there, the page free meanwhile; Windows' installed programs still asked on the page (GEM Shell's prompt) and handed over; the Steam account found there too; on the page as before where GEM Shell can't. 0.25.0 (2026-12-06, Guillaume): the look-up runs off GEM Shell's page, in its job's worker (online/lookup-worker.ts), one for the whole Game Shop wherever it's placed (the job was sometimes missing off screen, sometimes doubled: a newer run's job ended by an older run, a job per placement); it saves what it finds itself, as a patch; the Game Shop's own changes go to it while it runs; every copy on screen follows it. 0.24.3 0.24.3 (2026-12-05): GEM Shell's sweep: every tooltip GEM Shell's (were title=), the place and the narrow layouts from GEM Shell's context (were placement.context and container queries; library-ui's narrow.ts). 0.24.2 (2026-12-04): library-ui 4.4.0 (the aisle straight again; the store page's box turns over as a box, a big box's thickness). 0.24.1 (2026-12-04): the activity bar ("Stocking shelves…") shows over the shelves at the foot instead of pushing them down for a moment (the jerk opening a game); library-ui 4.3.0 (boxes and racks in 3D, the aisle in perspective). 0.24.0 (2026-12-04): the store's look is a GEM Shell skin (library-ui 4.0.0: Software aisle by default; Arcade night, In your theme and Software aisle as skins; the Video Club's Late show offered too, the gem-store family), its controls GEM Shell's; the ⚙ menu's Display ▸ Store and its .gemskin files are gone (and the Write capability with them). 0.23.9 (2026-11-21): one shelf per genre whoever named it (IGDB's "Sport", Steam's "Sports": Sports); the details' look-up asked again while it runs (coming back to the Game Shop) no longer starts over: one more run afterwards for what's still due. 0.23.8 (2026-11-15): the shelves' play button stays centred at large text. 0.23.7 (2026-11-15): the detail page's header is shorter and its artwork leaves room for it at large text (library-ui 3.8.5). 0.23.6 (2026-11-15): the detail page's columns and rating card stay compact at large text (library-ui 3.8.4). 0.23.5 (2026-11-15): the detail page scrolls when it doesn't fit; its buttons grow with the text (library-ui 3.8.3). 0.23.4 (2026-11-14): the wall and floor fade with Widget backgrounds; the search box and buttons grow with the text (library-ui 3.8.2). 0.23.3 (2026-11-14): the store's floor follows Widget backgrounds; GEM Shell's colours (library-ui 3.8.1). 0.23.2 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step)
   license: 'PolyForm-Noncommercial-1.0.0',
   Component: Widget,
   displayName: 'GEM Game Shop',
@@ -30,7 +39,17 @@ export default {
   defaults: { data: {}, view: { displayMode: 'shop' } },
   // 0.14.0: looking up the games' details goes on off screen (Widget.vue's lookUp): its card shows in the operations
   // tray meanwhile; Stop there ends it (what's left is looked up at the next start).
-  jobs: { [LOOKUP_JOB]: { card: LookUpCard } },
+  // CHANGED (0.25.0, 2026-12-06, Guillaume: the job was sometimes missing off screen, sometimes doubled): the look-up
+  // runs in the job's worker (compute.lookup), one for the whole Game Shop wherever it's placed (scope 'widget')
+  // 0.26.0: and the scan (compute.scan: scan-worker.ts), opened for a scan and ended after (Widget.vue's offPage)
+  compute: { lookup, scan },
+  // 0.27.0 (2026-12-07, Guillaume: every ongoing operation one click away): the scan, in its worker (scan-worker.ts
+  // run), and stocking the shelves (the box art, made on the page: useGameArt.ts), each one per copy
+  jobs: {
+    [LOOKUP_JOB]: { card: LookUpCard, worker: 'lookup', scope: 'widget' },
+    [SCAN_JOB]: { card: ScanCard, worker: 'scan' },
+    [STOCK_JOB]: { card: StockCard },
+  },
   commands: [
     { id: 'find', name: 'Find a game', keys: ['Ctrl+F'], description: 'Puts the cursor in the search box to find a game by its title.' },
     { id: 'play', name: 'Play the game', keys: ['Ctrl+Enter'], description: 'Starts the open game, with the store Play uses.' },

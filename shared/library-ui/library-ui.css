@@ -403,11 +403,11 @@ button.glu-sd-rating:hover,button.glu-sd-rating:focus-visible { border-color:var
 .gem-library-surface .glu-floor-focus-cases { position:relative; z-index:1; }
 .gem-library-surface .glu-case-tag { bottom:-19px; }
 .gem-library-surface .glu-floor-strip { top:3px; left:40px; padding:0 7px; line-height:11px; }
-.glu-case-pick { position:absolute; z-index:5; right:-16px; bottom:16%; width:min(112px,82%); padding:9px 8px 8px; color:#2a2320; background:linear-gradient(#fffdf4,#f7efd6); box-shadow:0 5px 10px #0009, inset 0 2px 0 #d9485f; font:400 12px/1.12 "Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive; transform:rotate(5deg); pointer-events:none; }
+.glu-case-pick { position:absolute; z-index:5; right:-16px; bottom:16%; width:min(112px,82%); padding:9px 8px 8px; color:#2a2320; background:linear-gradient(#fffdf4,#f7efd6); box-shadow:0 5px 10px #0009, inset 0 2px 0 #d9485f; font:400 12px/1.12 "Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive; transform:translateZ(3px) rotate(5deg); pointer-events:none; }   /* 4.4.2: on the turned box (in .glu-case-box), 3px in front of its face: it turns and slides out with it instead of the box coming through it */
 .glu-case-pick::before { content:""; position:absolute; top:-6px; left:50%; width:30px; height:11px; background:#f2eee2b3; box-shadow:0 1px 1px #0003; transform:translateX(-50%) rotate(-4deg); }
 .glu-case-pick b { display:block; margin-bottom:2px; color:#c8304a; font-weight:700; font-size:13px; }
-.glu-floor-focus-cases .glu-case:nth-child(even) .glu-case-pick { transform:rotate(-4deg); }
-@media (prefers-reduced-motion:no-preference) { .glu-case:hover .glu-case-pick { transform:rotate(1deg) translateY(-2px); } }
+.glu-floor-focus-cases .glu-case:nth-child(even) .glu-case-pick { transform:translateZ(3px) rotate(-4deg); }
+@media (prefers-reduced-motion:no-preference) { .glu-case:hover .glu-case-pick { transform:translateZ(3px) rotate(1deg) translateY(-2px); } }
 
 /* ── 3.9.0: the video case (GEM YT) ─────────────────────────────────────────────────────────────────────────────────
    A DVD case lying on its side: dark plastic, the spine on the left (ridged), the 16:9 art under the sleeve, a printed
@@ -454,12 +454,12 @@ button.glu-sd-rating:hover,button.glu-sd-rating:focus-visible { border-color:var
    Its front (the shell), its spine on the left (the title printed down it) and its top edge, folded back in 3D; it
    stands turned on the shelf (--glu-case-turn: fly.ts starts from it) and slides out toward you, face-on, when it's
    pointed at, focused or selected. The spine's and the edge's look: the case-spine and case-edge slots. */
-.glu-case { --glu-case-turn:14deg; --glu-case-thick:13px; }
+.glu-case { --glu-case-thick:13px; }   /* 4.5.0: the turn on the shelf is the skin's (case-box: rotate y), no longer --glu-case-turn */
 .glu-case.glu-case-bigbox { --glu-case-thick:30px; }
 .glu-case.glu-case-video { --glu-case-thick:11px; }
 .glu-case-body { transform-style:preserve-3d; }   /* the case's perspective reaches the box through it */
-.glu-case-box { position:relative; z-index:1; display:block; transform:rotateY(var(--glu-case-turn)); transform-origin:50% 50%; transform-style:preserve-3d; transition:transform 220ms cubic-bezier(.2,.7,.2,1); }
-.glu-case:hover .glu-case-box, .glu-case:focus-visible .glu-case-box, .glu-case.selected .glu-case-box { transform:translateZ(22px) rotateY(0deg); }
+.glu-case-box { position:relative; z-index:1; display:block; transform-origin:50% 50%; transform-style:preserve-3d; transition:transform 220ms cubic-bezier(.2,.7,.2,1); }
+.glu-case:hover .glu-case-box, .glu-case:focus-visible .glu-case-box, .glu-case.selected .glu-case-box { transform:translateZ(22px); }   /* 4.5.0: its turning face-on is the skin's (case-box:hover / :out) */
 .glu-case-spine { position:absolute; top:0; left:calc(-1 * var(--glu-case-thick)); display:flex; width:var(--glu-case-thick); height:100%; align-items:center; justify-content:center; overflow:hidden; backface-visibility:hidden; transform:rotateY(-90deg); transform-origin:100% 50%; pointer-events:none; }
 .glu-case-spine b { overflow:hidden; max-height:92%; font:800 7px/1 "Segoe UI", system-ui, sans-serif; letter-spacing:.08em; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; writing-mode:vertical-rl; }
 .glu-case-bigbox .glu-case-spine b { font-size:10px; }

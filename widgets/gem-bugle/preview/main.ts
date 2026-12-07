@@ -27,15 +27,20 @@ const stories = [
 
 const rss = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Example Chronicle</title><link>https://example.test/</link><description>Sample stories for the GEM Bugle preview.</description>${stories.map((story, index) => `<item><guid>story-${index}</guid><title>${story[0]}</title><link>https://example.test/story-${index}</link><category>${story[1]}</category><description>${story[2]}</description><pubDate>${new Date(Date.now() - index * 3600000).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`
 
-let stored: any = {
-  version: 1,
-  sources: [{ id: 'example', feedUrl: 'https://example.test/feed.xml', siteUrl: 'https://example.test/', title: 'The Example Chronicle', section: 'auto', display: 'summary', enabled: true, addedAt: Date.now() }],
+// 0.5.0: one stored document per name (sources-v1, edition-v1)
+const stored: Record<string, any> = {
+  'sources-v1': {
+    version: 1,
+    sources: [{ id: 'example', feedUrl: 'https://example.test/feed.xml', siteUrl: 'https://example.test/', title: 'The Example Chronicle', section: 'auto', display: 'summary', enabled: true, addedAt: Date.now() }],
+    defaults: params.get('defaults') === 'on' ? [] : ['desk-wikipedia', 'desk-gdelt', 'desk-hackernews', 'npr-news', 'pbs-newshour', 'cbc-top', 'guardian-us', 'guardian-world', 'nyt-home', 'nyt-business', 'nyt-science', 'nyt-arts', 'nyt-sports', 'ars-technica', 'good-news-network', 'reasons-to-be-cheerful', 'positive-news'],
+  },
 }
 const values = {
   refreshMinutes: 30,
   showDiversions: params.get('diversions') !== 'off',
   dailyChess: params.get('chess') !== 'off',
   pageAnimation: true,
+  scoresNhl: true, scoresMlb: true, scoresNfl: params.get('nfl') !== 'off', scoresNba: true, scoresMls: true, scoresCfl: true,
 }
 const page = ref(0)
 const dailyChess = JSON.stringify({
@@ -47,10 +52,17 @@ const dailyChess = JSON.stringify({
     fen: '7k/8/8/8/8/8/4R3/7K w - - 0 1',
   },
 })
+// 0.12.0: a night of hockey for the sports page (the other leagues answer with no games)
+const hour = (offsetHours: number) => new Date(Date.now() + offsetHours * 3600000).toISOString()
+const nhlNight = JSON.stringify({ games: [
+  { id: 1, startTimeUTC: hour(-26), gameState: 'OFF', gameOutcome: { lastPeriodType: 'OT' }, awayTeam: { abbrev: 'TOR', commonName: { default: 'Maple Leafs' }, placeName: { default: 'Toronto' }, score: 3 }, homeTeam: { abbrev: 'MTL', commonName: { default: 'Canadiens' }, placeName: { default: 'Montréal' }, score: 2 } },
+  { id: 2, startTimeUTC: hour(-1), gameState: 'LIVE', periodDescriptor: { number: 2, periodType: 'REG' }, clock: { timeRemaining: '12:41' }, awayTeam: { abbrev: 'BOS', commonName: { default: 'Bruins' }, placeName: { default: 'Boston' }, score: 1 }, homeTeam: { abbrev: 'NYR', commonName: { default: 'Rangers' }, placeName: { default: 'New York' }, score: 2 } },
+  { id: 3, startTimeUTC: hour(2), gameState: 'FUT', awayTeam: { abbrev: 'EDM', commonName: { default: 'Oilers' }, placeName: { default: 'Edmonton' } }, homeTeam: { abbrev: 'VAN', commonName: { default: 'Canucks' }, placeName: { default: 'Vancouver' } } },
+] })
 const sdk = {
-  networkFetch: async (url: string) => ({ ok: true, status: 200, text: async () => url.includes('lichess.org') ? dailyChess : rss }),
-  configRead: async () => stored,
-  configWrite: async (_name: string, data: any) => { stored = data },
+  networkFetch: async (url: string) => ({ ok: true, status: 200, text: async () => url.includes('lichess.org') ? dailyChess : url.includes('nhle.com') ? nhlNight : /wikipedia\.org|algolia|gdeltproject|statsapi|espn/.test(url) ? '{}' : rss }),
+  configRead: async (name: string) => stored[name] ?? null,
+  configWrite: async (name: string, data: any) => { stored[name] = data },
   openUrl: async (url: string) => { window.alert(`The shell would open:\n${url}`); return { ok: true as const } },
   setView: async (patch: any) => { page.value = Number(patch.page) || 0; return { ok: true as const } },
   lifecycle: () => ({
@@ -65,7 +77,6 @@ const sdk = {
 createApp({
   setup() {
     return () => h(Widget, {
-      placement: { context, size: { width, height, cols: 7, rows: 6 } },
       config: { view: { page: page.value } },
     })
   },

@@ -32,7 +32,7 @@ function sources(event: MouseEvent): void {
       </button>
     </header>
     <div v-if="items.length" class="compact-headlines">
-      <button v-for="item in items.slice(0, context === 'toolbar' ? 1 : 5)" :key="`${item.sourceId}:${item.id}`" type="button" @click="emit('open', item)">
+      <button v-for="item in items.slice(0, context === 'toolbar' ? 1 : 5)" :key="`${item.sourceId}:${item.id}`" type="button" data-gem-skin="compact-headline" @click="emit('open', item)">
         <span>{{ item.sourceTitle }}</span>
         <strong>{{ item.title }}</strong>
       </button>

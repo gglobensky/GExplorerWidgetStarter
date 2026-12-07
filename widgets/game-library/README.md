@@ -2,6 +2,27 @@
 
 Every PC game on this computer in one shop: Steam, Epic, GOG and the games you add. Each game gets one big box, with a sticker for each store it's in, and starts in one click. The plan is `claude/plan-2026-10-31-game-library.md` in the project; the shell side is `PhotinoVue1/GAME-LIBRARY-SHELL-ADDITIONS.md`.
 
+## What's new in 0.27.0 (2026-12-07)
+
+- The scan is a job (`scan-job.ts`, entry.ts `jobs.scan`), run in its worker (`scan-worker.ts` `run`). While the Game
+  Shop is off screen its card says where it is ("Looking in Epic", 2 of 7); Stop keeps what's found so far.
+- The shelves fill as the scan goes: after each store (Steam, Epic, GOG, Windows' installed programs, Xbox,
+  CurseForge), not once every store is read. The details' look-up waits for the whole scan.
+- A scan still running when the Game Shop comes back is followed, not started over.
+- Stocking the shelves (the box art, made on the page: `useGameArt.ts`) is a job too (`jobs.stock`, `StockCard.vue`:
+  37 of 210). Its Stop drops the pictures still to make; they're made when their boxes next show.
+- Where GEM Shell has no jobs in a worker, the scan runs on the page, the shelves filled the same way.
+
+## What's new in 0.26.0 (2026-12-06)
+
+- The scan runs off GEM Shell's page, in a worker of its own (`scan-worker.ts`, entry.ts `compute.scan`): opened for a
+  scan and ended after. Its folders are read through GEM Shell's `files` (the Game Shop's own Read capability, its
+  consent and audit unchanged); the manifests, Epic's catalog cache and CurseForge's instances are parsed there, the
+  page free meanwhile. Windows' installed programs are still asked on the page (GEM Shell's prompt) and handed over.
+  The Steam account (for the owned games) is found there too.
+- Where GEM Shell has no workers, or the worker can't answer (both busy, over GEM Shell's 60 s a call), the scan runs
+  on the page as before.
+
 ## What's new in 0.24.0 (2026-12-04)
 
 - The shop's look is a GEM Shell skin (library-ui 4.0.0): chosen on GEM Shell's Skins page and in Edit Layout, like
@@ -444,6 +465,8 @@ This replaces the 0.1.0 stub, which had mock data and the old messaging menus.
 | `stores/vdf.ts`, `steam.ts`, `epic.ts`, `gog.ts` | Read each store's files (pure, tested on trimmed copies of real files in `tests/fixtures`). |
 | `games.ts` | The game model (`GameItem`: the library's item plus its releases), merging stores into one box per game, Recently played. |
 | `scan.ts` | Runs every store through a small file port (`filePortFor(sdk)` is the real one; the tests use an in-memory one). |
+| `scan-worker.ts` | The scan in a worker (0.26.0): `scan(settings, apps)` and `steamId(settings)` over GEM Shell's `files`. |
+| `scan-job.ts`, `ScanCard.vue`, `StockCard.vue` | The scan's and the stocking's jobs (0.27.0): their messages, cells and cards. |
 | `launch.ts` | Starts a release, trying its ways to start in order; errors in plain words. |
 | `art-memory.ts` | The pictures remembered between starts (`configWrite('game-library-art')`): checked, trimmed, pure. |
 | `library-store.ts` | What the user keeps: their games, last played, preferred store (`configWrite('game-library')`). |

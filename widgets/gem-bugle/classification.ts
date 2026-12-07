@@ -45,15 +45,18 @@ function storyKey(item: BugleItem): string {
 }
 
 export function dedupeAndSort(items: BugleItem[], limit = 80): BugleItem[] {
-  const seen = new Set<string>()
-  return [...items]
+  // 0.5.0: the same story from two sources (a feed and GDELT) keeps the richer copy: with an excerpt, then a picture
+  const best = new Map<string, BugleItem>()
+  const richness = (item: BugleItem) => (item.summary ? 2 : 0) + (item.imageUrl ? 1 : 0)
+  for (const item of items) {
+    const key = storyKey(item)
+    if (!key) continue
+    const kept = best.get(key)
+    if (!kept || richness(item) > richness(kept) || (richness(item) === richness(kept) && (item.publishedAt ?? 0) > (kept.publishedAt ?? 0)))
+      best.set(key, item)
+  }
+  return [...best.values()]
     .sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0))
-    .filter(item => {
-      const key = storyKey(item)
-      if (!key || seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
     .slice(0, limit)
 }
 

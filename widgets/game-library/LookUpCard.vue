@@ -1,18 +1,26 @@
 <!--
   The look-up's card in GEM Shell's operations tray (entry.ts `jobs.lookup`, 0.14.0), shown while the Game Shop is off
   screen and still looking up its games' details. The host frames it (title, Open, Stop: Stop ends the job, and the
-  look-up stops after the games it's on). It reads the run's progress from the lifecycle's cells (online/lookup-job.ts).
+  look-up stops after the games it's on).
+  CHANGED (0.25.0): the look-up runs in its job's worker, one for the whole Game Shop: the card follows its progress
+  from the worker's messages (the copy that started it may not be the one whose cells it reads), from the cells first.
 -->
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import type { WidgetSdk } from 'gexplorer/widgets'
-import { LOOKUP_PROGRESS_CELL, timeLeft, type LookUpProgress } from './online/lookup-job'
+import { LOOKUP_JOB, LOOKUP_PROGRESS_CELL, timeLeft, type LookUpMessage, type LookUpProgress } from './online/lookup-job'
 
 const sdk = inject<WidgetSdk>('widgetSdk')
-const progress = sdk?.lifecycle?.().persistRef<LookUpProgress | null>(LOOKUP_PROGRESS_CELL, null, { transient: true })
-const done = computed(() => progress?.value?.done ?? 0)
-const total = computed(() => progress?.value?.total ?? 0)
-const force = computed(() => !!progress?.value?.force)
+const saved = sdk?.lifecycle?.().persistRef<LookUpProgress | null>(LOOKUP_PROGRESS_CELL, null, { transient: true })
+const progress = ref<LookUpProgress | null>(saved?.value ?? null)
+const off = sdk?.jobs?.().current(LOOKUP_JOB)?.worker?.onMessage(raw => {
+  const m = raw as LookUpMessage
+  if (m.t === 'progress') progress.value = m.total ? { done: m.done, total: m.total, force: m.force } : null
+})
+onBeforeUnmount(() => off?.())
+const done = computed(() => progress.value?.done ?? 0)
+const total = computed(() => progress.value?.total ?? 0)
+const force = computed(() => !!progress.value?.force)
 const percent = computed(() => total.value ? Math.min(100, (done.value / total.value) * 100) : 0)
 </script>
 

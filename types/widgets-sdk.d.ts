@@ -81,6 +81,15 @@ declare module 'gexplorer/widgets' {
          */
         geolocate?: () => Promise<GeoCity>
         /**
+         * 2026-12-07 (entry.ts `signIns` and `Network` declared): "Sign in with…" a site. Only right after the user's own
+         * click or key press in this widget: GEM Shell's box asks, then the user's own browser opens at the site, where
+         * they sign in; the site's token is kept as your widget's secret `name` (every copy of your widget), sent in
+         * your requests as any secret (`headers: { Authorization: { secret: name, format: 'Bearer {}' } }`), never seen
+         * by you. Signed in: `sdk.secrets().status(name)` says `kind: 'oauth'`, its scopes and expiry. Sign out:
+         * `sdk.secrets().delete(name)` (revoked at the site when you declared how). README "Signing in to a site".
+         */
+        signIn?: (name: string) => Promise<SignInResult>
+        /**
          * 2026-11-01 ('AppLinks' declared, with `links`): an installed app's links (steam://rungameid/620...).
          *   const r = await sdk.appLinks!().open('steam://rungameid/620')   // straight from a click or key press
          * open: only right after the user's own click or key press in this widget; only a link matching one of
@@ -446,6 +455,13 @@ declare module 'gexplorer/widgets' {
          * Same object on every call.
          */
         jobs?: () => WidgetJobs
+        /**
+         * NEW (GEM Shell 2026-12-06): your own computation off GEM Shell's page (README "Work off the page:
+         * workers"): workers running your entry.ts `compute` modules. Present when you declare `compute`; no
+         * capability. At most 2 live at once; a call answers within 60 s or the worker is ended (E_TIMEOUT).
+         * Workers end with your instance. Same object on every call.
+         */
+        workers?: () => WidgetWorkers
         /**
          * This instance's message boxes and snackbars (examples: WidgetUi below). The host titles
          * a box with the widget's name ("Local Player — Clear the queue?") and shows the name
@@ -1580,8 +1596,20 @@ declare module 'gexplorer/widgets' {
     export interface WidgetWeb {
         /** 2026-11-25: `key` (letters, digits, - _; 40 at most): the page kept under it while a job holds it comes back over `el`, as it is (see WidgetJob.hold). */
         surface(el: HTMLElement, opts: { url: string; version?: WebVersion; key?: string }): Promise<WebSurface | { ok: false; reason: WebReason; error?: string }>
-        /** userAdded only, right after the user's click or key press in your widget: the consent dialog for that domain. */
+        /**
+         * userAdded only, right after the user's click or key press in your widget: the consent dialog for that domain.
+         * CHANGED (GEM Shell 2026-12-06): asked for its site (news.bbc.co.uk → bbc.co.uk, as siteOf names it); `domain`
+         * in the answer is the site asked for.
+         */
         addDomain(domain: string): Promise<WebResult & { domain?: string }>
+        /**
+         * NEW (GEM Shell 2026-12-06; older shells: absent): the site an address belongs to, its registrable domain from
+         * the Public Suffix List (news.bbc.co.uk → bbc.co.uk, a.b.github.io → b.github.io), as GEM Shell asks about it
+         * (addDomain, the consent, a user-added page's domain). null: not a site a surface can show (not http(s), an IP
+         * address, a local name, a public suffix alone). No permission, no gesture; synchronous.
+         *   const site = web.siteOf(story.url)   // 'bbc.co.uk'
+         */
+        siteOf?(url: string): string | null
         /** 2026-11-24 (Encourage this creator): how many creators the user encourages (their pages unfiltered); 0 when unknown. Older shells: absent. */
         encouraged?(): Promise<number>
         /**
@@ -1804,6 +1832,13 @@ declare module 'gexplorer/widgets' {
          * absent.
          */
         set?(key: string, value: WidgetSettingValue): Promise<boolean>
+        /**
+         * NEW (GEM Shell 2026-12-06): opens your settings page (Settings ▸ Widgets ▸ yours) on `key`'s field: its
+         * Settings tab, the field scrolled into view, focused and marked briefly. Only right after the user's click or
+         * key press in your widget (false otherwise, or when `key` isn't one of your settings). Older shells: absent.
+         *   <button @click="sdk.settings!().open?.('dailyChess')">The settings</button>
+         */
+        open?(key?: string): Promise<boolean>
     }
 
     // ── FS types ───────────────────────────────────────────────────────────
@@ -3353,7 +3388,8 @@ declare module 'gexplorer/widgets' {
         /** Asks the user; resolves when they save or close it (or the widget leaves the screen). */
         prompt(opts: SecretPromptOptions): Promise<{ saved: boolean }>
         /** hint: the value's last 4 characters (none for values under 8 characters). */
-        status(name: string): Promise<{ set: boolean; hint?: string; hosts?: string[]; label?: string; updatedAt?: number; kind?: 'value' | 'client-credentials'; tokenHeld?: boolean }>
+        /** 2026-12-07: a sign-in (sdk.signIn) is kind 'oauth', with the scopes granted and when it expires (ms; none: not said). */
+        status(name: string): Promise<{ set: boolean; hint?: string; hosts?: string[]; label?: string; updatedAt?: number; kind?: 'value' | 'client-credentials' | 'oauth'; tokenHeld?: boolean; scopes?: string[]; expiresAt?: number }>
         delete(name: string): Promise<boolean>
     }
 
@@ -3380,6 +3416,28 @@ declare module 'gexplorer/widgets' {
         format?: 'jpeg' | 'png'
         /** 'cache' (default) or 'persistent'. */
         storage?: 'cache' | 'persistent'
+        /**
+         * GEM Shell 2026-12-07: find the picture's focus (`focus` in the result): the faces in it (the system's own face
+         * detection, on this computer: Windows'; Linux has none yet), else its busiest part (edges, skin tones, strong
+         * colours). Looked at once and kept with the image (a cached image asked again answers at once).
+         */
+        focus?: boolean
+    }
+
+    /**
+     * GEM Shell 2026-12-07: a picture's focus, in % of the picture from its left and top: the point to keep in view
+     * when it's shown cropped:
+     *   <img :src="image.url" :style="{ objectFit: 'cover', objectPosition: `${image.focus.x}% ${image.focus.y}%` }">
+     * (that keeps the point inside the box, at the same place in it). from: 'faces' (the centre of the faces found, the
+     * larger counting more; each face's box in faces, largest first) or 'detail' (no face found: its busiest part).
+     * Ask for the whole picture (one side, or fit 'contain') and let the page crop it: a 'cover' box is cut at the
+     * centre before the focus is found.
+     */
+    export type MediaImageFocus = {
+        x: number
+        y: number
+        from: 'faces' | 'detail'
+        faces: Array<{ x: number; y: number; width: number; height: number }>
     }
 
     export type MediaImage = {
@@ -3391,6 +3449,8 @@ declare module 'gexplorer/widgets' {
         height: number
         bytes: number
         storage: 'cache' | 'persistent'
+        /** GEM Shell 2026-12-07: asked with options.focus; absent from older shells or when the picture couldn't be read. */
+        focus?: MediaImageFocus
     }
 
     /**
@@ -3487,6 +3547,33 @@ declare module 'gexplorer/widgets' {
         /** A NOTICE file, verbatim. */
         notice?: string
     }
+
+    /**
+     * 2026-12-07: entry.ts `signIns`: name -> a site your widget signs in to (OAuth 2.0 authorization code with PKCE,
+     * GEM Shell's). At most 8. README "Signing in to a site".
+     */
+    export type WidgetSignInsDeclaration = { signIns?: Record<string, SignInDecl> }
+
+    export type SignInDecl = {
+        /** The site's name, as GEM Shell's question says it ("Lichess"). 60 characters at most. */
+        label: string
+        /** The site's authorize and token addresses: https, on `hosts`. */
+        authorize: string
+        token: string
+        /** Sign out revokes the token there: DELETE with it as a Bearer, or POST token=… (RFC 7009). None: only forgotten. */
+        revoke?: { url: string; method?: 'POST' | 'DELETE' }
+        /** Your public client id (registered with the site, or any unique name where the site takes unregistered clients). No client secret: a desktop app can't keep one. */
+        clientId: string
+        scopes?: string[]
+        /** What each scope lets you do, for GEM Shell's question ("play your games"). */
+        scopeLabels?: Record<string, string>
+        /** The only hosts the token is ever sent to. */
+        hosts: string[]
+    }
+
+    export type SignInResult =
+        | { ok: true }
+        | { ok: false; reason: 'no-gesture' | 'not-declared' | 'declined' | 'timeout' | 'cancelled' | 'busy' | 'failed'; error?: string }
 
     /** entry.ts fields about the widget and the work it uses. */
     export type WidgetCreditsDeclaration = {
@@ -3887,6 +3974,8 @@ declare module 'gexplorer/widgets' {
          * Called again: the options change. The job's end closes the page if your widget isn't showing it.
          */
         hold(page: WebSurface, opts?: { whenHidden?: 'audio' | 'pause' | 'video'; show?: string }): void
+        /** NEW (GEM Shell 2026-12-06): a worker of your sdk.workers(): kept until the job ends, then ended. */
+        hold(worker: WidgetWorker): void
         /**
          * The job needs the user (true) or no longer does (false): its card is marked and the
          * operations tray's flap wiggles until the tray is opened. A widget that is not on
@@ -3897,6 +3986,16 @@ declare module 'gexplorer/widgets' {
         checkpoint(state: unknown): void
         end(): void
         readonly alive: boolean
+        /**
+         * NEW (GEM Shell 2026-12-06): for a kind declaring `worker` (README "Jobs in a worker"), its worker: call()
+         * another of the module's functions while run(job) goes on (60 s per call), onMessage() for what run sends
+         * with job.post(). null for other kinds.
+         */
+        readonly worker: {
+            readonly alive: boolean
+            call<T = unknown>(fn: string, ...args: unknown[]): Promise<T>
+            onMessage(fn: (message: unknown) => void): () => void
+        } | null
     }
     /** An interrupted job handed back by jobs().whenPending(). */
     export interface WidgetPendingJob {
@@ -3914,9 +4013,35 @@ declare module 'gexplorer/widgets' {
         /** Forgets it. */
         discard(): void
     }
+    /** NEW (GEM Shell 2026-12-06): sdk.workers(). */
+    export interface WidgetWorkers {
+        /**
+         * A new worker running your module <name> (entry.ts `compute`). Throws (with `code`) E_NO_WORKER (not
+         * declared), E_LIMIT (2 already live: terminate() one), E_UNAVAILABLE (a GEM Shell without workers).
+         */
+        open(name: string): WidgetWorker
+        /** The modules you declared. */
+        names(): string[]
+    }
+
+    /** NEW (GEM Shell 2026-12-06): one worker (sdk.workers().open). */
+    export interface WidgetWorker {
+        readonly name: string
+        /** false once ended: terminate(), a call over 60 s, a crash, a module that didn't start. */
+        readonly alive: boolean
+        /**
+         * Runs your module's exported function <fn> with <args> (copied by structured clone, as postMessage does)
+         * and resolves with what it returns (or awaits). A throw rejects with its message (and its `code`). Rejects
+         * with `code` E_TIMEOUT (over 60 s: the worker is ended), E_ENDED, E_CRASHED, E_START, E_NO_FUNCTION, E_CLONE.
+         */
+        call<T = unknown>(fn: string, ...args: unknown[]): Promise<T>
+        /** Ends it: the calls waiting on it reject with E_ENDED. */
+        terminate(): void
+    }
+
     export interface WidgetJobs {
         /** Starts a job of a declared kind, or returns this instance's running one. <params>: what it is (plain data, at most 16 KB), kept for its recovery. */
-        ensure(kind: string, opts: { title: string; params?: unknown }): WidgetJob
+        ensure(kind: string, opts: { title: string; params?: unknown; state?: unknown }): WidgetJob
         /** This instance's running job of <kind>, or null. */
         current(kind: string): WidgetJob | null
         /**
@@ -4382,6 +4507,14 @@ declare module 'gexplorer/widgets' {
             parent?: WidgetPopoverHandle | null
             /** GEM Shell 2026-10-31: the frame's look. Ignored for 'center'. */
             style?: WidgetPopoverStyle
+            /**
+             * GEM Shell 2026-12-07: slots of your own skin (your <style skin>'s @slot names) the frame wears, so a picture
+             * or a panel opened large keeps your look on any skin: frame (the 'center' dialog, or the popover beside its
+             * anchor; it wins over style), title ('center': the title bar, your widget's name in its colour). A 'center'
+             * dialog wears your skin's colours (--my-*) and rules whole either way; GEM Shell's ✕ stays GEM Shell's.
+             *   ui.openPopover({ anchor, component, placement: 'center', skin: { frame: 'viewer', title: 'viewer-title' } })
+             */
+            skin?: { frame?: string; title?: string }
             /**
              * GEM Shell 2026-10-31: a hover submenu (child levels only). Opening it needs no fresh click while the
              * pointer is over your open popover; it closes by itself once the pointer has been off it, its children

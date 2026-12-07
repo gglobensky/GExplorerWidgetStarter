@@ -304,6 +304,44 @@ try {
 - The user is asked first (the shell's consent dialog); errors carry a `code`: `no-gesture`, `declined`, `os-off`,
   `unavailable`, `timeout`, `error`.
 
+## Signing in to a site (`signIns`, GEM Shell 2026-12-07)
+
+"Sign in with Lichess": the user signs in **on the site, in their own browser**, and GEM Shell keeps the key the site
+gives. Your widget never sees it: you name it in your requests, as any secret.
+
+```ts
+// entry.ts (and `Network`)
+signIns: {
+  lichess: {
+    label: 'Lichess',
+    authorize: 'https://lichess.org/oauth',
+    token: 'https://lichess.org/api/token',
+    revoke: { url: 'https://lichess.org/api/token', method: 'DELETE' },
+    clientId: 'gem-bugle',                      // public: no client secret
+    scopes: ['board:play'],
+    scopeLabels: { 'board:play': 'play your games' },
+    hosts: ['lichess.org'],
+  },
+},
+```
+
+```ts
+const r = await sdk.signIn!('lichess')          // after a click in your widget
+if (!r.ok && r.reason !== 'declined') show(r.error)
+const me = await sdk.networkFetch!('https://lichess.org/api/account', { headers: { Authorization: { secret: 'lichess', format: 'Bearer {}' } } })
+await sdk.secrets!().delete('lichess')          // sign out (revoked at the site when declared)
+```
+
+- **How:** OAuth 2.0's authorization code flow with PKCE, as desktop apps do it (RFC 8252). GEM Shell's box asks
+  first ("… would like to sign in to Lichess, to play your games"), then the system browser opens at the site; the site
+  sends the browser back to GEM Shell, which trades the code for the token. 5 minutes, one at a time.
+- **Declared, never made up at run time:** the addresses are https on your `hosts`; the token goes to those hosts only.
+- **One sign-in for every copy of your widget**, like secrets. The user sees it in Settings ▸ Privacy, and can sign
+  out there.
+- **Refresh tokens:** when the site gives them, GEM Shell refreshes the token before it expires. Otherwise a request
+  after the expiry is refused (`E_SECRET_TOKEN`): offer to sign in again. A 401 from the site: the user revoked it.
+- `sdk.secrets().status(name)`: `{ set, kind: 'oauth', scopes, expiresAt? }`.
+
 ## The installed programs (`Apps`)
 
 Declare `Apps` (GEM Shell, 2026-11-01) to read the list of programs installed on this computer, and to start a
@@ -515,6 +553,8 @@ else {
 }
 // A site the user picked (userAdded), from their click or key press:
 const r = await web.addDomain('lefigaro.fr')   // { ok, domain } | { ok: false, reason }
+// The site a page belongs to (GEM Shell 2026-12-06), as GEM Shell asks about it:
+web.siteOf?.('https://news.bbc.co.uk/sport')   // 'bbc.co.uk' (null: an IP, a local name, a public suffix alone)
 ```
 
 - **One consent per domain**, its subdomains included ("Let Bugle show pages from lemonde.fr?"). Declared domains are
@@ -522,9 +562,12 @@ const r = await web.addDomain('lefigaro.fr')   // { ok, domain } | { ok: false, 
   domain the user adds is asked by `addDomain`, only right after their own click or key press in your widget
   (`no-gesture` otherwise, in the security log). The user sees and removes them in Settings ▸ Security ▸ Permissions.
 - **Never these domains:** IP addresses, `localhost`, local-network names (`.local`, `.lan`, `.home.arpa`, a single
-  name…) and public suffixes alone (`co.uk`, `github.io`…). Nothing on the user's computer or local network loads in a
-  surface, even from an allowed page. Write domains without scheme, port or path (`lemonde.fr`, not
+  name…) and public suffixes alone (`co.uk`, `github.io`…: GEM Shell carries the Public Suffix List). Nothing on the
+  user's computer or local network loads in a surface, even from an allowed page. Write domains without scheme, port or path (`lemonde.fr`, not
   `https://lemonde.fr/`); `www.` isn't needed (subdomains are covered).
+- **A site is its registrable domain** (GEM Shell 2026-12-06): a page the user opens on `news.bbc.co.uk` is asked as
+  `bbc.co.uk`, and `addDomain('news.bbc.co.uk')` asks for `bbc.co.uk` (the answer's `domain`). `web.siteOf(url)` names
+  it the same way, so ask it rather than cutting the host yourself.
 - **The page stays on your domains.** When it goes elsewhere (a partner's link, a sign-in at accounts.google.com),
   GEM Shell's bar asks the user above the page: "This page went to <site>" · Continue here (☐ Remember for this
   widget) · Open in browser. Your widget can't answer it, and `load()` can't go to a site the user only continued to.
@@ -707,6 +750,90 @@ Anything else in a data cell is left out when the widget is put away, and the us
 state can't be kept, so it will start without it." GEM Shell warns in the console as soon as such a cell is created
 (`[lifecycle] the cell "…" holds …`), with the fix. Example: `widgets/monitor/live.ts`.
 
+## Work off the page: workers (GEM Shell 2026-12-06)
+
+Your code runs on GEM Shell's page, the one thread every widget and the shell's own UI share: a search, a parse or a
+match that takes seconds freezes everything for those seconds, even in a job (awaiting doesn't help). Put that work in
+a **worker module** and run it with `sdk.workers()`: it computes in a Web Worker while the page stays responsive.
+
+```ts
+// chess-worker.ts: plain exported functions (may be async); the packages it imports are bundled in
+import { engineMove } from './chess-play.ts'
+export function bestMove(fen: string, level: number) { return engineMove(fen, level)?.uci ?? null }
+
+// entry.ts
+import engine from './chess-worker.ts?gem-worker'     // the build bundles the module into a string in index.js
+export default { /* … */, compute: { engine } }
+
+// the widget
+const w = sdk.workers!().open('engine')                // E_LIMIT past 2 live workers
+const uci = await w.call<string | null>('bestMove', fen, 3)
+onBeforeUnmount(() => w.terminate())                   // (also ended when your instance is removed)
+```
+
+- **What a worker can do:** compute, and answer its widget. No DOM, no SDK, no storage: GEM Shell removes `fetch`,
+  `XMLHttpRequest`, `WebSocket`, `importScripts`, IndexedDB, Cache Storage… before your code runs, and its CSP allows
+  no connection. Importing `vue` or `gexplorer/widgets` in a worker module stops the build.
+- **Network:** `import { net } from 'gexplorer/worker'`; `await net.fetch(url, options)` has `sdk.networkFetch`'s
+  shape and goes through GEM Shell as your widget's own request (your `Network` capability: its consent, `{ secret }`
+  headers, the backend's checks). Without the capability it rejects with `E_NO_NETWORK`.
+- **Calls:** arguments and results are copied (structured clone: plain data, arrays, Maps, typed arrays; no
+  functions). A throw rejects the call with its message and `code`. A call that takes over **60 s** ends the worker
+  (`E_TIMEOUT`, every waiting call rejects): open it again to go on.
+- **Your bundle:** the worker's code is inside `index.js`, so it is covered by your widget's identity and its
+  packaging check; the build says how big it is and which packages it carries (credit them if only the worker uses
+  them). Without a GEM Shell that has workers (the preview, an older shell), `sdk.workers` is absent: keep a path
+  that runs on the page, or a message. Example: `widgets/gem-bugle/chess-worker.ts`.
+
+### Jobs in a worker
+
+A job (`sdk.jobs()`) is how long work lives (past your widget's unmounting, with a card, Stop and recovery); a worker
+is where it runs. A job kind can have both: declare `worker` and its work runs in that module's `run(job)`, off the
+page, while everything a job has stays GEM Shell's.
+
+```ts
+// scan-worker.ts
+import { net, type WorkerJob } from 'gexplorer/worker'
+export async function run(job: WorkerJob<{ folder: string }, { done: number }>) {
+    let done = job.state?.done ?? 0                      // resumed after a crash: where it got to
+    for (const title of titles.slice(done)) {
+        if (job.stopped) return                          // Stop in its card (the worker ends 2 s later)
+        await match(title, net)
+        job.progress(++done, titles.length)
+        job.checkpoint({ done })                          // kinds with recovery
+        job.post({ matched: title })                      // to the widget, when it's on screen
+    }
+}                                                        // returning ends the job; a throw marks it failed
+
+// entry.ts
+import scan from './scan-worker.ts?gem-worker'
+export default { /* … */, compute: { scan }, jobs: { scan: { card: ScanCard, recovery: 'ask', worker: 'scan' } } }
+
+// the widget
+const job = sdk.jobs!().ensure('scan', { title: 'Scanning games', params: { folder } })
+const off = job.worker!.onMessage(m => { /* … */ })     // or job.worker.call('status')
+sdk.jobs!().whenPending('scan', p => p.resume())         // resumed with its saved state (job.state)
+```
+
+- `job` in the worker: `params`, `state`, `title`, `stopped` / `onStop`, `paused` / `pausable(fn)`, `checkpoint`,
+  `update({ title })`, `progress(done, total, label?)`, `attention(on)`, `post(message)`, `end()`.
+- What ends the job (its card's Stop, `end()`, your widget removed, GEM Shell closing) stops the worker: `job.stopped`
+  turns true, and the worker is ended 2 s later.
+- `job.hold(worker)` keeps one of your `sdk.workers()` running until a job ends (instead of ending it on unmount).
+- **Your documents:** `import { store } from 'gexplorer/worker'`; `store.read(name)` / `store.write(name, data)` are
+  your `sdk.configRead` / `configWrite`. A job's worker saves what it found even with no copy of your widget on
+  screen. Have one writer at a time: while the job runs, send your widget's own changes to it
+  (`job.worker.call('patch', …)`) instead of writing the same document beside it.
+- **The user's files** (GEM Shell 2026-12-06): `import { files } from 'gexplorer/worker'`; `files.list(path, { exts })`
+  (a folder's entries, read whole), `files.readText(path)`, `files.stat(path)`, `files.expand('%PROGRAMDATA%\\Epic')`
+  and `files.mediaInfo(paths)` are your widget's own `openListing`, `fsReadText`, `fsValidate`, `expandPath` and
+  `mediaInfo`: what your widget may read (its Read capability; Media for `mediaInfo`), nothing more. A scan of the
+  folders the user picked runs whole in the worker. Reading only: anything that writes or picks wants the user's
+  click, in your widget.
+- **One per widget** (`jobs: { scan: { …, scope: 'widget' } }`): one running job of the kind for every copy of your
+  widget (placed in two hub tabs, a grid and a sidebar): `ensure()` and `current()` from any copy find it. Right for
+  work on documents every copy shares (a library's details). Default `'owner'`: one per copy.
+
 ## Settings
 
 Declare fields in `entry.ts` (GEM Shell, 2026-10-30): GEM Shell draws them on your widget's page in Settings (its
@@ -741,6 +868,9 @@ const off = settings?.onAction('rebuild', async () => { /* the page's button */ 
 - You never draw on the Settings page: it is GEM Shell's, so people can trust it.
 - The user's changes are a draft until they press Save (2026-10-30): `onChange` fires once per Save (`key` is the
   field when one changed, `null` when several did). Action buttons run at once.
+- **From your own UI** (a menu, a "Turn it on" button): `settings.set(key, value)` changes one (2026-11-22), and
+  `settings.open(key)` (2026-12-06) takes the user to your settings page on that field (its tab shown, the field
+  scrolled to, focused, marked briefly). `open` only works right after the user's click or key press in your widget.
 
 ## The OS (`sdk.platform()`)
 
@@ -1183,9 +1313,13 @@ panel { border-image: url(skin-assets/panel.png) 25% fill / 8px; }   /* a frame 
 
 - **A state is drawn over the normal one, as in CSS**: it changes what it sets. `background-image` in a state is its
   picture and layers both (`none`: gone), `box-shadow: none` takes the shadows away, `filter` in a state is its own.
-- **Per state**: `background-image`, `background-color`, `border-image`, `border`, `border-<side>`, `border-width`,
-  `border-style`, `border-color` (one, or four), `border-radius` (its whole syntax) and `border-<corner>-radius`,
-  `box-shadow`, `filter` (`brightness()`, `blur()`, `drop-shadow(0 0 <size>px <colour>)`), `outline`,
+- **Per state**: `background-image`, `background-color`, `border-image`, `border`, `border-<side>`, `border-<side>-width`,
+  `border-<side>-color` (2026-12-07: in a state, the sides it doesn't set keep the normal state's), `border-width`,
+  `border-style` (one, or one a side, and `border-<side>-style`: 2026-12-07), `border-color` (one, or four),
+  `border-radius` (its whole syntax) and `border-<corner>-radius`, `box-shadow`, `filter` (`brightness()`, `blur()`,
+  `drop-shadow(0 0 <size>px <colour>)`, and since 2026-12-07 the paper filters `sepia()`, `grayscale()`, `contrast()`,
+  `saturate()`, in %: a filter acts on the whole slot, its text too, so tag a picture to tint only it), `outline`
+  (`solid`, `double`, `dashed` or `dotted`; `outline-offset` -16 to 8 px: inside the edge when negative),
   `outline-offset`, `opacity`, `scale`, `translate`.
 - **The slot's own (its normal state)**: `background-size`, `background-repeat`, `background-position`, `transition`
   (one for all, or one per property), `transform-origin`, `perspective`, `transform-style`, `backface-visibility`,
@@ -1244,7 +1378,8 @@ gem-field::placeholder { color: theme(muted); }
 ```
 
 - **Text, per state**: `color`, `font-family`, `font-weight` (100-900), `font-style`, `letter-spacing` (-2 to 12 px),
-  `text-transform`, `font-variant-caps`, `font-variant-numeric`, `text-decoration`, `-webkit-text-stroke` (0-2 px),
+  `text-transform`, `font-variant-caps`, `font-variant-numeric`, `text-decoration` (`underline`, `line-through`, both,
+  or `none`; GEM Shell 2026-12-07: line-through), `-webkit-text-stroke` (0-2 px),
   `text-shadow`, `caret-color`, `::placeholder { color }`, `-gem-condense` (50-100 %), `-gem-text-size` (70-150 %).
 - **Reuse the theme's fonts for most text**; a skin's own font is for what is its character (a nixie digit).
 - **`font-size`, `font` and `line-height` stay yours.** `-gem-text-size` works where your CSS lets it: multiply your
@@ -1263,6 +1398,9 @@ gem-field::placeholder { color: theme(muted); }
 - **Fonts need a licence**: `-gem-license` (with `-gem-license-url`, `-gem-copyright`), else what the font declares
   (SIL OFL, Apache 2.0, Ubuntu, CC0, MIT recognised), else a text beside it (`<name>.LICENSE.txt`, `LICENSE.txt`,
   `OFL.txt`). A font that forbids embedding stops the build.
+- **A family's faces** (GEM Shell 2026-12-07): several `@font-face` with the same `font-family`, told apart by
+  `font-style` (an italic) or `font-weight`, are one family: `font-family: "Newsreader"` on a slot gives its text the
+  roman and its italics the italic face. Each face counts in the 4 fonts.
 
 #### Your own states, hiding, sizes and places
 
@@ -1290,7 +1428,7 @@ label:paused { display: none; }                 /* hidden in that state */
 
 - **Your states**: declared on a slot with `@slot … states(…)`, or with `data-gem-skin-states` (written as is) on
   an element around slots. `:data-gem-state` (bound) holds the ones it's in now, separated by spaces ("rain night":
-  two at once). 16 an element (was 8), 16 a widget, never a built-in state's name. A label names it on the Skins page.
+  two at once). 16 an element (was 8), 24 a widget (16 until GEM Shell 2026-12-07), never a built-in state's name. A label names it on the Skins page.
 - **The order** (later wins): Normal, `:selected`, `:checked`, your states, `:hover`, `:active`, `:focus-visible`,
   `:disabled`.
 - **`display: none`** hides a slot, **`display: revert`** shows it again: in Normal, `:selected`, `:checked` and your
@@ -1399,7 +1537,12 @@ knob { rotate: from(volume, -135deg, 135deg); }
 - **The limits are GEM Shell's**, in `tools/skin-limits.json` (a copy of GEM Shell's
   `GExplorer/Defaults/skin-limits.json`: bring it over with the typings). Borders 0-8 px, corners 0-256 px or 0-50 %,
   4 shadows, 4 layers, move ±8 px, blur 0-8 px, transition 0-400 ms, brightness 50-150 %, opacity 30-100 %, scale
-  95-105 %, outline 1-4 px, glow 1-16 px, gradients of 2-8 stops, a layer's tile 1-1024 px.
+  95-105 %, outline 1-4 px (offset -16 to 8), glow 1-16 px, gradients of 2-8 stops, a layer's tile 1-1024 px; sepia and
+  grayscale 0-100 %, contrast 50-150 %, saturate 0-200 %.
+- **Skin files** (`skins/<name>.skin.css`, the same language, each built into a `.gemskin` beside it): a skin replaces
+  the default skin's look slot by slot. **`@base default;`** at the top (2026-12-07) builds it over the default instead:
+  the widget's `<style skin>` blocks first, then the file's rules, merged field by field per state, the default's fonts,
+  pictures and keyframes kept (and nameable). Write only what changes.
 - **No block anywhere**: no default skin; your widget looks as its scoped CSS draws it. A default skin needs a slot or
   a variant.
 - **Watch mode** rebuilds when a block or a picture in `skin-assets/` changes.
@@ -1507,6 +1650,28 @@ storage: {
 
 The user can't resize these (your logic may count on them), only see them and clear your cache: expect a cached
 URL to stop working, and make the image again.
+
+### A picture's focus (cropping around faces)
+
+A picture shown cropped (`object-fit: cover`) is cut at its centre by default, and a face near an edge is lost. Ask
+GEM Shell for the picture's **focus** and keep it in view (GEM Shell 2026-12-07):
+
+```ts
+const image = await sdk.mediaImageCreate!({ type: 'url', url }, { width: 640, focus: true })
+// image.focus: { x, y, from: 'faces' | 'detail', faces: [{ x, y, width, height }] }   (all in % of the picture)
+```
+
+```vue
+<img :src="image.url" :style="{ objectFit: 'cover', objectPosition: image.focus ? `${image.focus.x}% ${image.focus.y}%` : undefined }">
+```
+
+- `from: 'faces'`: the faces found by the system's own face detection, on this computer (Windows' built-in detector;
+  none yet on Linux), the larger counting more; each face's box comes in `faces`, largest first.
+- `from: 'detail'`: no face found: the picture's busiest part (edges, skin tones, strong colours).
+- Looked at once and kept with the image: a cached image asked again answers at once. Absent when the picture
+  couldn't be read, and on older shells (the centre then, as before).
+- Ask for the **whole** picture (one side, or `fit: 'contain'`) and let your page crop it: with `fit: 'cover'` and both
+  sides, GEM Shell has already cut it at the centre.
 
 ## Shared libraries (a suite of widgets)
 
@@ -1669,6 +1834,16 @@ has been off it, its children and its parent for a moment; opening it again on i
 `borderColor` (CSS colours or theme variables), `borderWidth` (0–3), `radius` (0–16), `shadow`
 (`'none' | 'small' | 'normal' | 'large'`), `padding` (0–16). Size, position, stacking and the close
 rules stay GEM Shell's; a `'center'` panel keeps GEM Shell's frame and title (your widget's name).
+
+**Your skin on the frame** (GEM Shell 2026-12-07). A popover's content already wears your skin and colours; a
+`'center'` dialog now wears them whole (its frame and title bar too). Name slots of your own skin for the frame to
+wear: `skin: { frame, title }` (`frame`: the dialog, or the popover beside its anchor, over `style`; `title`: the
+`'center'` title bar, your widget's name in its colour). Declare them with `@slot` like any other: the build counts a
+slot named there as tagged. Write the names as is (string literals), as in a template. GEM Shell's ✕ stays its own.
+
+```ts
+ui.openPopover({ anchor, component: PictureViewer, placement: 'center', skin: { frame: 'viewer', title: 'viewer-title' } })
+```
 
 **Drag ghosts.** A drag that leaves your box can't show your own ghost element (clipped, or refused
 in `<body>`). Ask GEM Shell for one at the start of the drag, while the user holds the button they

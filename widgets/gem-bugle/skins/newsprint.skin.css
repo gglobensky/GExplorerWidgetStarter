@@ -1,0 +1,151 @@
+/* Skin: Newsprint
+   Author: GEM
+
+   A real newspaper, whatever the theme: cream newsprint and black ink on a dark wooden desk. Its colours are its own
+   (the default skin takes them from the theme); the games keep their meaning colours. Built over the default skin
+   (@base default): only what changes is written here, the fonts and the rest are the default's. */
+
+@base default;
+
+
+:root {
+    --my-paper: #f1ead7;
+    --my-tone: #f1ead7;
+    --my-ink: #1d1a16;
+    --my-rule: #2c2822;
+    --my-desk: #231c16;
+    --my-wood: #6b4a2c;
+    --my-accent: #8e2b1d;
+    --my-alarm: #9a2e1e;
+}
+
+/* The desk: dark walnut (a tile drawn for this skin: skin-assets/newsprint-wood.jpg), and a dried coffee ring on its
+   left, under the paper when it's open, seen beside the closed paper; the page arrows and the page's name in cream */
+bugle {
+    background-color: var(--my-desk);
+    background-image: url(skin-assets/newsprint-wood.jpg);
+    background-size: 512px 512px;
+    background-repeat: repeat;
+    border: 1px solid #000000;
+    border-radius: 8px;
+    color: var(--my-paper);
+    font-family: "Newsreader";
+}
+bugle::after {
+    content: "";
+    top: 50%; right: auto; bottom: auto; left: 5%; width: 156px; height: 156px;
+    background-image: url(skin-assets/newsprint-coffee.png);
+    z-index: -1;
+}
+/* In a sidebar or the toolbar: the paper itself */
+bugle:compact {
+    background-color: var(--my-paper);
+    background-image: radial-gradient(circle at 30% 40%, #00000010 0 0.8px, transparent 1.2px) 0 0 / 13px 17px;
+    color: var(--my-ink);
+}
+bugle:compact::after { content: none; }
+
+/* Newsprint: specks of ink in the pulp, the edges gone a little yellow, lying flat on the desk */
+page {
+    background-color: var(--my-paper);
+    background-image:
+        radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, #a8874a2e 100%),
+        radial-gradient(circle at 30% 40%, #00000012 0 0.8px, transparent 1.2px) 0 0 / 13px 17px;
+    border-radius: 3px;
+    box-shadow: 0 1px 2px #00000066, 0 10px 22px -8px #000000a6;
+    color: var(--my-ink);
+}
+page:left {
+    border-radius: 3px 0 0 3px;
+    background-image:
+        linear-gradient(to left, #0000002e, transparent 26px),
+        radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, #a8874a2e 100%),
+        radial-gradient(circle at 30% 40%, #00000012 0 0.8px, transparent 1.2px) 0 0 / 13px 17px;
+}
+/* The paper handled: a faint thumb smudge, the tone a little uneven, a grey smear of ink;
+   placed apart on a left and a right page, so two pages never match */
+page::before {
+    content: "";
+    inset: 0;
+    z-index: -1;
+    background-image:
+        radial-gradient(ellipse 9% 5% at 84% 88%, #3b2f2214, transparent),
+        radial-gradient(ellipse 38% 30% at 22% 30%, #a0804614, transparent),
+        radial-gradient(ellipse 14% 2% at 30% 12%, #2a221a0c, transparent);
+}
+page:left::before {
+    background-image:
+        radial-gradient(ellipse 9% 5% at 16% 86%, #3b2f2214, transparent),
+        radial-gradient(ellipse 36% 28% at 74% 62%, #a0804614, transparent),
+        radial-gradient(ellipse 12% 2% at 66% 92%, #2a221a0c, transparent);
+}
+page:right {
+    border-radius: 0 3px 3px 0;
+    background-image:
+        linear-gradient(to right, #0000002e, transparent 26px),
+        radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, #a8874a2e 100%),
+        radial-gradient(circle at 30% 40%, #00000012 0 0.8px, transparent 1.2px) 0 0 / 13px 17px;
+}
+
+/* The photos printed on newsprint: a warmer, flatter cast than the default's (12 % sepia, hard to see) */
+story-photo { filter: sepia(38%) contrast(92%) saturate(85%); }
+
+/* The masthead: a heavier double rule; the nameplate in blackletter, pure black */
+masthead { border-bottom: 5px double var(--my-ink); }
+nameplate { color: #000000; font-family: "UnifrakturMaguntia"; font-weight: 400; }
+nameplate:printing { animation: breathe 1100ms ease-in-out infinite alternate; }
+ear { border: 1px solid var(--my-ink); font-family: theme(font); }
+ear:hover { -gem-tint: mix(var(--my-ink) 6%, transparent); }
+
+link { font-family: theme(font); text-decoration: underline; }
+link:disabled { opacity: 55%; }
+page-arrow:disabled { opacity: 30%; }
+
+/* Furniture in ink: desk headings under a thick and thin rule, grey kickers */
+kicker { color: #5b5349; font-family: theme(font); letter-spacing: 1px; text-transform: uppercase; }
+section-head { border-bottom: 3px double var(--my-ink); font-variant-caps: small-caps; letter-spacing: 1px; }
+notice {
+    background-color: mix(var(--my-paper) 88%, var(--my-alarm));
+    border: 1px solid var(--my-alarm);
+    font-family: theme(font);
+}
+
+story { border-bottom: 1px solid mix(var(--my-ink) 35%, transparent); }
+story:hover { -gem-tint: mix(var(--my-ink) 5%, transparent); }
+story:read { color: mix(var(--my-ink) 62%, var(--my-paper)); }
+story:inked { animation: ink-in 1200ms ease-out; }
+headline { border-bottom: 1px solid mix(var(--my-ink) 30%, transparent); }
+headline:hover { -gem-tint: mix(var(--my-ink) 6%, transparent); }
+headline:read { color: mix(var(--my-ink) 62%, var(--my-paper)); }
+headline:inked { animation: ink-in 1200ms ease-out; }
+story-picture:loading, story-picture:failed {
+    background-color: mix(var(--my-ink) 5%, transparent);
+    border: 1px dashed mix(var(--my-ink) 45%, transparent);
+}
+compact-headline { border-bottom: 1px solid mix(var(--my-ink) 30%, transparent); }
+compact-headline:hover { -gem-tint: mix(var(--my-ink) 5%, transparent); }
+
+/* The inside page: the Bright Side boxed in ink with a fine inner rule */
+bright-side { border: 2px solid var(--my-ink); outline: 1px solid var(--my-ink); outline-offset: -5px; }
+wiki-box { border-top: 3px double var(--my-ink); }
+
+/* The story read in the Bugle */
+reader-bar {
+    background-color: var(--my-paper);
+    border-radius: 3px;
+    box-shadow: 0 1px 3px #00000066;
+    color: var(--my-ink);
+}
+reader-frame { background-color: var(--my-paper); border-radius: 3px; }
+
+/* A picture opened large: on a sheet of newsprint, its title under a double rule of ink */
+viewer {
+    background-color: var(--my-paper);
+    background-image: radial-gradient(circle at 30% 40%, #00000012 0 0.8px, transparent 1.2px) 0 0 / 13px 17px;
+    border: 1px solid var(--my-ink);
+    border-radius: 3px;
+    box-shadow: 0 2px 4px #00000066, 0 24px 60px -12px #000000bf;
+    color: var(--my-ink);
+    font-family: "Newsreader";
+}
+viewer-title { border-bottom: 3px double var(--my-ink); font-family: "Newsreader"; }

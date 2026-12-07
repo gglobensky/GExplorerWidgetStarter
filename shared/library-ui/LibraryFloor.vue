@@ -497,9 +497,12 @@ defineExpose({ jumpTo })
 @slot unit-post "Department sides";
 @slot unit-back "Department back";
 @slot set-sign "Set signs";
-@slot case "Boxes" states(bigbox "PC big boxes", video "Video cases");
+@slot case "Boxes" states(bigbox "PC big boxes", video "Video cases", out "Pulled out");
 @slot case-spine "Box spines";
 @slot case-edge "Box tops";
+/* 4.5.0 (Guillaume: the angle from the skin): the box as it stands (its turn), and the staff's pick card on it */
+@slot case-box "Boxes on the shelf";
+@slot case-pick "Staff picks";
 @slot store-page "Store page" controls(own);
 @slot picker "Lists" controls(own);
 @slot search "Search box" controls(own);
@@ -549,6 +552,10 @@ case-spine { background-color: #15191d; background-image: linear-gradient(90deg,
 case-spine:bigbox { background-color: #6b4f2e; background-image: linear-gradient(90deg, #00000055, #ffffff14 50%, #00000055); color: #f1e6d2; }
 case-edge { background-color: #101418; background-image: linear-gradient(#ffffff14, #00000044); }
 case-edge:bigbox { background-color: #5e4528; }
+/* 4.5.0: turned on the shelf (Motion ▸ Turn ▸ Swing on the Skins page), face-on when pointed at, focused or open */
+case-box { rotate: y 14deg; transition: rotate 220ms cubic-bezier(.2, .7, .2, 1); }
+case-box:hover { rotate: y 0deg; }
+case-box:out { rotate: y 0deg; }
 
 /* The ⚙ menu's choices (a look, a view): cards, the chosen one in the accent */
 choice { background-color: #ffffff06; border: 1px solid #ffffff16; border-radius: 7px; color: var(--my-text); }

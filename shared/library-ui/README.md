@@ -99,6 +99,14 @@ All of them are generic over your item type (`<script setup generic="T extends L
 
 ## History
 
+- **4.5.0 (2026-12-06):** the box's angle on the shelf is the skin's (Guillaume). The box is a skin slot, `case-box`
+  ("Boxes on the shelf"): the default skin turns it 14° (`rotate: y 14deg`), and a skin sets any angle (Skins page:
+  Motion ▸ Turn ▸ Swing), face-on when pointed at (`:hover`, with its button) or in the case's new state `out`
+  (selected, or focused from the keyboard). `--glu-case-turn` is gone; the flight off the shelf reads the box's
+  angle as the skin draws it (`turnOfRotate`), so a taken box starts from the angle it shows. The staff-pick card is a
+  slot too, `case-pick` ("Staff picks"): a skin restyles or hides it.
+- **4.4.2 (2026-12-06):** the staff-pick card sits on the box, just in front of its face (it was beside it, flat, and
+  the box turned 14° on the shelf came through it): it turns with the box and slides out with it when pointed at.
 - **4.4.1 (2026-12-04):** the store page's box turns over more slowly (1.1 s, was 0.62 s), so its spine shows as it
   turns. The aisle's wheel scrolls a rack at a time (GEM Shell's useScrollHints: a snapping scroller moves to its next
   snap stop; it was snapped back short of it).

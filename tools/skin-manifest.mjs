@@ -99,7 +99,7 @@ const STATES = 'data-gem-skin-states'   // NEW (G3)
 const KNOWN = new Set([SLOT, FRAME, SIZE, SLICE, LABEL, VARIANT, OPTION, VARIANT_LABEL, LAYER, DECOR, KIND, STATES])
 /** NEW (G3): the built-in states (a widget's own never takes one's name); how many an element and a widget declare. */
 const BUILT_IN_STATES = ['base', 'hover', 'active', 'disabled', 'focus', 'selected', 'checked', 'changed', 'arrived', 'leaving']   // CHANGED (2026-11-30, F3): changed (a built-in moment); (2026-12-02) arrived, leaving
-const MAX_ELEMENT_STATES = 16, MAX_WIDGET_STATES = 16   // CHANGED (2026-12-01): 16 an element (was 8: Weather's sky has 9 scenes)
+const MAX_ELEMENT_STATES = 16, MAX_WIDGET_STATES = 24   // CHANGED (2026-12-01): 16 an element (was 8: Weather's sky has 9 scenes); (2026-12-07) 24 a widget (was 16: the GEM Bugle), skin-limits.json state.custom
 /** NEW (G3): what a user acts on: these elements, these roles (or a tabindex, a click handler, an href). */
 const INTERACTIVE_TAGS = new Set(['button', 'a', 'input', 'select', 'textarea', 'summary', 'option'])
 const INTERACTIVE_ROLES = new Set(['button', 'link', 'checkbox', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
@@ -315,7 +315,29 @@ export function skinTagsOf(source, file, root = process.cwd(), declared = new Ma
     }
 
     walk(ast, [], null, null)
+    popoverSlots(source, shortName, declared, tags, problems)
     return { tags, problems }
+}
+
+/**
+ * NEW (2026-12-07; GEM Shell's claude/shell-changes-2026-12-07-popover-frame-skin.md): the slots a popover's frame wears,
+ * named in the script (ui.openPopover({ …, skin: { frame: '<slot>', title: '<slot>' } })): GEM Shell tags its dialog and
+ * title bar with them, so they count as tagged here. Written as is (string literals), like a template's tags.
+ */
+function popoverSlots(source, shortName, declared, tags, problems) {
+    const script = source.replace(/<style\b[\s\S]*?<\/style>/gi, m => m.replace(/[^\n]/g, ' ')).replace(/<template\b[\s\S]*?<\/template>/i, m => m.replace(/[^\n]/g, ' '))
+    const lineAt = (i) => script.slice(0, i).split('\n').length
+    for (const m of script.matchAll(/\bskin\s*:\s*\{([^{}]*)\}/g)) {
+        for (const f of m[1].matchAll(/\b(frame|title)\s*:\s*(?:'([^']*)'|"([^"]*)"|([^,\s}]+))/g)) {
+            const where = `${shortName}:${lineAt(m.index + m[0].indexOf(f[0]))} openPopover skin.${f[1]}`
+            const name = f[2] ?? f[3]
+            if (name === undefined) { problems.push(`${where}: write the slot's name as is ('<slot>'): GEM Shell can only follow what the build read.`); continue }
+            if (!SLOT_NAME.test(name) || name.startsWith('gem-')) { problems.push(`${where}: "${name}" isn't one of your skin's names ([a-z][a-z0-9-]).`); continue }
+            const decl = declared.get(name)
+            tags.push({ where, popover: true, slot: { name, kind: 'image', label: decl?.label ?? null, min: null, max: null, slice: null,
+                control: null, as: null, layer: false, decor: false, states: (decl?.states ?? []).map(s => ({ ...s, on: null })), interactive: false, shownWith: null } })
+        }
+    }
 }
 
 /** NEW (G3): data-gem-skin-states="<name>[=<label>], ...": [{ name, label }]. */
@@ -597,7 +619,7 @@ export function manifestOf(tagsById, ids, pointSkins = { points: new Map(), prob
     const areas = [...declaredSlots].filter(([n, d]) => d.ownControls && slots.has(n)).map(([n]) => n)
     for (const s of slots.values()) if (s.control && areas.length) s.except = areas
     const layers = [...slots.values()].filter(s => s.layer).length   // NEW (T3)
-    // NEW (G3): the widget's own states, 16 names at most
+    // NEW (G3): the widget's own states, 24 names at most (16 until 2026-12-07)
     const stateNames = new Set([...slots.values()].flatMap(s => (s.states ?? []).map(x => x.name)))
     if (stateNames.size > MAX_WIDGET_STATES) problems.push(`${stateNames.size} states of your own (${STATES}: ${[...stateNames].join(', ')}): ${MAX_WIDGET_STATES} at most.`)
     if (layers > MAX_LAYERS) problems.push(`${layers} layer slots (${LAYER}): ${MAX_LAYERS} at most.`)

@@ -14,7 +14,7 @@
 // through GEM Shell's app links, GOG and your games from their exe). Details and art from the web (0.4.0, Network
 // capability): online/details.ts (Steam's store, SteamGridDB with the user's key).
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
-import { useGemContext, type WidgetJob, type WidgetMenuItemMessage, type WidgetSdk } from 'gexplorer/widgets'
+import { useGemContext, type WidgetJob, type WidgetMenuItemMessage, type WidgetSdk, type WidgetWorker } from 'gexplorer/widgets'
 import { narrowClasses } from '../../shared/library-ui/narrow'
 import { boxDirectionOf, LibraryFloor, staffPicks, titleRange, yearRange, LibraryMenu, MediaShelf, moveBoxFocus, useBoxFlight, type LibraryShelf } from '@shared/library-ui'
 import GameDetail from './GameDetail.vue'
@@ -24,15 +24,17 @@ import ShopLogo from './ShopLogo.vue'
 import { iconOf, iconSource, installableRelease, isModpack, minecraftIconOf, isInstalled, PLACEHOLDER_ART, playableRelease, recentlyPlayed, STORE_LABELS, STORES, titleFromExe, type GameItem, type GameRelease, type StoreId } from './games'
 import { launchRelease, type LaunchPort } from './launch'
 import { loadDoc, saveDoc, withEdit, withLink, type GameEdit, type LibraryDoc } from './library-store'
-import { loadDetails, lookUpDetails, saveDetails, sgdbKeyChange, withoutSgdb, type DetailsDoc, type GameDetails } from './online/details'
+import { diffDetails, loadDetails, lookUpDetails, patchSize, saveDetailsPatch, sgdbKeyChange, withoutSgdb, type DetailsDoc, type DetailsPatch, type GameDetails } from './online/details'
 import type { FetchPort } from './online/paced'
-import { DETAILS_CELL, DETAILS_LOADED_CELL, LOOKING_UP_CELL, LOOKUP_JOB, LOOKUP_PROGRESS_CELL, lookUpTitle, ONLINE_NOTE_CELL, type LookUpProgress } from './online/lookup-job'
+import { DETAILS_CELL, DETAILS_LOADED_CELL, LOOKING_UP_CELL, LOOKUP_JOB, LOOKUP_PROGRESS_CELL, ONLINE_NOTE_CELL, type LookUpMessage, type LookUpParams, type LookUpProgress } from './online/lookup-job'
 import { SGDB_HOSTS, SGDB_SECRET } from './online/sgdb'
 import { IGDB_SECRET, igdbImage, igdbSession, searchIgdb, shelfGenres, type IgdbGame } from './online/igdb'
 import { pickQuip, QUIPS } from './playtime-quips'
 import { titleKey } from './games'
 import { fetchOwned, normalizeOwned, OWNED_DOC, ownedDue, ownedSession, STEAM_API_SECRET, type OwnedDoc } from './online/steam-owned'
-import { filePortFor, findSteamId, scanGames, type AppsPort, type ScanResult, type ScanSettings } from './scan'
+import { filePortFor, findSteamId, SCAN_STAGES, scanGames, type AppsPort, type ScanPartial, type ScanResult, type ScanSettings } from './scan'
+import type { AppsAnswer } from './scan-worker'
+import { SCAN_JOB, SCAN_PROGRESS_CELL, scanTitle, type ScanBegin, type ScanMessage, type ScanProgressNote } from './scan-job'
 import { isSortMode, SORT_MODES, sortGames, type SortMode } from './sort'
 import { useGameArt, type ArtJob } from './useGameArt'
 import { gameTag, pickNote, pickScore } from './shelf-labels'
@@ -74,6 +76,8 @@ const root = ref<HTMLElement | null>(null)
 const scanning = ref(false)
 const scanError = ref('')
 let scanRevision = 0
+/** A lifecycle cell kept across remounts, never written to disk (0.18.1) */
+const cell = <T,>(key: string, initial: T) => life?.persistRef<T>(key, initial, { transient: true }) ?? ref(initial) as Ref<T>
 
 // ── The game folders (0.7.1: GEM Shell's settings again, one list for every Game Shop) ───────────────────────
 const stringList = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((f): f is string => typeof f === 'string' && !!f.trim()) : null)
@@ -124,7 +128,10 @@ async function refreshOwned(force = false): Promise<string> {
         return ''
     }
     if (!sdk.openListing || !sdk.fsReadText) return ''
-    const steamId = await findSteamId(filePortFor(sdk, `game-library:${props.sourceId ?? 'default'}:owned`), scanSettings.value)
+    // 0.26.0: in the scan's worker (scan-worker.ts), else here
+    const settingsNow = plain(scanSettings.value)
+    const off = await offPage<string | undefined>('steamId', settingsNow)
+    const steamId = off ? off.value : await findSteamId(filePortFor(sdk, `game-library:${props.sourceId ?? 'default'}:owned`), settingsNow)
     if (run !== ownedRun) return ''
     if (!steamId) {
         ownedNote.value = "Steam's account on this computer wasn't found (Steam ▸ config ▸ loginusers.vdf): sign in to Steam once."
@@ -170,27 +177,129 @@ const scanSettings = computed<ScanSettings>(() => {
 })
 const scanKey = computed(() => JSON.stringify(scanSettings.value))
 
-async function rescan() {
+/**
+ * 0.26.0: <fn> of the scan's worker (scan-worker.ts), opened for this call and ended after (0.27.0: the Steam account;
+ * the scan itself is a job). null when it can't run
+ * there (a GEM Shell without workers or their `files`, both workers busy, over GEM Shell's 60 s a call): the page does
+ * it, as before. The scan's own misses (a folder not found) are its warnings, never a rejection.
+ */
+async function offPage<T>(fn: 'steamId', ...args: unknown[]): Promise<{ value: T } | null> {
+    let worker: WidgetWorker | undefined
+    try { worker = sdk?.workers?.().open('scan') } catch { return null }
+    if (!worker) return null
+    try {
+        return { value: await worker.call<T>(fn, ...args) }
+    } catch (e) {
+        console.warn(`[game-library] the scan's worker didn't answer (${(e as { code?: string }).code ?? (e instanceof Error ? e.message : String(e))}): on the page`)
+        return null
+    } finally {
+        worker.terminate()
+    }
+}
+
+/** 0.27.0: where the scan is (its job's progress; the card reads it too) */
+const scanProgress = cell<ScanProgressNote | null>(SCAN_PROGRESS_CELL, null)
+/** 0.27.0: the settings the running scan job was given (scanKey's): a copy back on screen follows it */
+const scanJobKey = cell<string>('game-library.scanJobKey', '')
+
+/**
+ * 0.27.0: what the scan found so far: on the shelves at once (the key left empty: not a whole scan, so a copy back on
+ * screen scans again unless the job still runs)
+ */
+function takePartial(revision: number, partial: ScanPartial, progress: ScanProgressNote) {
+    scanProgress.value = progress
+    if (revision === scanRevision) result.value = { key: '', scan: partial }
+}
+
+/**
+ * 0.27.0: follows the scan job: its partials onto the shelves, its result returned; null when it ended without one
+ * (Stop, GEM Shell closing, a crash: what was found so far stays). The listener isn't tied to this copy's mount: the
+ * job's messages still fill the lifecycle's cells while the Game Shop is off screen.
+ */
+function followScan(job: WidgetJob, revision: number): Promise<ScanResult | null> {
+    return new Promise(resolve => {
+        let settle = (_: ScanResult | null) => {}
+        const off = job.worker!.onMessage(raw => {
+            const m = raw as ScanMessage
+            if (m.t === 'partial') takePartial(revision, m.scan, m.progress)
+            else if (m.t === 'done') settle(m.scan)
+        })
+        const timer = setInterval(() => { if (!job.alive || !job.worker?.alive) settle(null) }, 500)
+        settle = value => { off(); clearInterval(timer); resolve(value) }
+    })
+}
+
+/**
+ * 0.27.0 (2026-12-07, Guillaume: every ongoing operation one click away; show what's found as it comes): the scan as a
+ * job (scan-job.ts) in its worker; a newer scan ends the one running. null when GEM Shell has no jobs in a worker.
+ */
+async function scanByJob(revision: number, key: string, begin: ScanBegin): Promise<{ scan: ScanResult | null } | null> {
+    const jobs = sdk?.jobs?.()
+    if (!jobs) return null
+    jobs.current(SCAN_JOB)?.end()
+    let job: WidgetJob
+    try { job = jobs.ensure(SCAN_JOB, { title: scanTitle(null) }) } catch (e) { console.warn('[game-library] no job for the scan', e); return null }
+    if (!job.worker) { job.end(); return null }
+    scanJobKey.value = key
+    const following = followScan(job, revision)
+    try { await job.worker.call('begin', begin) } catch (e) {
+        console.warn('[game-library] the scan\'s job didn\'t start', e)
+        job.end()
+        return null
+    }
+    return { scan: await following }
+}
+
+/** Windows' installed programs (0.8.0): GEM Shell asks the user once; without it, those stores are skipped */
+async function installedPrograms(): Promise<AppsAnswer> {
+    const installed = sdk?.installedApps?.()
+    if (!installed) return null
+    try {
+        const r = await installed.list()
+        return r.ok ? { apps: r.apps } : { error: r.reason === 'declined' ? 'not allowed (Rockstar, EA, Ubisoft and Battle.net games are found there)' : (r.error ?? r.reason) }
+    } catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
+}
+
+/**
+ * Looks for the games. CHANGED (0.27.0): in the scan's job (its worker; a card while off screen), the shelves filled
+ * after each store; on the page where GEM Shell can't (the shelves filled the same way). <follow>: a scan job still
+ * running (started before this copy was mounted) is followed instead of starting over.
+ */
+async function rescan(follow = false) {
     if (!sdk?.openListing || !sdk.fsReadText) { scanError.value = 'GEM Shell gave this widget no file reading.'; return }
     const revision = ++scanRevision
-    const key = scanKey.value
     scanning.value = true
     scanError.value = ''
     try {
-        // Windows' installed programs (0.8.0): GEM Shell asks the user once; without it, those stores are skipped
-        const installed = sdk.installedApps?.()
-        const apps: AppsPort | undefined = installed && {
-            async list() {
-                const r = await installed.list()
-                return r.ok ? { apps: r.apps } : { error: r.reason === 'declined' ? 'not allowed (Rockstar, EA, Ubisoft and Battle.net games are found there)' : (r.error ?? r.reason) }
-            },
+        const running = follow ? sdk.jobs?.().current(SCAN_JOB) : null
+        if (running?.worker?.alive) {
+            const key = scanJobKey.value
+            const scan = await followScan(running, revision)
+            if (revision !== scanRevision) return
+            // Its settings were changed meanwhile (on GEM Shell's settings page): once more with the new ones
+            if (scan && key === scanKey.value) { result.value = { key, scan }; return }
+            scanning.value = false
+            return rescan()
         }
-        const scan = await scanGames(filePortFor(sdk, `game-library:${props.sourceId ?? 'default'}`), scanSettings.value, apps)
+        const key = scanKey.value
+        const answer = await installedPrograms()
+        const begin: ScanBegin = plain({ settings: scanSettings.value, apps: answer })
+        scanProgress.value = null
+        const byJob = await scanByJob(revision, key, begin)
+        if (revision !== scanRevision) return
+        if (byJob) {
+            // Stopped: what was found so far stays (its key empty: a whole scan next time)
+            if (byJob.scan) result.value = { key, scan: byJob.scan }
+            return
+        }
+        const apps: AppsPort | undefined = answer ? { list: async () => answer } : undefined
+        const scan = await scanGames(filePortFor(sdk, `game-library:${props.sourceId ?? 'default'}`), begin.settings, apps,
+            partial => takePartial(revision, partial, { stage: partial.stage, stages: partial.stages, store: SCAN_STAGES[partial.stage] ?? '' }))
         if (revision === scanRevision) result.value = { key, scan }
     } catch (e) {
         if (revision === scanRevision) scanError.value = e instanceof Error ? e.message : String(e)
     } finally {
-        if (revision === scanRevision) scanning.value = false
+        if (revision === scanRevision) { scanning.value = false; scanProgress.value = null }
     }
 }
 
@@ -199,7 +308,7 @@ async function rescan() {
 // screen, its card in GEM Shell's operations tray (LookUpCard.vue), whose Stop ends it. What it changes lives in the
 // lifecycle's cells (the same ones once the Game Shop is back, and the card's).
 // Transient (0.18.1): a run doesn't outlive GEM Shell (a "looking up" saved for the next start would block every new one)
-const cell = <T,>(key: string, initial: T) => life?.persistRef<T>(key, initial, { transient: true }) ?? ref(initial) as Ref<T>
+// (0.27.0: defined with the scan's cells, above)
 const details = cell<DetailsDoc>(DETAILS_CELL, { version: 1, games: {} })
 const detailsLoaded = cell(DETAILS_LOADED_CELL, false)
 const detailsOf = (id: string): GameDetails | undefined => details.value.games[id]
@@ -210,16 +319,43 @@ const lookingUp = cell(LOOKING_UP_CELL, false)
 const lookUpProgress = cell<LookUpProgress | null>(LOOKUP_PROGRESS_CELL, null)
 /** Why the last look-up stopped (the Network permission, the SteamGridDB key), shown under the top bar. */
 const onlineNote = cell(ONLINE_NOTE_CELL, '')
-/** The run that counts (a newer one, or Stop, takes over) and the pending save: shared by every mount and the job. */
-// again (0.23.9): a look-up asked while one runs (coming back to the Game Shop, a new scan): once that one ends,
-// one more run for what's still due, instead of taking over (it started again from the first game, its job too)
-const runner = life?.persistReactive('game-library.lookUpRunner', () => ({ run: 0, again: false, saveTimer: undefined as ReturnType<typeof setTimeout> | undefined }), { transient: true })
-    ?? { run: 0, again: false, saveTimer: undefined as ReturnType<typeof setTimeout> | undefined }
+/**
+ * The Game Shop's own pending save, shared by every mount. CHANGED (0.25.0): with the document as this copy last saved
+ * or loaded it (savedFrom): what it changed since is written as a patch, so it never undoes the look-up's games.
+ */
+const runner = life?.persistReactive('game-library.lookUpRunner', () => ({ saveTimer: undefined as ReturnType<typeof setTimeout> | undefined, savedFrom: null as DetailsDoc | null }), { transient: true })
+    ?? { saveTimer: undefined as ReturnType<typeof setTimeout> | undefined, savedFrom: null as DetailsDoc | null }
 let unmounted = false
+
+/** 0.25.0: a plain copy (Vue's reactive objects can't be sent to a worker) */
+const plain = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 function saveDetailsSoon() {
     if (runner.saveTimer) clearTimeout(runner.saveTimer)
-    runner.saveTimer = setTimeout(() => { runner.saveTimer = undefined; void saveDetails(sdk ?? {}, details.value) }, 1500)
+    runner.saveTimer = setTimeout(() => { runner.saveTimer = undefined; void flushDetails() }, 1500)
+}
+
+/**
+ * 0.25.0: what this copy changed in the details, written as a patch: to the look-up's worker while it runs (one writer
+ * at a time: it saves it with its own), else straight to the document.
+ */
+async function flushDetails(): Promise<void> {
+    if (runner.saveTimer) { clearTimeout(runner.saveTimer); runner.saveTimer = undefined }
+    const patch: DetailsPatch = diffDetails(runner.savedFrom ?? { version: 1, games: {} }, details.value)
+    runner.savedFrom = details.value
+    if (!patchSize(patch)) return
+    const worker = sdk?.jobs?.().current(LOOKUP_JOB)?.worker
+    if (worker?.alive) {
+        try { await worker.call('patch', plain(patch)); return } catch { /* it just ended: saved here */ }
+    }
+    try { await saveDetailsPatch(sdk ?? {}, patch) } catch (e) { console.warn('[game-library] the details were not saved', e) }
+}
+
+/** A game's details from the look-up's worker (it saved them): shown, and not written again from here. */
+function tookDetails(id: string, d: GameDetails) {
+    details.value = { ...details.value, games: { ...details.value.games, [id]: d } }
+    const from = runner.savedFrom ?? { version: 1 as const, games: {} }
+    runner.savedFrom = { ...from, games: { ...from.games, [id]: d } }
 }
 
 /** 0.11.0: the user's Twitch app for IGDB is saved (GEM Shell part C2). */
@@ -254,73 +390,83 @@ function catchUpSgdb(keySet: boolean): number | null {
 }
 
 /**
- * Looks up what's due (force: everything), in the background; one run at a time (a new one takes over from the
- * running one between two games). Resolves when it ends: callers that answer the user (the settings buttons, the
- * menu) don't wait for it (lookUpNow).
+ * Looks up what's due (force: everything), in the background. CHANGED (0.25.0, Guillaume: the look-up's job was
+ * sometimes missing off screen, sometimes doubled): the look-up is its job's, in a worker (online/lookup-worker.ts),
+ * one for the whole Game Shop wherever it's placed (scope 'widget'). Asked while it runs, it does one more pass after
+ * this one (force: takes over at once). Only the job's end, or Stop, ends it.
  */
 async function lookUp(force = false) {
     const scanned = result.value?.scan.games
     if (!online.value || !sdk?.networkFetch || !scanned?.length) return
-    // 0.23.9: one is running: it goes on; what it doesn't cover (new games) is looked up once it ends.
-    // Only "Look up details again" (force) takes over.
-    if (lookingUp.value && !force) { runner.again = true; return }
-    runner.again = false
-    const run = ++runner.run
-    while (lookingUp.value) {
-        await new Promise(resolve => setTimeout(resolve, 500))
-        if (run !== runner.run) return
-    }
-    lookingUp.value = true
-    onlineNote.value = ''
-    // The job (once there's something to look up): it keeps the run going off screen; its card's Stop ends it
-    let job: WidgetJob | null = null
     const jobs = sdk?.jobs?.()
-    try {
-        const keySet = await refreshSgdb()
-        if (keySet !== null) catchUpSgdb(keySet)
-        await refreshIgdb()
-        const outcome = await lookUpDetails(sdk as unknown as FetchPort, scanned, details.value, {
-            sgdb: sgdbConnected.value,
-            igdb: igdbConnected.value,
-            links: linkIds.value,
-            force,
-            onDetails: (id, d) => {
-                details.value = { ...details.value, games: { ...details.value.games, [id]: d } }
-                saveDetailsSoon()
-            },
-            // Off screen it goes on while its job does (no jobs API: it stops with the Game Shop, as before 0.14.0)
-            stopped: () => run !== runner.run || (job ? !job.alive : !jobs && unmounted),
-            onProgress: (done, total) => {
-                if (run !== runner.run) return
-                lookUpProgress.value = total ? { done, total, force } : null
-                if (!total) return
-                if (!job && jobs && done < total) {
-                    try { job = jobs.ensure(LOOKUP_JOB, { title: lookUpTitle(done, total) }) } catch (e) { console.warn('[game-library] no background job for the look-up', e) }
-                } else job?.update({ title: lookUpTitle(done, total) })
-            },
-        })
-        if (outcome.error) onlineNote.value = `Online details stopped: ${outcome.error}`
-        else if (outcome.sgdbError) onlineNote.value = `SteamGridDB: ${outcome.sgdbError} Check the key in the Game Shop's settings.`
-        else if (outcome.igdbError) onlineNote.value = `IGDB: ${outcome.igdbError} Check the Twitch app in the Game Shop's settings.`
-        if (force && !outcome.error && run === runner.run && !unmounted) snack(`Looked up ${outcome.asked} ${outcome.asked === 1 ? 'game' : 'games'} again.`)
-    } finally {
-        lookingUp.value = false
-        if (run === runner.run) lookUpProgress.value = null
-        // Stopped from the card: the run that counts is over too (the next start goes on with what's still due)
-        const ran = job as WidgetJob | null
-        const stoppedByCard = !!ran && !ran.alive
-        if (stoppedByCard && run === runner.run) runner.run += 1
-        ran?.end()
-        // 0.23.9: asked again meanwhile (not stopped): one more run, for what's still due (each game says when it was asked)
-        if (runner.again && !stoppedByCard && run === runner.run) { runner.again = false; void lookUp() }
+    if (!jobs) return
+    onlineNote.value = ''
+    const keySet = await refreshSgdb()
+    if (keySet !== null) catchUpSgdb(keySet)
+    await refreshIgdb()
+    await flushDetails()   // the look-up starts from what this copy changed
+    // Plain copies: Vue's reactive objects can't be sent to a worker
+    const params: LookUpParams = plain({ games: scanned, sgdb: sgdbConnected.value, igdb: igdbConnected.value, links: linkIds.value, force })
+    const running = jobs.current(LOOKUP_JOB)
+    if (running?.worker?.alive) {
+        try { await running.worker.call(force ? 'takeOver' : 'again', params) } catch (e) { console.warn('[game-library] the look-up running didn\'t take it', e) }
+        follow()
+        return
     }
+    let job: WidgetJob
+    try { job = jobs.ensure(LOOKUP_JOB, { title: 'Game details', params }) } catch (e) { console.warn('[game-library] no background job for the look-up', e); return }
+    if (!job.worker) {
+        job.end()
+        onlineNote.value = 'Online details need a newer GEM Shell (one that runs work off its page).'
+        return
+    }
+    follow()
 }
 
-/** Stop (the Game Shop's own, beside the count): the run stops after the games it's on; what's due waits for the next start. */
+/** The look-up being followed by this copy (its messages shown here), and the end of the following */
+let following: { job: WidgetJob; off: () => void; timer: ReturnType<typeof setInterval> } | null = null
+
+/** 0.25.0: this copy follows the running look-up (whichever copy started it): its games, its progress, its outcome. */
+function follow(): void {
+    const job = sdk?.jobs?.().current(LOOKUP_JOB) ?? null
+    if (following?.job === job && job) return
+    unfollow()
+    if (!job?.worker?.alive) { lookingUp.value = false; lookUpProgress.value = null; return }
+    lookingUp.value = true
+    const off = job.worker.onMessage(raw => {
+        const m = raw as LookUpMessage
+        if (m.t === 'details') tookDetails(m.id, m.details)
+        else if (m.t === 'progress') lookUpProgress.value = m.total ? { done: m.done, total: m.total, force: m.force } : null
+        else if (m.t === 'outcome') {
+            const o = m.outcome
+            if (o.error) onlineNote.value = `Online details stopped: ${o.error}`
+            else if (o.sgdbError) onlineNote.value = `SteamGridDB: ${o.sgdbError} Check the key in the Game Shop's settings.`
+            else if (o.igdbError) onlineNote.value = `IGDB: ${o.igdbError} Check the Twitch app in the Game Shop's settings.`
+            if (m.force && !m.stopped && !o.error && !unmounted) snack(`Looked up ${o.asked} ${o.asked === 1 ? 'game' : 'games'} again.`)
+        } else if (m.t === 'finished') ended()
+    })
+    // Stopped from its card (or ended another way): no message comes, its end is seen here
+    const timer = setInterval(() => { if (!job.alive) ended() }, 1000)
+    following = { job, off, timer }
+}
+
+function unfollow(): void {
+    if (!following) return
+    following.off()
+    clearInterval(following.timer)
+    following = null
+}
+
+function ended(): void {
+    unfollow()
+    lookingUp.value = false
+    lookUpProgress.value = null
+}
+
+/** Stop (the Game Shop's own, beside the count): the look-up's job ends; it stops after the games it's on. */
 function stopLookUp() {
-    runner.run += 1
-    runner.again = false
     sdk?.jobs?.().current(LOOKUP_JOB)?.end()
+    ended()
     snack('Stopped looking up details. The rest will be looked up at the next start.')
 }
 
@@ -843,13 +989,18 @@ onMounted(async () => {
     await settings?.ready
     // 0.14.0: loaded once per session: a look-up still running off screen has the newer details
     doc.value = await loadDoc(sdk ?? {})
-    if (!detailsLoaded.value) { details.value = await loadDetails(sdk ?? {}); detailsLoaded.value = true }
+    // CHANGED (0.25.0): read again on every mount: the look-up's worker saved what it found while the Game Shop was away
+    await flushDetails()
+    details.value = await loadDetails(sdk ?? {})
+    runner.savedFrom = details.value
+    detailsLoaded.value = true
     try { ownedDoc.value = normalizeOwned(await sdk?.configRead?.(OWNED_DOC)) } catch { /* none yet */ }
     // The SteamGridDB key may have been set or forgotten on the settings page while no Game Shop was open
     const keySet = await refreshSgdb()
     if (keySet !== null) catchUpSgdb(keySet)
     // The same settings as the scan kept by the lifecycle: no scan again on a remount
-    if (result.value?.key !== scanKey.value) await rescan()
+    // CHANGED (0.27.0): a scan job still running (the Game Shop was away) is followed, not started over
+    if (result.value?.key !== scanKey.value) await rescan(true)
     offs.push(settings?.onChange((_values, key) => {
         if (key === 'online') { if (online.value) void lookUp(); void rescan().then(() => refreshOwned()); return }
         if (key === 'sgdbKey') { void sgdbKeyChanged(); return }
@@ -858,18 +1009,21 @@ onMounted(async () => {
         if (key === 'owned') { void rescan().then(() => refreshOwned()); return }
         void rescan()
     }))
-    // A look-up still running (its job, while the Game Shop was away) goes on: no new one
+    // A look-up still running (its job, from this copy or another) goes on: this copy follows it; else one starts
+    follow()
     if (!lookingUp.value) void lookUp()
     void refreshOwned()
 })
 // A new scan (a game installed, a game added): its new games are looked up
-watch(() => result.value?.scan.games, (list, before) => { if (list && before && list !== before) void lookUp() })
+// 0.27.0: a whole scan's (not what a scan found so far: its shelves fill as it goes)
+watch(() => result.value?.scan.games, (list, before) => { if (list && before && list !== before && result.value?.key) void lookUp() })
 onBeforeUnmount(() => {
     unmounted = true
     for (const off of offs) off?.()
     if (launchTimer) clearTimeout(launchTimer)
     // Saved now; a look-up going on in its job keeps saving as it goes
-    if (runner.saveTimer) { clearTimeout(runner.saveTimer); runner.saveTimer = undefined; void saveDetails(sdk ?? {}, details.value) }
+    unfollow()
+    if (runner.saveTimer) void flushDetails()
 })
 
 const found = computed(() => result.value?.scan.found)
@@ -972,7 +1126,7 @@ const foundText = computed(() => {
         </LibraryMenu>
       </div>
     </header>
-    <div v-if="scanning && games.length" class="gl-activity" role="status" aria-live="polite"><span aria-hidden="true">◌</span>Looking for games…</div>
+    <div v-if="scanning && games.length" class="gl-activity" role="status" aria-live="polite"><span aria-hidden="true">◌</span>{{ scanProgress?.store ? `Looking in ${scanProgress.store}…` : 'Looking for games…' }}<b v-if="scanProgress" class="gl-activity-count">{{ scanProgress.stage }} of {{ scanProgress.stages }}</b></div>
     <div v-else-if="stocking" class="gl-activity" role="status" aria-live="polite"><span aria-hidden="true">◌</span>Stocking shelves…<b class="gl-activity-count">{{ art.remaining.value }} to go</b></div>
     <div v-else-if="lookingUp && lookUpProgress" class="gl-activity" role="status" aria-live="polite">
       <span aria-hidden="true">◌</span>Looking up covers and details…<b class="gl-activity-count">{{ lookUpProgress.done }} of {{ lookUpProgress.total }}</b>
@@ -984,7 +1138,7 @@ const foundText = computed(() => {
     </div>
 
     <main ref="browse" class="gl-browse" @wheel.stop @click.capture="notePick" @contextmenu="onShopMenu">
-      <div v-if="scanning && !games.length" class="gl-empty"><span aria-hidden="true">◌</span><strong>Stocking the shelves</strong><p>Looking in Steam, Epic and your game folders…</p></div>
+      <div v-if="scanning && !games.length" class="gl-empty"><span aria-hidden="true">◌</span><strong>Stocking the shelves</strong><p>{{ scanProgress?.store ? `Looking in ${scanProgress.store}…` : 'Looking in Steam, Epic and your game folders…' }}</p></div>
       <div v-else-if="!games.length" class="gl-empty">
         <span aria-hidden="true">▣</span>
         <strong>{{ scanError ? 'Could not look for games' : 'No games found' }}</strong>

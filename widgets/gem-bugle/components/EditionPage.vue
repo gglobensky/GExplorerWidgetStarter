@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import ArticleCard from './ArticleCard.vue'
 import SudokuCard from './SudokuCard.vue'
 import ChessPuzzleCard from './ChessPuzzleCard.vue'
-import { BUGLE_SECTIONS, sectionLabel, type BugleItem, type BugleSection, type BugleSource } from '../model'
+import { sectionLabel, type BugleItem, type BugleSection, type BugleSource } from '../model'
 import type { Sudoku } from '../daily'
 import type { LichessDailyPuzzle } from '../features/providers/lichess'
 
-const props = defineProps<{
-  page: 'front' | 'sections' | 'diversions' | 'colophon'
-  items: BugleItem[]
+defineProps<{
+  page: 'diversions' | 'colophon'
   sources: BugleSource[]
   sudoku: Sudoku
   sudokuProgress: number[]
@@ -19,6 +16,8 @@ const props = defineProps<{
   chessLoading: boolean
   chessError?: string
   errors: string[]
+  /** 0.10.0: GEM Shell can open the Bugle's settings page (settings().open, a proposal: older shells can't) */
+  canOpenSettings?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -27,17 +26,14 @@ const emit = defineEmits<{
   (event: 'update:sudokuProgress', value: number[]): void
   (event: 'update:chessProgress', value: number): void
   (event: 'openChess'): void
+  (event: 'openUrl', url: string, title: string): void
+  (event: 'enableChess'): void
+  (event: 'openSettings', key: string): void
 }>()
 
-const lead = computed(() => props.items[0])
-const briefs = computed(() => props.items.slice(1, 7))
-const sectionGroups = computed(() => BUGLE_SECTIONS
-  .map(section => ({ section, items: props.items.filter(item => item.section === section).slice(0, 5) }))
-  .filter(group => group.items.length))
-
-function openSources(event: MouseEvent): void {
-  if (event.currentTarget instanceof HTMLElement) emit('sources', event.currentTarget)
-}
+// 0.7.0: no free daily crossword API exists (the NYT's is behind its subscription; generators need keys and write
+// weak clues), so the crossword is the Guardian's free Quick crossword, on its own page in the Bugle's reader
+const CROSSWORD = 'https://www.theguardian.com/crosswords/series/quick'
 
 function sourceSection(source: BugleSource): string {
   return source.section === 'auto' ? 'Automatic desk' : sectionLabel(source.section as BugleSection)
@@ -46,37 +42,8 @@ function sourceSection(source: BugleSource): string {
 
 <template>
   <main class="edition-page" :class="`edition-${page}`">
-    <template v-if="page === 'front'">
-      <div v-if="lead" class="front-grid">
-        <ArticleCard :item="lead" lead @open="emit('open', $event)" />
-        <section class="brief-column" aria-label="More headlines">
-          <h2>Latest dispatches</h2>
-          <ArticleCard v-for="item in briefs" :key="`${item.sourceId}:${item.id}`" :item="item" compact @open="emit('open', $event)" />
-        </section>
-      </div>
-      <section v-else class="empty-edition">
-        <span class="empty-ornament">☞</span>
-        <h2>The presses are ready</h2>
-        <p>Add a publication or paste an RSS, Atom, or JSON Feed address. The Bugle will discover its stories and arrange them into an edition.</p>
-        <button type="button" @click="openSources">Add the first source</button>
-      </section>
-      <p v-if="errors.length" class="edition-notice">{{ errors[0] }}</p>
-    </template>
-
-    <template v-else-if="page === 'sections'">
-      <div v-if="sectionGroups.length" class="section-columns">
-        <section v-for="group in sectionGroups" :key="group.section" class="news-section">
-          <h2>{{ sectionLabel(group.section) }}</h2>
-          <ArticleCard v-for="item in group.items" :key="`${item.sourceId}:${item.id}`" :item="item" compact @open="emit('open', $event)" />
-        </section>
-      </div>
-      <section v-else class="empty-edition compact-empty">
-        <h2>No sections have gone to press</h2>
-        <p>Add a source and its categories will appear here.</p>
-      </section>
-    </template>
-
-    <template v-else-if="page === 'diversions'">
+    <!-- 0.5.2: the front page and the sections have components of their own (FrontPage, SectionPage) -->
+    <template v-if="page === 'diversions'">
       <div class="diversions-grid">
         <SudokuCard :sudoku="sudoku" :model-value="sudokuProgress" @update:model-value="emit('update:sudokuProgress', $event)" />
         <div class="diversions-side">
@@ -88,14 +55,26 @@ function sourceSection(source: BugleSource): string {
             @open="emit('openChess')"
           />
           <section v-else class="diversions-copy">
-            <span class="section-kicker">From the games desk</span>
+            <span class="section-kicker" data-gem-skin="kicker">From the games desk</span>
             <h2>{{ chessEnabled ? 'The chess desk is checking the wire' : 'A puzzle made for this edition' }}</h2>
             <p v-if="chessLoading">Fetching today’s position from Lichess…</p>
             <p v-else-if="chessError">{{ chessError }}</p>
             <template v-else-if="!chessEnabled">
               <p>This Sudoku is generated locally from today’s date, works offline, and has exactly one solution.</p>
-              <p>Daily chess is an optional network feature. Turn it on in the Bugle’s Diversions settings when you would like it on the back page.</p>
+              <p>Daily chess is an optional network feature: the day’s puzzle from Lichess.</p>
+              <!-- 0.10.0 (Guillaume: a link to those settings): turned on from here; the settings page too when GEM Shell can open it -->
+              <p class="chess-actions">
+                <button type="button" @click="emit('enableChess')">Turn on daily chess</button>
+                <button v-if="canOpenSettings" type="button" @click="emit('openSettings', 'dailyChess')">The Bugle’s settings</button>
+              </p>
             </template>
+          </section>
+          <section class="crossword-box" data-gem-skin="crossword">
+            <span class="section-kicker" data-gem-skin="kicker">Today’s crossword</span>
+            <button type="button" class="wiki-link" @click="emit('openUrl', CROSSWORD, 'The Guardian’s Quick crossword')">
+              <strong>The Guardian’s Quick crossword</strong>
+              <span class="article-summary">Free on the Guardian’s site, opened here in the Bugle.</span>
+            </button>
           </section>
         </div>
       </div>
@@ -103,18 +82,19 @@ function sourceSection(source: BugleSource): string {
 
     <template v-else>
       <section class="colophon">
-        <span class="section-kicker">How this edition was made</span>
+        <span class="section-kicker" data-gem-skin="kicker">How this edition was made</span>
         <h2>Sources &amp; colophon</h2>
         <p>The GEM Bugle is a reader. Stories remain with their publishers; selecting a headline opens the original publication.</p>
         <div v-if="sources.length" class="source-ledger">
           <article v-for="source in sources" :key="source.id">
             <h3>{{ source.title }}</h3>
-            <p>{{ sourceSection(source) }} · {{ source.display === 'summary' ? 'Headlines and feed excerpts' : 'Headlines only' }}</p>
+            <p v-if="source.desk">Built-in desk · {{ source.description }}</p>
+            <p v-else>{{ sourceSection(source) }} · {{ source.display === 'summary' ? 'Headlines and feed excerpts' : 'Headlines only' }}</p>
             <p class="source-address">{{ source.siteUrl || source.feedUrl }}</p>
           </article>
         </div>
-        <p v-else>No reader-added publications are in this edition.</p>
-        <p class="colophon-note">Feed excerpts, author names, dates, and categories are shown as supplied by each publication. The Bugle strips feed markup and does not copy full articles.</p>
+        <p v-else>No sources are in this edition.</p>
+        <p class="colophon-note">Feed excerpts, author names, dates, and categories are shown as supplied by each publication. The Bugle strips feed markup and does not copy full articles. The front page ranks stories by how many outlets cover them (GDELT counts the world’s press), what Wikipedia and Hacker News feature, and how fresh they are. Wikipedia’s texts are under CC BY-SA and its pictures under their own licences, credited beside them. Scores come from the NHL’s and MLB’s public APIs, ESPN’s public scoreboard and the CFL’s own scoreboard. The weather beside the nameplate is by Open-Meteo (CC BY 4.0). The funny pages are xkcd by Randall Munroe (CC BY-NC 2.5), each strip linked to its page. The trivia questions come from the Open Trivia Database (opentdb.com), shown as they are, under CC BY-SA 4.0. The daily serial's books are public domain, from Project Gutenberg (fetched once each from its mirror).</p>
       </section>
     </template>
   </main>

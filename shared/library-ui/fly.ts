@@ -10,6 +10,8 @@
 // first comes out of the shelf toward you (in depth: perspective and translateZ, never upward), then turns from its
 // shelf angle to face-on as it travels and grows to the open case; putting it away plays it backwards (it travels back
 // turned, then slides into its slot). The shelf angle is the box's --glu-case-turn (deg; none: 0).
+// 4.5.0: the shelf angle is the skin's turn of the box (case-box's rotate about y), as drawn now: taken, it starts from
+// the angle it shows (face-on when pointed at: no jump); put away, it ends at the skin's angle.
 
 export const FLY_MS = 500
 
@@ -32,10 +34,16 @@ const PULL_PX = 70
 const PULL_TURN = -9
 const PULL_AT = 0.28
 
-/** 4.1.0: the box's shelf angle (its --glu-case-turn, in deg), or 0. */
+/** CHANGED (4.5.0): the box's angle about y as its skin draws it now (its computed `rotate`), in deg, or 0. */
+export function turnOfRotate(rotate: string): number {
+  const v = rotate.trim()
+  // "y 14deg", or the axis written out ("0 1 0 14deg"); a turn in its plane or about x isn't a shelf angle
+  const m = /^(?:y|0 1 0)\s+(-?\d+(?:\.\d+)?)deg$/.exec(v)
+  return m ? Number(m[1]) : 0
+}
 function shelfTurn(el: HTMLElement): number {
-  const v = parseFloat(getComputedStyle(el).getPropertyValue('--glu-case-turn'))
-  return Number.isFinite(v) ? v : 0
+  const box = el.closest<HTMLElement>('.glu-case-box') ?? el.querySelector<HTMLElement>('.glu-case-box') ?? el
+  return turnOfRotate(getComputedStyle(box).rotate || 'none')
 }
 const depth = (z: number, turn: number) => `perspective(900px) translateZ(${z}px) rotateY(${turn}deg)`
 

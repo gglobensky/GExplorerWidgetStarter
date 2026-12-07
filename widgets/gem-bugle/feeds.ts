@@ -1,6 +1,6 @@
 import type { FeedDocument, FeedItem, SourceCandidate } from './model'
 
-export type NetworkTextFetch = (url: string) => Promise<{
+export type NetworkTextFetch = (url: string, options?: { headers?: Record<string, string> }) => Promise<{
   ok: boolean
   status: number
   statusText?: string
@@ -70,15 +70,37 @@ function atomLink(parent: ParentNode, base: string): string | undefined {
   return safeUrl(preferred?.getAttribute('href') ?? preferred?.textContent, base)
 }
 
-function rssImage(parent: ParentNode, base: string, summary?: string): string | undefined {
-  const media = elements(parent, 'content').find(element => element.prefix === 'media' || element.getAttribute('medium') === 'image')
-    ?? elements(parent, 'thumbnail')[0]
-  const enclosure = elements(parent, 'enclosure').find(element => (element.getAttribute('type') ?? '').startsWith('image/'))
-  const declared = safeUrl(media?.getAttribute('url') ?? enclosure?.getAttribute('url'), base)
-  if (declared) return declared
-  if (!summary || !/<img\b/i.test(summary)) return undefined
-  const html = new DOMParser().parseFromString(summary, 'text/html')
-  return safeUrl(html.querySelector('img')?.getAttribute('src'), base)
+const IMAGE_FILE = /\.(jpe?g|png|webp|gif|avif)(\?|$)/i
+
+// 0.5.2: the largest picture a story declares (media:content / media:thumbnail / an image enclosure / Atom's
+// rel="enclosure"), else the first <img> of its excerpt or of its full content (content:encoded, Atom's content:
+// WordPress feeds put their pictures only there). Was: the first media element (the Guardian's smallest, 140 px) and
+// the excerpt only.
+function rssImage(parent: ParentNode, base: string, ...html: Array<string | undefined>): string | undefined {
+  const declared = [
+    ...elements(parent, 'content').filter(e => e.prefix === 'media' || e.getAttribute('medium') === 'image' || (e.getAttribute('type') ?? '').startsWith('image/')),
+    ...elements(parent, 'thumbnail'),
+    ...elements(parent, 'enclosure').filter(e => (e.getAttribute('type') ?? '').startsWith('image/') || IMAGE_FILE.test(e.getAttribute('url') ?? '')),
+    ...elements(parent, 'link').filter(e => e.getAttribute('rel') === 'enclosure' && (e.getAttribute('type') ?? '').startsWith('image/')),
+  ].flatMap(e => {
+    const url = safeUrl(e.getAttribute('url') ?? e.getAttribute('href'), base)
+    if (!url) return []
+    const medium = e.getAttribute('medium')
+    if (medium && medium !== 'image') return []
+    return [{ url, width: Number(e.getAttribute('width')) || 0 }]
+  }).sort((a, b) => b.width - a.width)
+  if (declared[0]) return declared[0].url
+  for (const text of html) {
+    if (!text || !/<img\b/i.test(text)) continue
+    const doc = new DOMParser().parseFromString(text, 'text/html')
+    const img = Array.from(doc.querySelectorAll('img')).find(i => {
+      const w = Number(i.getAttribute('width')) || 0
+      return w === 0 || w >= 120   // not a tracking pixel or an icon
+    })
+    const url = safeUrl(img?.getAttribute('src'), base)
+    if (url) return url
+  }
+  return undefined
 }
 
 function parseXmlFeed(text: string, feedUrl: string): FeedDocument {
@@ -98,6 +120,7 @@ function parseXmlFeed(text: string, feedUrl: string): FeedDocument {
     const itemTitle = firstText(node, ['title'], 300)
     if (!itemUrl || !itemTitle) return []
     const rawSummary = firstElement(node, isAtom ? ['summary', 'content'] : ['description', 'encoded'])?.textContent ?? undefined
+    const fullContent = firstElement(node, isAtom ? ['content'] : ['encoded'])?.textContent ?? undefined
     const categories = elements(node, 'category')
       .map(element => cleanText(element.getAttribute('term') ?? element.textContent, 80))
       .filter((value): value is string => !!value)
@@ -109,7 +132,7 @@ function parseXmlFeed(text: string, feedUrl: string): FeedDocument {
       author: firstText(node, ['author', 'creator'], 160),
       summary: cleanText(rawSummary, 1200),
       categories,
-      imageUrl: rssImage(node, siteUrl ?? feedUrl, rawSummary),
+      imageUrl: rssImage(node, siteUrl ?? feedUrl, rawSummary, fullContent),
     }]
   })
   return {
@@ -179,8 +202,15 @@ export function discoverFeedLinks(html: string, pageUrl: string): Array<{ url: s
   return [...found.values()].slice(0, 12)
 }
 
+// 0.5.5: say what a feed reader accepts, as feed readers do. Some sites' CDNs hold a request with no Accept /
+// Accept-Language until it times out (CBC: "Timed out after 30 s"), which reads as an unknown client.
+const FEED_HEADERS = {
+  Accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5',
+  'Accept-Language': 'en-US,en;q=0.9',
+}
+
 async function requestText(fetchText: NetworkTextFetch, url: string): Promise<string> {
-  const response = await fetchText(url)
+  const response = await fetchText(url, { headers: FEED_HEADERS })
   if (!response.ok) throw new Error(`The site returned HTTP ${response.status}.`)
   return response.text()
 }

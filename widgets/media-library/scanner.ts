@@ -78,25 +78,45 @@ function settled(source: ListingSource): Promise<ListingSnapshot> {
   })
 }
 
-async function listFolder(sdk: WidgetSdk, path: string, owner: string): Promise<ListingEntry[]> {
-  if (!sdk.openListing) throw new Error('The Read API is unavailable for this widget.')
-  const source = sdk.openListing(path, {
-    owner,
-    autoRefresh:false,
-    consent:true,
-    sort:{ key:'name', dir:'asc', foldersFirst:true },
-    filter:{ exts:[...VIDEO_EXTENSIONS, ...COVER_EXTENSIONS], showHidden:false },
-  })
-  try {
-    const snapshot = await settled(source)
-    if (snapshot.status !== 'ready') throw new Error(snapshot.error?.message || `Could not read ${path}`)
-    const entries: ListingEntry[] = []
-    for (let start = 0; start < snapshot.total; start += ROWS_PAGE) {
-      entries.push(...await source.rows(start, Math.min(snapshot.total, start + ROWS_PAGE), snapshot.version))
-    }
-    return entries
-  } finally {
-    source.close()
+/** What the scan lists (videos, covers and folders: the rest is left out by GEM Shell's filter). */
+export const LISTED_EXTENSIONS: string[] = [...VIDEO_EXTENSIONS, ...COVER_EXTENSIONS]
+
+/**
+ * NEW (0.20.0): what the scan reads through: a folder's entries (videos, covers, folders) and the media details of
+ * some files. sdkFolderPort is the page's (the SDK); scan-worker.ts's is GEM Shell's `files`.
+ */
+export interface FolderPort {
+  list(path: string): Promise<ListingEntry[]>
+  /** Missing: no media details (the widget has no Media capability). */
+  mediaInfo?(paths: string[]): Promise<MediaProbe[]>
+}
+
+/** The page's FolderPort: GEM Shell's listings (consent asked when a folder is denied) and mediaInfo. */
+export function sdkFolderPort(sdk: WidgetSdk, owner: string): FolderPort {
+  let count = 0
+  return {
+    async list(path) {
+      if (!sdk.openListing) throw new Error('The Read API is unavailable for this widget.')
+      const source = sdk.openListing(path, {
+        owner:`${owner}:${count++}`,
+        autoRefresh:false,
+        consent:true,
+        sort:{ key:'name', dir:'asc', foldersFirst:true },
+        filter:{ exts:LISTED_EXTENSIONS, showHidden:false },
+      })
+      try {
+        const snapshot = await settled(source)
+        if (snapshot.status !== 'ready') throw new Error(snapshot.error?.message || `Could not read ${path}`)
+        const entries: ListingEntry[] = []
+        for (let start = 0; start < snapshot.total; start += ROWS_PAGE) {
+          entries.push(...await source.rows(start, Math.min(snapshot.total, start + ROWS_PAGE), snapshot.version))
+        }
+        return entries
+      } finally {
+        source.close()
+      }
+    },
+    ...(sdk.mediaInfo ? { mediaInfo:(paths: string[]) => sdk.mediaInfo!(paths) as Promise<MediaProbe[]> } : {}),
   }
 }
 
@@ -113,15 +133,21 @@ export function chooseCover(videoName: string, images: ListingEntry[]): string |
   return images.length === 1 ? images[0].FullPath : undefined
 }
 
-export async function scanVideoSources(
-  sdk: WidgetSdk,
+/** NEW (0.20.0): a scan's step: how far it is, and its result once done. */
+export type ScanStep = { progress: ScanProgress; result?: ScanResult }
+
+/**
+ * NEW (0.20.0): the scan, a step at a time (scan-worker.ts runs it in a worker, a call per step: each well under GEM
+ * Shell's 60 s a call, the progress shown between them). step(budgetMs) reads folders, then media details in batches,
+ * until about <budgetMs> have passed; the step that finishes carries the result. Cancelled: it finishes at once.
+ */
+export function createVideoScan(
+  port: FolderPort,
   roots: string[],
-  owner: string,
-  onProgress: (progress: ScanProgress) => void,
-  isCancelled: () => boolean,
   /** The previous scan's videos: an unchanged file (same size and date) keeps its media details. */
   previous: ScannedVideo[] = [],
-): Promise<ScanResult> {
+  onProgress?: (progress: ScanProgress) => void,
+) {
   const known = new Map(previous.filter(video => video.probe).map(video => [video.path.toLocaleLowerCase(), video]))
   const queue = roots.map(path => ({ path, sourceRoot:path, depth:0 }))
   const seen = new Set<string>()
@@ -129,16 +155,21 @@ export async function scanVideoSources(
   const warnings: string[] = []
   let folders = 0
   let truncated = false
+  let head = 0
+  let unread: ScannedVideo[] | null = null
+  let detailsAt = 0
+  let result: ScanResult | null = null
+  let progress: ScanProgress = { phase:'folders', folders:0, videos:0, current:roots[0] ?? '' }
+  const report = (next: ScanProgress) => { progress = next; onProgress?.(next) }
 
-  for (let head = 0; head < queue.length; head += 1) {
-    if (isCancelled()) break
-    const next = queue[head]
+  async function readFolder(): Promise<void> {
+    const next = queue[head++]
     const identity = next.path.toLocaleLowerCase()
-    if (seen.has(identity)) continue
+    if (seen.has(identity)) return
     seen.add(identity)
-    onProgress({ phase:'folders', folders, videos:videos.length, current:next.path })
+    report({ phase:'folders', folders, videos:videos.length, current:next.path })
     try {
-      const entries = await listFolder(sdk, next.path, `${owner}:${folders}`)
+      const entries = await port.list(next.path)
       folders += 1
       const images = entries.filter(entry => entry.Kind === 'file' && coverExts.has(entry.Ext.toLocaleLowerCase()))
       for (const entry of entries) {
@@ -161,29 +192,75 @@ export async function scanVideoSources(
       if (warnings.length < 8) warnings.push(`${next.path}: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
-  const unread: ScannedVideo[] = []
-  for (const video of videos) {
-    const before = known.get(video.path.toLocaleLowerCase())
-    if (before?.probe && videoFingerprint(before) === videoFingerprint(video)) video.probe = { ...before.probe }
-    else unread.push(video)
+
+  /** The folders read: the unchanged files keep their details, the rest wait for theirs. */
+  function sortUnread(): ScannedVideo[] {
+    const out: ScannedVideo[] = []
+    for (const video of videos) {
+      const before = known.get(video.path.toLocaleLowerCase())
+      if (before?.probe && videoFingerprint(before) === videoFingerprint(video)) video.probe = { ...before.probe }
+      else out.push(video)
+    }
+    return port.mediaInfo ? out : []
   }
-  if (sdk.mediaInfo && unread.length && !isCancelled()) {
-    for (let start = 0; start < unread.length; start += DETAILS_BATCH) {
-      if (isCancelled()) break
-      const batch = unread.slice(start, start + DETAILS_BATCH)
-      onProgress({ phase:'metadata', folders, videos:start, total:unread.length, current:batch[0].path })
-      try {
-        const probes = await sdk.mediaInfo(batch.map(video => video.path))
-        const byPath = new Map(probes.map(probe => [probe.path.toLocaleLowerCase(), probe]))
-        for (const video of batch) video.probe = byPath.get(video.path.toLocaleLowerCase())
-      } catch (error) {
-        if (warnings.length < 8) warnings.push(`Media details: ${error instanceof Error ? error.message : String(error)}`)
-      }
+
+  async function readDetails(list: ScannedVideo[]): Promise<void> {
+    const batch = list.slice(detailsAt, detailsAt + DETAILS_BATCH)
+    report({ phase:'metadata', folders, videos:detailsAt, total:list.length, current:batch[0].path })
+    detailsAt += batch.length
+    try {
+      const probes = await port.mediaInfo!(batch.map(video => video.path))
+      const byPath = new Map(probes.map(probe => [probe.path.toLocaleLowerCase(), probe]))
+      for (const video of batch) video.probe = byPath.get(video.path.toLocaleLowerCase())
+    } catch (error) {
+      if (warnings.length < 8) warnings.push(`Media details: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
-  const accepted = videos.filter(video => !ambiguousVideoExts.has(video.extension) || hasVideoEvidence(video.probe))
-  onProgress({ phase:'metadata', folders, videos:accepted.length, total:accepted.length, current:'' })
-  return { videos:accepted, warnings, truncated }
+
+  function finish(): ScanResult {
+    if (!unread) sortUnread()
+    const accepted = videos.filter(video => !ambiguousVideoExts.has(video.extension) || hasVideoEvidence(video.probe))
+    report({ phase:'metadata', folders, videos:accepted.length, total:accepted.length, current:'' })
+    result = { videos:accepted, warnings, truncated }
+    return result
+  }
+
+  async function step(budgetMs = Infinity, isCancelled: () => boolean = () => false): Promise<ScanStep> {
+    const until = Date.now() + budgetMs
+    while (!result) {
+      if (isCancelled()) { finish(); break }
+      if (head < queue.length) await readFolder()
+      else {
+        unread ??= sortUnread()
+        if (detailsAt < unread.length) await readDetails(unread)
+        else { finish(); break }
+      }
+      if (Date.now() >= until) break
+    }
+    return result ? { progress, result } : { progress }
+  }
+
+  /** 0.21.0: the videos found so far (live: the scan adds to it), for the shelves while it goes */
+  const found = (): readonly ScannedVideo[] => videos
+
+  return { step, found }
+}
+
+export type VideoScan = ReturnType<typeof createVideoScan>
+
+/** The whole scan on the page (as before 0.20.0): GEM Shell's listings and mediaInfo through the SDK. */
+export async function scanVideoSources(
+  sdk: WidgetSdk,
+  roots: string[],
+  owner: string,
+  onProgress: (progress: ScanProgress) => void,
+  isCancelled: () => boolean,
+  /** The previous scan's videos: an unchanged file (same size and date) keeps its media details. */
+  previous: ScannedVideo[] = [],
+): Promise<ScanResult> {
+  const scan = createVideoScan(sdkFolderPort(sdk, owner), roots, previous, onProgress)
+  const done = await scan.step(Infinity, isCancelled)
+  return done.result!
 }
 
 export function videoMime(extension: string): string {

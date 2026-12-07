@@ -49,6 +49,11 @@ export type PersistedTmdbMetadata = Pick<MovieItem,
 const API = 'https://api.themoviedb.org/3'
 const IMAGE_API = 'https://image.tmdb.org/t/p'
 export const TMDB_SECRET_NAME = 'tmdb'
+/**
+ * CHANGED (0.19.0, 2026-12-06): all TMDB asks of GEM Shell (sdk.networkFetch, or the job's worker's net.fetch, relayed
+ * to it: tmdb-worker.ts). The matching runs the same on the page and off it.
+ */
+export type TmdbPort = Pick<WidgetSdk, 'networkFetch'>
 export const TMDB_SECRET_HOSTS = ['api.themoviedb.org'] as const
 
 const FALLBACK_GENRES:Record<'movie'|'tv',Array<[number,string]>> = {
@@ -180,7 +185,7 @@ async function search(
   return undefined
 }
 
-export async function diagnoseTmdbItem(sdk: WidgetSdk, item: MovieItem): Promise<TmdbDiagnosticAttempt[]> {
+export async function diagnoseTmdbItem(sdk: TmdbPort, item: MovieItem): Promise<TmdbDiagnosticAttempt[]> {
   const session = createTmdbSession(sdk)
   const type = item.mediaKind === 'episode' ? 'tv' : 'movie'
   const primary = type === 'tv' && item.seriesTitle ? item.seriesTitle : item.title
@@ -233,7 +238,7 @@ export type TmdbSessionOptions = {
  */
 export type TmdbSession = ReturnType<typeof createTmdbSession>
 
-export function createTmdbSession(sdk: WidgetSdk, options: TmdbSessionOptions = {}) {
+export function createTmdbSession(sdk: TmdbPort, options: TmdbSessionOptions = {}) {
   const minGapMs = options.minGapMs ?? 220
   const concurrency = Math.max(1, options.concurrency ?? 2)
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)))
@@ -461,7 +466,7 @@ async function enrichOne(session: TmdbSession, item: MovieItem): Promise<{ item:
 }
 
 export async function enrichWithTmdb(
-  sdk: WidgetSdk,
+  sdk: TmdbPort,
   items: MovieItem[],
   onProgress: (progress:TmdbProgress) => void = () => {},
   session: TmdbSession = createTmdbSession(sdk),

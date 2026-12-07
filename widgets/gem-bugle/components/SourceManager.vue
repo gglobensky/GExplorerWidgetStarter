@@ -177,7 +177,8 @@ async function exportSubscriptions(): Promise<void> {
   error.value = ''
   notice.value = ''
   try {
-    if (await props.exportOpml()) notice.value = `Exported ${sources.value.length} ${sources.value.length === 1 ? 'source' : 'sources'}.`
+    const feeds = sources.value.filter(source => !source.desk).length
+    if (await props.exportOpml()) notice.value = `Exported ${feeds} ${feeds === 1 ? 'feed' : 'feeds'} (the built-in desks aren’t feeds).`
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'The subscription list could not be exported.'
   } finally {
@@ -197,7 +198,7 @@ async function exportSubscriptions(): Promise<void> {
         <label for="bugle-source-address">Website or feed</label>
         <div class="source-address-row">
           <input id="bugle-source-address" v-model="address" type="text" autocomplete="url" placeholder="https://example.com/news" :disabled="working">
-          <button type="submit" :disabled="working || !address.trim()">{{ working ? 'Looking…' : 'Find feeds' }}</button>
+          <button type="submit" data-gem-control="button-primary" :disabled="working || !address.trim()">{{ working ? 'Looking…' : 'Find feeds' }}</button>
         </div>
       </form>
       <p v-if="error" class="source-error" role="alert">{{ error }}</p>
@@ -232,7 +233,7 @@ async function exportSubscriptions(): Promise<void> {
       </div>
       <div class="source-save-row">
         <p>The publication is credited beside every story and in the colophon.</p>
-        <button type="button" :disabled="working" @click="addSelected">Add to the Bugle</button>
+        <button type="button" data-gem-control="button-primary" :disabled="working" @click="addSelected">Add to the Bugle</button>
       </div>
     </section>
 
@@ -245,7 +246,7 @@ async function exportSubscriptions(): Promise<void> {
         <div class="source-list-tools">
           <button type="button" :disabled="working || !sources.length" @click="checkSources">{{ working ? 'Working…' : 'Check now' }}</button>
           <button type="button" :disabled="working" @click="importSubscriptions">Import OPML</button>
-          <button type="button" :disabled="working || !sources.length" @click="exportSubscriptions">Export OPML</button>
+          <button type="button" :disabled="working || !sources.some(source => !source.desk)" @click="exportSubscriptions">Export OPML</button>
         </div>
       </div>
       <p v-if="notice" class="source-notice" role="status">{{ notice }}</p>
@@ -271,27 +272,29 @@ async function exportSubscriptions(): Promise<void> {
           </div>
           <div class="source-edit-actions">
             <button type="button" :disabled="working" @click="editingId = ''">Cancel</button>
-            <button type="submit" :disabled="working || !editTitle.trim()">Save</button>
+            <button type="submit" data-gem-control="button-primary" :disabled="working || !editTitle.trim()">Save</button>
           </div>
         </form>
         <div v-else class="source-main">
           <h3>{{ source.title }}</h3>
-          <p>{{ source.section === 'auto' ? 'Automatic desk' : sectionLabel(source.section as BugleSection) }} · {{ source.display === 'summary' ? 'With excerpts' : 'Headlines only' }}</p>
+          <!-- 0.5.0: a built-in desk reads an API itself: no section or presentation to choose, never removed -->
+          <p v-if="source.desk">Built in · {{ source.description }}</p>
+          <p v-else>{{ source.section === 'auto' ? 'Automatic desk' : sectionLabel(source.section as BugleSection) }} · {{ source.display === 'summary' ? 'With excerpts' : 'Headlines only' }}</p>
           <div class="source-health" :class="`source-health-${sourceHealth(source, now).tone}`">
             <span>{{ sourceHealth(source, now).label }}</span>
             <small>{{ sourceHealth(source, now).detail }}</small>
           </div>
         </div>
         <div v-if="editingId !== source.id" class="source-row-actions">
-          <button type="button" @click="beginEdit(source)">Edit</button>
+          <button v-if="!source.desk" type="button" @click="beginEdit(source)">Edit</button>
           <button type="button" @click="toggle(source.id)">{{ source.enabled ? 'Pause' : 'Enable' }}</button>
-          <button type="button" class="danger-text" @click="remove(source)">Remove</button>
+          <button v-if="!source.desk" type="button" class="danger-text" @click="remove(source)">Remove</button>
         </div>
       </article>
     </section>
 
     <footer>
-      <button type="button" @click="close?.()">Done</button>
+      <button type="button" data-gem-control="button-primary" @click="close?.()">Done</button>
     </footer>
   </div>
 </template>

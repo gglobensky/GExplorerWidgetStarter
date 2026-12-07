@@ -412,3 +412,48 @@ export function isIgdbImage(url: string): boolean {
 function isSteamCdn(url: string): boolean {
   return /^https:\/\/[^/]*(steamstatic\.com|steampowered\.com|akamaihd\.net)\//i.test(url)
 }
+
+// ── One writer at a time (0.25.0, 2026-12-06: the look-up in a worker job) ──────────────────────────────────────────
+// The look-up runs in a worker (online/lookup-worker.ts) that saves what it finds even with no Game Shop on screen;
+// the Game Shop's own changes (a link made, SteamGridDB's pictures forgotten) are sent to it while it runs. Either
+// writes a patch: only the games it changed, merged into what's saved, so neither undoes the other's work.
+
+/** The games changed (null: taken out) and SteamGridDB's key flag, as a writer saves them. */
+export type DetailsPatch = { games: Record<string, GameDetails | null>; sgdbKey?: boolean }
+
+export function patchSize(patch: DetailsPatch): number {
+  return Object.keys(patch.games).length + (patch.sgdbKey === undefined ? 0 : 1)
+}
+
+/** What <after> changed from <before> (games compared by what they hold). */
+export function diffDetails(before: DetailsDoc, after: DetailsDoc): DetailsPatch {
+  const games: Record<string, GameDetails | null> = {}
+  for (const [id, d] of Object.entries(after.games)) {
+    const old = before.games[id]
+    if (!old || JSON.stringify(old) !== JSON.stringify(d)) games[id] = d
+  }
+  for (const id of Object.keys(before.games)) if (!(id in after.games)) games[id] = null
+  return { games, ...(after.sgdbKey !== before.sgdbKey && after.sgdbKey !== undefined ? { sgdbKey: after.sgdbKey } : {}) }
+}
+
+/** <patch> applied to <doc> (in place); returns it. */
+export function applyDetailsPatch(doc: DetailsDoc, patch: DetailsPatch): DetailsDoc {
+  for (const [id, d] of Object.entries(patch.games)) {
+    if (d) doc.games[id] = d
+    else delete doc.games[id]
+  }
+  if (patch.sgdbKey !== undefined) doc.sgdbKey = patch.sgdbKey
+  return doc
+}
+
+/** Two patches, the later winning. */
+export function mergePatches(a: DetailsPatch, b: DetailsPatch): DetailsPatch {
+  return { games: { ...a.games, ...b.games }, ...(b.sgdbKey !== undefined ? { sgdbKey: b.sgdbKey } : a.sgdbKey !== undefined ? { sgdbKey: a.sgdbKey } : {}) }
+}
+
+/** <patch> merged into what's saved now, then saved. Returns the saved document. */
+export async function saveDetailsPatch(port: ConfigPort, patch: DetailsPatch): Promise<DetailsDoc> {
+  const doc = applyDetailsPatch(await loadDetails(port), patch)
+  await saveDetails(port, doc)
+  return doc
+}
