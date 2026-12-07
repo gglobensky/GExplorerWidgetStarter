@@ -27,7 +27,8 @@
         </div>
         <div v-if="!rows.length" class="gf-empty">New ▾ makes a project; Open a folder… opens one.</div>
         <button v-for="r in rows" :key="r.key" type="button"
-                class="gf-row" :class="{ on: r.path === project.state.active, dir: r.dir, flash: r.path === flashed, sel: selected.includes(r.path), drop: r.dir && dropAt === r.path }" :data-row="r.path"
+                class="gf-row" data-gem-skin="row" :class="{ dir: r.dir, flash: r.path === flashed }" :data-row="r.path"
+                :data-gem-state="[r.path === project.state.active && 'open', r.dir && dropAt === r.path && 'drop'].filter(Boolean).join(' ') || undefined"
                 :style="{ paddingLeft: `${8 + r.depth * 14}px` }"
                 v-gex-tooltip="tipOf(r)"
                 :aria-selected="selected.includes(r.path)"

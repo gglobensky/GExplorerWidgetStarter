@@ -23,7 +23,7 @@
                            @reorder="(order: string[]) => project.reorderTabs(order)"
                            @menu="(p: string, e: MouseEvent) => tabMenu(e, p)" @overflow="(ids: string[]) => hidden = ids" />
         </div>
-        <div v-if="s.active && s.conflicts.includes(s.active)" class="gf-conflict">
+        <div v-if="s.active && s.conflicts.includes(s.active)" class="gf-conflict" data-gem-skin="notice">
             <span>{{ s.active }} changed on disk while you edited it here.</span>
             <button type="button" @click="project.keepMine(s.active)">Keep mine</button>
             <button type="button" @click="project.takeDisk(s.active)">Take the disk's</button>

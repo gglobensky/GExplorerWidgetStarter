@@ -17,7 +17,7 @@
 -->
 <template>
     <div v-if="where === 'toolbar'" class="gf-tb">
-        <button ref="tbBtn" type="button" class="gf-tb-btn" :class="{ open: popOpen }" title="GEM Forge's playground: a line of code, run at once" @click="openPop">⚒</button>
+        <button ref="tbBtn" type="button" class="gf-tb-btn" data-gem-skin="toolbar-button" :data-gem-state="popOpen ? 'open' : undefined" title="GEM Forge's playground: a line of code, run at once" @click="openPop">⚒</button>
         <span ref="tbHost" class="gf-tb-host" aria-hidden="true" />
     </div>
     <div v-else-if="where === 'sidebar'" class="gf-pop gf-play-wrap">
@@ -37,7 +37,7 @@
             <button type="button" class="gf-btn" :disabled="!s.id" title="The project's files in one .zip archive (for an AI, or to share)" @click="project.exportZip()">Export .zip…</button>
             <button type="button" class="gf-btn" :disabled="!s.id" title="The problems and the console, to paste in a chat" @click="copy('problems')">Copy problems</button>
             <button ref="widgetBtn" type="button" class="gf-btn" :disabled="!s.id || s.installing" title="Install, update or uninstall this widget" @click="widgetMenu">{{ s.installing ? 'Installing…' : 'Widget ▾' }}</button>
-            <button type="button" class="gf-run" :disabled="!s.id || s.building" @click="project.run()">{{ s.building ? 'Building…' : '▶ Run' }}</button>
+            <button type="button" class="gf-run" data-gem-skin="run" :disabled="!s.id || s.building" @click="project.run()">{{ s.building ? 'Building…' : '▶ Run' }}</button>
         </header>
         <div v-if="s.status" class="gf-status" :class="{ bad: !s.statusOk }">{{ s.status }}</div>
 
@@ -45,14 +45,14 @@
             <template v-for="p in layout.pages" :key="p.id">
                 <input v-if="renaming === p.id" ref="renameBox" v-model="renameText" class="gf-page-name"
                        @keydown.enter="finishRename" @keydown.esc="renaming = ''" @blur="finishRename">
-                <button v-else type="button" class="gf-page" :class="{ on: p.id === layout.page }"
+                <button v-else type="button" class="gf-page" data-gem-skin="page-tab" :aria-current="p.id === layout.page ? 'page' : undefined"
                         title="Double-click to rename; right-click for more" @click="change({ ...layout, page: p.id })"
                         @dblclick="startRename(p.id)" @contextmenu.prevent="pageMenu($event, p.id)">{{ pageName(layout, p) }}<span v-if="dirtyPage === p.id" class="gf-dirty" title="Files not saved">●</span></button>
             </template>
-            <button type="button" class="gf-page gf-page-add" title="A new page" :disabled="layout.pages.length >= MAX_PAGES" @click="change(addPage(layout))">＋</button>
+            <button type="button" class="gf-page gf-page-add" data-gem-skin="page-tab" title="A new page" :disabled="layout.pages.length >= MAX_PAGES" @click="change(addPage(layout))">＋</button>
             <span class="gf-grow" />
             <button ref="partBtn" type="button" class="gf-btn" @click="partMenu">＋ Part</button>
-            <button v-if="!narrow" type="button" class="gf-btn" :class="{ on: arranging }" title="Move and resize the tiles of this page" @click="arranging = !arranging">✎ {{ arranging ? 'Done' : 'Arrange' }}</button>
+            <button v-if="!narrow" type="button" class="gf-btn" :aria-pressed="arranging" title="Move and resize the tiles of this page" @click="arranging = !arranging">✎ {{ arranging ? 'Done' : 'Arrange' }}</button>
         </nav>
 
         <TileGrid class="gf-main" :project="project" :layout="layout" :arranging="arranging && !narrow" :narrow="narrow" @change="change" />
@@ -559,3 +559,63 @@ onBeforeUnmount(() => {
     if (!life) { sdk.ui?.().setDraft?.(null); terminal.release(); void project.dispose(); void play.project.dispose() }
 })
 </script>
+
+<style skin>
+/* 0.7.0 (2026-12-07; claude/shell-changes-2026-12-07-forge-070.md): GEM Forge's look, its default skin, as it was. Its
+   colours are the theme's (bars, tiles, lines, text, accent) and its own warm Run, the problems' red and yellow, the
+   watched folder's green. Its plain buttons, fields and checkboxes are GEM Shell's controls (pressed: aria-pressed).
+   The code editor keeps GEM Shell's code colours (Appearance ▸ Widgets ▸ Code). */
+@colours forge "GEM Forge" {
+    tile "Tiles": fill theme(bg);
+    chrome "Bars": fill theme(surface2);
+    text "Text": theme(fg);
+    line "Lines": decor theme(border);
+    accent "Accent": control theme(accent);
+    run "Run": control #e8823a;
+    on-run "On Run": #1b1208;
+    bad "Errors": decor #e0645c;
+    warn "Warnings": decor #d6a23c;
+    ok "Watching a folder": decor #4cba74;
+}
+
+@slot run "Run";
+@slot page-tab "A page's tab";
+@slot tile "A tile";
+@slot tile-head "A tile's head";
+@slot tile-tab "A tile's tab";
+@slot tile-more "A tile's menu (⋯)";
+@slot row "A row (files, problems, results)" states(open "The file in the editor", drop "Drop here");
+@slot count "A count (problems, results)";
+@slot notice "A note (changed on disk, build failed)";
+@slot link "A link in the console";
+@slot toolbar-button "In the toolbar: ⚒" states(open "Its playground open");
+
+run { border: 0px solid mix(var(--my-run) 0%, transparent); border-radius: 6px; background-color: var(--my-run); color: var(--my-on-run); font-weight: 600; }
+run:hover { background-color: mix(var(--my-run) 88%, #ffffff); }
+run:disabled { opacity: 45%; }
+
+page-tab { border: 1px solid mix(var(--my-line) 0%, transparent); border-radius: 6px; color: mix(var(--my-text) 58%, transparent); }
+page-tab:hover { -gem-tint: mix(var(--my-text) 8%, transparent); }
+page-tab:selected { border: 1px solid var(--my-line); background-color: var(--my-chrome); color: var(--my-text); }
+
+tile { border: 1px solid var(--my-line); border-radius: 8px; background-color: var(--my-tile); }
+tile-head { border-bottom: 1px solid var(--my-line); }
+tile-tab { border-bottom: 2px solid mix(var(--my-run) 0%, transparent); color: mix(var(--my-text) 58%, transparent); }
+tile-tab:hover { color: var(--my-text); }
+tile-tab:selected { border-bottom: 2px solid var(--my-run); color: var(--my-text); }
+tile-more { border-radius: 5px; }
+tile-more:hover { -gem-tint: mix(var(--my-text) 10%, transparent); }
+
+row:hover { -gem-tint: mix(var(--my-text) 7%, transparent); }
+row:selected { background-color: mix(var(--my-accent) 22%, transparent); }
+row:open { box-shadow: inset 2px 0 0 0 var(--my-accent); }
+row:drop { background-color: mix(var(--my-accent) 15%, transparent); outline: 1px dashed var(--my-accent); outline-offset: -2px; }
+
+count { border-radius: 8px; background-color: var(--my-bad); color: #ffffff; }
+notice { background-color: mix(var(--my-warn) 18%, transparent); border-radius: 5px; }
+link { color: var(--my-accent); text-decoration: underline; }
+
+toolbar-button { border-radius: 6px; color: var(--my-run); }
+toolbar-button:hover { background-color: mix(var(--my-text) 10%, transparent); }
+toolbar-button:open { background-color: mix(var(--my-text) 10%, transparent); }
+</style>

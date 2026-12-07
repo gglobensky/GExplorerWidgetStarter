@@ -22,13 +22,13 @@
             <span class="gf-pv-places" role="group" aria-label="Real placement"
                   v-gex-tooltip="{ content: 'Real placement', detail: 'Where GEM Shell runs the preview: as it would be placed by a user.' }">
                 <!-- 0.5.3 (2026-11-15, Guillaume): the placements its entry.ts doesn't declare are greyed -->
-                <button v-for="c in CONTEXTS" :key="c" type="button" class="gf-seg" :class="{ on: o.context === c, off: !!allowed && !allowed.includes(c) }"
+                <button v-for="c in CONTEXTS" :key="c" type="button" class="gf-seg" :class="{ off: !!allowed && !allowed.includes(c) }" :aria-pressed="o.context === c"
                         :aria-disabled="!!allowed && !allowed.includes(c)"
                         v-gex-tooltip="allowed && !allowed.includes(c) ? { content: `Not declared: ${c}`, detail: notDeclaredTip(c) } : undefined"
                         @click="setContext(c)">{{ c }}</button>
             </span>
             <span class="gf-grow" />
-            <button v-if="o.context !== 'grid'" type="button" class="gf-ib" :class="{ on: simOpen }" title="Simulate the space it gets" @click="simOpen = !simOpen">⇕</button>
+            <button v-if="o.context !== 'grid'" type="button" class="gf-ib" :aria-pressed="simOpen" title="Simulate the space it gets" @click="simOpen = !simOpen">⇕</button>
             <button v-if="o.context === 'grid' && (o.gridCols || o.gridRows || o.gridCol || o.gridRow)" type="button" class="gf-ib" title="The whole hub" @click="setOpt({ gridCols: undefined, gridRows: undefined, gridCol: undefined, gridRow: undefined })">⤢</button>
             <button type="button" class="gf-ib" title="In a window of its own" :disabled="!s.build" @click="openWindow">⧉</button>
         </div>
@@ -45,7 +45,7 @@
             <label>Width <input type="range" min="36" max="600" step="4" :value="o.width ?? 200" @input="setOpt({ width: num($event) })"><b>{{ o.width ? `${o.width} px` : 'auto' }}</b></label>
             <span class="gf-pv-sim-btns"><button type="button" class="gf-btn" :disabled="!o.width" @click="setOpt({ width: undefined })">As wide as it wants</button></span>
         </div>
-        <div v-if="s.build && s.errors.length" class="gf-pv-banner">
+        <div v-if="s.build && s.errors.length" class="gf-pv-banner" data-gem-skin="notice">
             Showing the last build that worked ({{ new Date(s.lastOkAt).toLocaleTimeString() }}) · {{ s.errors.length }} problem{{ s.errors.length === 1 ? '' : 's' }}
         </div>
         <div ref="area" class="gf-pv-area" :class="{ sized: o.context === 'grid' }">

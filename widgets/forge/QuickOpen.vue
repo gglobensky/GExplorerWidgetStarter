@@ -10,7 +10,7 @@
         <input ref="box" v-model="q" class="gf-pop-in gf-quick-in" spellcheck="false" placeholder="A file's name or path…"
                @keydown="onKey">
         <div class="gf-list gf-quick-list">
-            <button v-for="(r, i) in shown" :key="r.path" type="button" class="gf-quick-row" :class="{ on: i === at }"
+            <button v-for="(r, i) in shown" :key="r.path" type="button" class="gf-quick-row" data-gem-skin="row" :aria-selected="i === at"
                     @mouseenter="at = i" @click="pick(r.path)">
                 <span class="gf-quick-name"><template v-for="(c, j) in r.parts" :key="j"><b v-if="c.hit">{{ c.t }}</b><template v-else>{{ c.t }}</template></template></span>
                 <span class="gf-dim gf-quick-dir">{{ r.dir }}</span>

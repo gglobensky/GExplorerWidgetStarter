@@ -35,12 +35,12 @@
     </div>
     <div class="gf-list">
         <div v-if="!errs.length && !warns.length && !stale && !typed.length && !s.checked.files.length && !s.checked.running" class="gf-empty">{{ s.build || s.lastOkAt ? 'No problems.' : 'Run the project to see its problems.' }}</div>
-        <div v-for="(p, i) in errs" :key="'e' + i" class="gf-prob" :class="'err'" role="button" tabindex="0" @click="go(p)" @keydown.enter="go(p)" @contextmenu.prevent="menu($event, p)">
+        <div v-for="(p, i) in errs" :key="'e' + i" class="gf-prob" data-gem-skin="row" :class="'err'" role="button" tabindex="0" @click="go(p)" @keydown.enter="go(p)" @contextmenu.prevent="menu($event, p)">
             <span class="gf-pi">✘</span><span class="gf-pt">{{ p.text }}</span><span class="gf-pw">{{ where(p) }}</span>
             <button v-if="pkgOf(p)" type="button" class="gf-ib gf-padd" :disabled="s.pkg.busy" :title="`npm: add ${pkgOf(p)} to the project (GEM Shell asks first)`" @click.stop="project.addPackage(pkgOf(p)!)">＋ Add {{ pkgOf(p) }}</button>
             <button type="button" class="gf-ib gf-pcopy" title="Copy this problem" @click.stop="copy([p])">⧉</button>
         </div>
-        <div v-for="(p, i) in warns" :key="'w' + i" class="gf-prob" :class="'warn'" role="button" tabindex="0" @click="go(p)" @keydown.enter="go(p)" @contextmenu.prevent="menu($event, p)">
+        <div v-for="(p, i) in warns" :key="'w' + i" class="gf-prob" data-gem-skin="row" :class="'warn'" role="button" tabindex="0" @click="go(p)" @keydown.enter="go(p)" @contextmenu.prevent="menu($event, p)">
             <span class="gf-pi">▲</span><span class="gf-pt">{{ p.text }}</span><span class="gf-pw">{{ where(p) }}</span>
             <button v-if="pkgOf(p)" type="button" class="gf-ib gf-padd" :disabled="s.pkg.busy" :title="`npm: add ${pkgOf(p)} to the project (GEM Shell asks first)`" @click.stop="project.addPackage(pkgOf(p)!)">＋ Add {{ pkgOf(p) }}</button>
             <button type="button" class="gf-ib gf-pcopy" title="Copy this problem" @click.stop="copy([p])">⧉</button>
@@ -51,7 +51,7 @@
         <div v-if="s.typesNote" class="gf-prob-head gf-busy"><span class="gf-spin" />{{ s.typesNote }}</div>
         <template v-if="typed.length">
             <div class="gf-prob-head">As you type (TypeScript): {{ s.typeProblems.path }}</div>
-        <div v-for="(p, i) in typed" :key="'t' + i" class="gf-prob" :class="p.rule === 'error' ? 'err' : 'warn'" role="button" tabindex="0" @click="go(p)" @keydown.enter="go(p)" @contextmenu.prevent="menu($event, p)">
+        <div v-for="(p, i) in typed" :key="'t' + i" class="gf-prob" data-gem-skin="row" :class="p.rule === 'error' ? 'err' : 'warn'" role="button" tabindex="0" @click="go(p)" @keydown.enter="go(p)" @contextmenu.prevent="menu($event, p)">
             <span class="gf-pi">{{ p.rule === 'error' ? '✘' : '▲' }}</span><span class="gf-pt">{{ p.text }}</span><span class="gf-pw">{{ where(p) }}</span>
             <button v-if="pkgOf(p)" type="button" class="gf-ib gf-padd" :disabled="s.pkg.busy" :title="`npm: add ${pkgOf(p)} to the project (GEM Shell asks first)`" @click.stop="project.addPackage(pkgOf(p)!)">＋ Add {{ pkgOf(p) }}</button>
             <button type="button" class="gf-ib gf-pcopy" title="Copy this problem" @click.stop="copy([p])">⧉</button>
@@ -61,7 +61,7 @@
             <div class="gf-prob-head">All files ({{ s.checked.files.length }} with problems, {{ when }})</div>
             <template v-for="f in s.checked.files" :key="'f' + f.path">
                 <div class="gf-pfile" :title="f.path">{{ f.path }} <span class="gf-pcount">{{ f.items.length }}</span></div>
-                <div v-for="(p, i) in f.items" :key="f.path + i" class="gf-prob" :class="p.rule === 'error' ? 'err' : 'warn'" role="button" tabindex="0" @click="go(p)" @keydown.enter="go(p)" @contextmenu.prevent="menu($event, p)">
+                <div v-for="(p, i) in f.items" :key="f.path + i" class="gf-prob" data-gem-skin="row" :class="p.rule === 'error' ? 'err' : 'warn'" role="button" tabindex="0" @click="go(p)" @keydown.enter="go(p)" @contextmenu.prevent="menu($event, p)">
                     <span class="gf-pi">{{ p.rule === 'error' ? '✘' : '▲' }}</span><span class="gf-pt">{{ p.text }}</span><span class="gf-pw">{{ p.line }}:{{ p.column }}</span>
                     <button v-if="pkgOf(p)" type="button" class="gf-ib gf-padd" :disabled="s.pkg.busy" :title="`npm: add ${pkgOf(p)} to the project (GEM Shell asks first)`" @click.stop="project.addPackage(pkgOf(p)!)">＋ Add {{ pkgOf(p) }}</button>
                     <button type="button" class="gf-ib gf-pcopy" title="Copy this problem" @click.stop="copy([p])">⧉</button>

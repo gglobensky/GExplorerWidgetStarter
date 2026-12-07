@@ -12,21 +12,21 @@
             <gex-tab-strip class="gf-narrow-tabs" :items="narrowTabs" :active-id="narrowPart" variant="header" overflow="scroll"
                            activation="auto" label="Parts" @activate="(k: string) => narrowPart = k as PartId"
                            @menu="(k: string, e: MouseEvent) => partMenu(e, k as PartId)" />
-            <section v-if="narrowPart" class="gf-tile gf-narrow-tile">
+            <section v-if="narrowPart" class="gf-tile gf-narrow-tile" data-gem-skin="tile">
                 <component :is="components[kindOf(narrowPart)]" :key="narrowPart" :project="project" v-bind="extra(narrowPart)" />
             </section>
             <div v-else class="gf-empty">This page is empty: ＋ Part adds one.</div>
         </template>
         <div v-else class="gf-grid" :style="gridStyle">
-            <section v-for="t in shown" :key="t.id" class="gf-tile" :class="{ dragging: drag?.id === t.id }" :style="cellStyle(t.rect)">
-                <div class="gf-tile-head gf-tabbed" :class="{ grab: arranging }" @pointerdown="arranging && startMove($event, t)">
-                    <button v-for="k in t.parts" :key="k" type="button" :class="{ on: k === t.active }"
+            <section v-for="t in shown" :key="t.id" class="gf-tile" data-gem-skin="tile" :class="{ dragging: drag?.id === t.id }" :style="cellStyle(t.rect)">
+                <div class="gf-tile-head gf-tabbed" data-gem-skin="tile-head" :class="{ grab: arranging }" @pointerdown="arranging && startMove($event, t)">
+                    <button v-for="k in t.parts" :key="k" type="button" data-gem-skin="tile-tab" :aria-pressed="k === t.active"
                             @pointerdown.stop="arranging && startMove($event, t)"
                             @click="emit('change', setActive(layout, t.id, k))" @contextmenu.prevent="partMenu($event, k)">
-                        {{ partTitle(k) }}<span v-if="k === 'problems' && errors" class="gf-count">{{ errors }}</span>
+                        {{ partTitle(k) }}<span v-if="k === 'problems' && errors" class="gf-count" data-gem-skin="count">{{ errors }}</span>
                     </button>
                     <span class="gf-grow" />
-                    <button type="button" class="gf-more" title="Detach, attach, move, close" @pointerdown.stop @click="partMenu($event, t.active)">⋯</button>
+                    <button type="button" class="gf-more" data-gem-skin="tile-more" title="Detach, attach, move, close" @pointerdown.stop @click="partMenu($event, t.active)">⋯</button>
                 </div>
                 <div class="gf-tile-body">
                     <component :is="components[kindOf(t.active)]" :key="t.active" :project="project" v-bind="extra(t.active)" />

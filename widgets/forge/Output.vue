@@ -5,7 +5,7 @@
     <div ref="box" class="gf-list gf-out">
         <div v-if="!s.logs.length" class="gf-empty">What your widget writes with console.log shows here.</div>
         <div v-for="(l, i) in s.logs" :key="i" class="gf-log" :class="l.level"><span class="gf-time">{{ l.time }}</span><template
-            v-for="(part, j) in pieces(l.text)" :key="j"><button v-if="part.at" type="button" class="gf-out-link" :title="`Open ${part.at.path} at line ${part.at.line}`"
+            v-for="(part, j) in pieces(l.text)" :key="j"><button v-if="part.at" type="button" class="gf-out-link" data-gem-skin="link" :title="`Open ${part.at.path} at line ${part.at.line}`"
             @click="open(part.at!)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></div>
     </div>
 </template>

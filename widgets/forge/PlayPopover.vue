@@ -11,7 +11,7 @@
         <textarea ref="input" v-model="code" class="gf-pop-in" rows="2" spellcheck="false"
                   placeholder="1 + 1   ·   console.log(sdk.platform?.())   ·   <template>…" @keydown="onKey" />
         <div class="gf-pop-bar">
-            <button type="button" class="gf-run" :disabled="s.building" @click="onRun()">{{ s.building ? '…' : '▶ Run' }}</button>
+            <button type="button" class="gf-run" data-gem-skin="run" :disabled="s.building" @click="onRun()">{{ s.building ? '…' : '▶ Run' }}</button>
             <button type="button" class="gf-btn" title="What it shows, in a window of its own" :disabled="!s.build" @click="onWindow()">📌 Result</button>
             <button type="button" class="gf-btn" title="The whole playground in a window: the editor, its examples, the result and the console" @click="onExpand()">⤢ Full playground</button>
             <span class="gf-grow" />

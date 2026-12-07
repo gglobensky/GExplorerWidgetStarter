@@ -1460,9 +1460,9 @@ digit:changed::before {                                            /* the old va
 }
 ```
 
-- **`@keyframes`** (16 a skin, 8 frames each: `from`, `to`, `<n>%`): a frame animates `opacity`, `filter`,
-  `translate`, `rotate`, `scale`, `background-color`, `background-position`, `border-color`, `box-shadow`, `color`,
-  `text-shadow`, `letter-spacing`. GEM Shell renames them per skin and widget: names never meet another skin's.
+- **`@keyframes`** (16 a skin, 8 frames each: `from`, `to`, `<n>%`): a frame animates `opacity`, `filter` (brightness, blur;
+  2026-12-07: sepia, grayscale, contrast, saturate), `translate`, `rotate`, `scale`, `background-color`,
+  `background-position`, `border-color`, `box-shadow`, `color`, `text-shadow`, `letter-spacing`. GEM Shell renames them per skin and widget: names never meet another skin's.
 - **`animation`** in any slot's or decoration's rule, any state: `<name> <duration> [<easing>] [<delay>] [<count> |
   infinite] [<direction>] [<fill>]`, 2 a rule. In the normal state it plays when the element appears (or loops); in a
   state, while the state lasts. Easings: `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `steps(<n>)`,

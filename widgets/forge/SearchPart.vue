@@ -9,9 +9,9 @@
     <div class="gf-search">
         <div class="gf-search-bar">
             <input ref="box" v-model="q" class="gf-search-in" spellcheck="false" placeholder="Find in files…" @keydown.enter="run(true)">
-            <button type="button" class="gf-ib" :class="{ on: o.caseSensitive }" title="Match case" @click="o.caseSensitive = !o.caseSensitive">Aa</button>
-            <button type="button" class="gf-ib" :class="{ on: o.word }" title="Whole words" @click="o.word = !o.word">W</button>
-            <button type="button" class="gf-ib" :class="{ on: o.regex }" title="A regular expression" @click="o.regex = !o.regex">.*</button>
+            <button type="button" class="gf-ib" :aria-pressed="!!o.caseSensitive" title="Match case" @click="o.caseSensitive = !o.caseSensitive">Aa</button>
+            <button type="button" class="gf-ib" :aria-pressed="!!o.word" title="Whole words" @click="o.word = !o.word">W</button>
+            <button type="button" class="gf-ib" :aria-pressed="!!o.regex" title="A regular expression" @click="o.regex = !o.regex">.*</button>
         </div>
         <div class="gf-search-bar">
             <input v-model="rep" class="gf-search-in" spellcheck="false" placeholder="Replace with…">
@@ -20,13 +20,13 @@
         <div class="gf-dim gf-search-sum">{{ summary }}</div>
         <div class="gf-list gf-search-list">
             <template v-for="f in results" :key="f.path">
-                <button type="button" class="gf-search-file" @click="toggle(f.path)">
+                <button type="button" class="gf-search-file" data-gem-skin="row" @click="toggle(f.path)">
                     <span>{{ folded.has(f.path) ? '▸' : '▾' }}</span><b>{{ f.path.split('/').pop() }}</b>
                     <span class="gf-dim">{{ f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '' }}</span>
-                    <span class="gf-count">{{ f.hits.length }}</span>
+                    <span class="gf-count" data-gem-skin="count">{{ f.hits.length }}</span>
                 </button>
                 <template v-if="!folded.has(f.path)">
-                    <button v-for="(h, i) in f.hits" :key="i" type="button" class="gf-search-hit" @click="project.open(f.path, { line: h.line, column: h.column })">
+                    <button v-for="(h, i) in f.hits" :key="i" type="button" class="gf-search-hit" data-gem-skin="row" @click="project.open(f.path, { line: h.line, column: h.column })">
                         <span class="gf-dim gf-search-ln">{{ h.line }}</span>
                         <span class="gf-search-text">{{ h.before }}<mark>{{ h.match }}</mark>{{ h.after }}</span>
                     </button>

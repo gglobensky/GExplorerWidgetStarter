@@ -1,14 +1,19 @@
-/* widgets/forge/forge.css: GEM Forge 0.1 (the prototype's look: tiles on the hub, a warm accent for Run). */
+/* widgets/forge/forge.css: GEM Forge 0.1 (the prototype's look: tiles on the hub, a warm accent for Run).
+   0.7.0 (2026-12-07; claude/shell-changes-2026-12-07-forge-070.md): its paint is its default skin (Widget.vue's
+   <style skin>: Run, the page tabs, the tiles and their tabs, the rows, the counts, the notes, the toolbar's ⚒); its
+   buttons, fields and checkboxes are GEM Shell's controls. Here the layout, and what the skin can't say (the editor,
+   the preview's frame and grips, the console's colours). */
 .gf {
-    --gf-fg: var(--gex-fg, #e6e6e6);
+    /* 0.7.0: from the skin's colours (Widget.vue's <style skin>, @colours forge): the theme's unless a skin says */
+    --gf-fg: var(--my-text);
     --gf-dim: color-mix(in oklab, var(--gf-fg) 58%, transparent);
-    --gf-line: var(--gex-border, rgba(255, 255, 255, .12));
-    --gf-tile: var(--gex-bg, #1b1b1f);
-    --gf-chrome: var(--gex-surface, #232328);
-    --gf-accent: var(--gex-accent, #5aa9d6);
-    --gf-run: #e8823a;
-    --gf-bad: #e0645c;
-    --gf-warn: #d6a23c;
+    --gf-line: var(--my-line);
+    --gf-tile: var(--my-tile);
+    --gf-chrome: var(--my-chrome);
+    --gf-accent: var(--my-accent);
+    --gf-run: var(--my-run);
+    --gf-bad: var(--my-bad);
+    --gf-warn: var(--my-warn);
     --gf-mono: var(--gex-font-mono, "Cascadia Mono", Consolas, monospace);
     height: 100%;
     min-height: 0;
@@ -24,39 +29,31 @@
 .gf-bar { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; }
 .gf-logo { color: var(--gf-run); font-size: 16px; }
 .gf-grow { flex: 1; }
-.gf-btn, .gf-seg, .gf-ib {
-    border: 1px solid var(--gf-line); background: var(--gf-chrome); border-radius: 6px; padding: 4px 10px; cursor: pointer;
-}
-.gf-btn:hover:not(:disabled), .gf-seg:hover, .gf-ib:hover:not(:disabled) { background: color-mix(in oklab, var(--gf-fg) 10%, var(--gf-chrome)); }
-.gf-btn:disabled, .gf-ib:disabled, .gf-run:disabled { opacity: .45; cursor: default; }
-.gf-run { border: 0; border-radius: 6px; padding: 5px 14px; background: var(--gf-run); color: #1b1208 !important; font-weight: 600; cursor: pointer; }
+.gf-btn, .gf-seg, .gf-ib { padding: 4px 10px; cursor: pointer; }   /* 0.7.0: GEM Shell's buttons (pressed: aria-pressed) */
+.gf-btn:disabled, .gf-ib:disabled, .gf-run:disabled { cursor: default; }
+.gf-run { padding: 5px 14px; cursor: pointer; }   /* 0.7.0: the skin's run */
 .gf-check { display: inline-flex; align-items: center; gap: 4px; color: var(--gf-dim); margin-left: 4px; }
 .gf-status { flex: none; color: var(--gf-dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gf-status.bad { color: var(--gf-warn); }
 .gf-dim { color: var(--gf-dim); }
 .gf-empty { color: var(--gf-dim); padding: 12px; }
-.gf-count { margin-left: 5px; background: var(--gf-bad); color: #fff; border-radius: 8px; padding: 0 6px; font-size: 11px; }
+.gf-count { margin-left: 5px; padding: 0 6px; font-size: 11px; }   /* 0.7.0: the skin's count */
 
 /* Pages (layout.ts): the bar, then the page's tiles on a 12-column grid (TileGrid.vue) */
 .gf-pages { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap; }
-.gf-page { border: 1px solid transparent; background: none; border-radius: 6px; padding: 3px 10px; cursor: pointer; color: var(--gf-dim); }
-.gf-page:hover { background: color-mix(in oklab, var(--gf-fg) 8%, transparent); }
-.gf-page.on { color: var(--gf-fg); background: var(--gf-chrome); border-color: var(--gf-line); }
+.gf-page { background: none; padding: 3px 10px; cursor: pointer; }   /* 0.7.0: the skin's page-tab (the page shown: aria-current) */
 .gf-page-add { padding: 3px 8px; }
-.gf-page-name { width: calc(var(--gex-px, 1px) * 110); border: 1px solid var(--gf-accent); background: var(--gf-chrome); color: inherit; border-radius: 6px; padding: 3px 8px; font: inherit; }
-.gf-btn.on { border-color: var(--gf-accent); color: var(--gf-accent); }
+.gf-page-name { width: calc(var(--gex-px, 1px) * 110); padding: 3px 8px; font: inherit; }   /* 0.7.0: GEM Shell's field */
 .gf-main { flex: 1; min-height: 0; }
 .gf-grid-host { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .gf-grid { display: grid; position: relative; min-height: 100%; }
-.gf-tile { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--gf-line); border-radius: 8px; background: var(--gf-tile); overflow: hidden; }
+.gf-tile { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }   /* 0.7.0: the skin's tile */
 .gf-tile.dragging { outline: 2px solid var(--gf-accent); z-index: 2; }
-.gf-tile-head { flex: none; padding: 6px 10px; border-bottom: 1px solid var(--gf-line); font-weight: 600; }
+.gf-tile-head { flex: none; padding: 6px 10px; font-weight: 600; }   /* 0.7.0: the skin's tile-head */
 .gf-tile-head.gf-tabbed { display: flex; align-items: center; gap: 2px; padding: 0 4px 0 6px; }
 .gf-tile-head.grab { cursor: grab; background: color-mix(in oklab, var(--gf-accent) 10%, transparent); }
-.gf-tabbed button { border: 0; border-bottom: 2px solid transparent; background: none; padding: 6px 8px; cursor: pointer; color: var(--gf-dim); white-space: nowrap; }
-.gf-tabbed button.on { color: var(--gf-fg); border-bottom-color: var(--gf-run); }
-.gf-tabbed .gf-more { border: 0; padding: 2px 8px; border-radius: 5px; letter-spacing: 1px; }
-.gf-tabbed .gf-more:hover { background: color-mix(in oklab, var(--gf-fg) 10%, transparent); }
+.gf-tabbed button { border: 0; background: none; padding: 6px 8px; cursor: pointer; white-space: nowrap; }   /* 0.7.0: the skin's tile-tab (shown: aria-pressed) */
+.gf-tabbed .gf-more { padding: 2px 8px; letter-spacing: 1px; }   /* 0.7.0: the skin's tile-more */
 .gf-tile-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .gf-arrange-cover { position: absolute; inset: 0; background: color-mix(in oklab, var(--gf-tile) 55%, transparent); }
 .gf-resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; z-index: 3;
@@ -79,13 +76,9 @@
 /* 0.1.9: the project's name opens its menu (a click or a right-click) */
 .gf-ex-head.live { cursor: pointer; border-radius: 4px; }
 .gf-ex-head.live:hover { background: color-mix(in oklab, var(--gf-fg) 7%, transparent); }
-.gf-row.sel { background: color-mix(in oklab, var(--gf-accent) 22%, transparent); }
-/* 0.1.10: the file in the editor, when it isn't the selection: a mark at its left */
-.gf-row.on:not(.sel) { background: none; box-shadow: inset 2px 0 0 var(--gf-accent); }
-.gf-dot { width: 7px; height: 7px; border-radius: 50%; background: #4cba74; }
+/* 0.7.0: a row's look is the skin's row (hovered, selected: aria-selected, open: the file in the editor, drop) */
+.gf-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--my-ok); }
 .gf-row { display: flex; align-items: center; gap: 6px; border: 0; background: none; text-align: left; padding: 3px 8px; cursor: pointer; }
-.gf-row:hover { background: color-mix(in oklab, var(--gf-fg) 7%, transparent); }
-.gf-row.on { background: color-mix(in oklab, var(--gf-accent) 20%, transparent); }
 .gf-ico { width: 14px; text-align: center; color: var(--gf-dim); font-size: 11px; }
 .gf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gf-dirty { color: var(--gf-run); font-size: 10px; }
@@ -104,9 +97,9 @@
     --tab-header-active-fg: var(--gf-fg); --tab-header-active-bg: var(--gf-tile); --tab-header-active-border: var(--gf-line);
 }
 .gf-row.flash { background: color-mix(in oklab, var(--gf-accent) 28%, transparent); transition: background .3s; }
-.gf-conflict { display: flex; align-items: center; gap: 8px; flex: none; padding: 5px 10px; background: color-mix(in oklab, var(--gf-warn) 18%, transparent); font-size: 12px; }
+.gf-conflict { display: flex; align-items: center; gap: 8px; flex: none; padding: 5px 10px; font-size: 12px; }   /* 0.7.0: the skin's notice */
 .gf-conflict span { flex: 1; }
-.gf-conflict button { border: 1px solid var(--gf-line); background: var(--gf-chrome); border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+.gf-conflict button { padding: 2px 8px; cursor: pointer; }   /* GEM Shell's buttons */
 .gf-cm { flex: 1; min-height: 0; overflow: hidden; }
 .gf-cm .cm-editor { height: 100%; }
 .gf-cm .cm-editor.cm-focused { outline: none; }
@@ -116,11 +109,10 @@
 .gf-pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: none; }   /* 0.2.18: wraps in a narrow part */
 .gf-pv-places { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .gf-seg { padding: 2px 8px; font-size: 12px; }
-.gf-seg.on { border-color: var(--gf-accent); color: var(--gf-accent); }
 /* 0.5.3: a placement the build doesn't declare (its tooltip says why) */
 .gf-seg.off { opacity: .4; cursor: not-allowed; }
 .gf-ib { padding: 2px 8px; }
-.gf-pv-banner { flex: none; padding: 4px 8px; border-radius: 5px; font-size: 12px; background: color-mix(in oklab, var(--gf-warn) 18%, transparent); color: var(--gf-warn); }
+.gf-pv-banner { flex: none; padding: 4px 8px; font-size: 12px; color: var(--gf-warn); }   /* 0.7.0: the skin's notice */
 .gf-pv-area { flex: 1; min-height: 60px; position: relative; }
 /* 0.1.9: what the preview covers (the dashed frame); in grid, sized by its grip */
 .gf-pv-frame { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 1px dashed color-mix(in oklab, var(--gf-accent) 45%, transparent); border-radius: 6px; display: grid; place-items: center; }
@@ -134,8 +126,7 @@
 
 /* Problems, Output */
 .gf-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
-.gf-prob { display: flex; align-items: baseline; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 4px 10px; cursor: pointer; }
-.gf-prob:hover { background: color-mix(in oklab, var(--gf-fg) 7%, transparent); }
+.gf-prob { display: flex; align-items: baseline; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 4px 10px; cursor: pointer; }   /* 0.7.0: the skin's row */
 .gf-pi { flex: none; }
 .gf-prob.err .gf-pi { color: var(--gf-bad); }
 .gf-prob.warn .gf-pi { color: var(--gf-warn); }
@@ -156,15 +147,16 @@
 
 /* 0.1d: the playground (Playground.vue: the sidebar, the IDE's part; PlayPopover.vue: the toolbar's popover) */
 .gf-pop, .gf-tb, .gf-play {
-    --gf-fg: var(--gex-fg, #e6e6e6);
+    /* 0.7.0: from the skin's colours (Widget.vue's <style skin>, @colours forge): the theme's unless a skin says */
+    --gf-fg: var(--my-text);
     --gf-dim: color-mix(in oklab, var(--gf-fg) 58%, transparent);
-    --gf-line: var(--gex-border, rgba(255, 255, 255, .12));
-    --gf-tile: var(--gex-bg, #1b1b1f);
-    --gf-chrome: var(--gex-surface, #232328);
-    --gf-accent: var(--gex-accent, #5aa9d6);
-    --gf-run: #e8823a;
-    --gf-bad: #e0645c;
-    --gf-warn: #d6a23c;
+    --gf-line: var(--my-line);
+    --gf-tile: var(--my-tile);
+    --gf-chrome: var(--my-chrome);
+    --gf-accent: var(--my-accent);
+    --gf-run: var(--my-run);
+    --gf-bad: var(--my-bad);
+    --gf-warn: var(--my-warn);
     --gf-mono: var(--gex-font-mono, "Cascadia Mono", Consolas, monospace);
     color: var(--gf-fg);
     font: 13px/1.35 var(--gex-font, system-ui, "Segoe UI", sans-serif);
@@ -185,24 +177,18 @@
 .gf-play-wrap { height: 100%; display: flex; flex-direction: column; padding: 4px; box-sizing: border-box; color: var(--gf-fg); }
 .gf-pop { width: 460px; max-width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; box-sizing: border-box; }
 .gf-pop-in { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; max-height: 240px; font: 12.5px/1.4 var(--gf-mono);
-    color: inherit; background: var(--gf-tile); border: 1px solid var(--gf-line); border-radius: 6px; padding: 6px 8px; }
-.gf-pop-in:focus { outline: none; border-color: var(--gf-accent); }
+    padding: 6px 8px; }   /* 0.7.0: GEM Shell's field */
 .gf-pop-bar { display: flex; align-items: center; gap: 6px; }
 .gf-pop-out { max-height: 220px; min-height: 48px; border: 1px solid var(--gf-line); border-radius: 6px; }
 .gf-tb { position: relative; height: 100%; display: flex; align-items: center; }
-.gf-tb-btn { height: calc(var(--gex-px, 1px) * 28); min-width: calc(var(--gex-px, 1px) * 32); border: 1px solid transparent; background: none; border-radius: 6px; cursor: pointer; color: var(--gf-run) !important; font-size: 16px; }
-.gf-tb-btn:hover, .gf-tb-btn.open { background: color-mix(in oklab, var(--gf-fg) 10%, transparent); }
+.gf-tb-btn { height: calc(var(--gex-px, 1px) * 28); min-width: calc(var(--gex-px, 1px) * 32); border: 0; background: none; cursor: pointer; font-size: 16px; }   /* 0.7.0: the skin's toolbar-button */
 /* where a script of the toolbar's playground runs (dev.preview): 1 px, out of sight */
 .gf-tb-host { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 /* 0.1.7: one highlight everywhere (the editor's): selected text in the toolbar's line, the console, the parts */
 .gf ::selection, .gf-pop ::selection, .gf-play ::selection, .gf-tb ::selection {
-    background: color-mix(in oklab, var(--gex-accent, #5aa9d6) 35%, transparent);
+    background: color-mix(in oklab, var(--my-accent) 35%, transparent);
     color: inherit;
-}
-.gf textarea:focus-visible, .gf input:focus-visible, .gf-pop textarea:focus-visible, .gf-play input:focus-visible {
-    outline: none;
-    border-color: var(--gf-accent);
 }
 
 /* 0.1.7: a preview's simulated space (the prototype's lab): the sidebar's height, the toolbar's width */
@@ -211,40 +197,36 @@
 .gf-pv-sim input[type="range"] { width: 110px; accent-color: var(--gf-accent); }
 .gf-pv-sim b { min-width: 52px; font: 11.5px var(--gf-mono); color: var(--gf-accent); font-weight: normal; }
 .gf-pv-sim-btns { display: inline-flex; gap: 6px; }
-.gf-ib.on { color: var(--gf-accent); }
 
 /* 0.1.11: Go to file (QuickOpen.vue, a popover) */
 .gf-quick { width: 540px; }
 .gf-quick-list { max-height: 360px; }
-.gf-quick-row { display: flex; align-items: baseline; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
-.gf-quick-row.on { background: color-mix(in oklab, var(--gf-accent) 25%, transparent); }
+.gf-quick-row { display: flex; align-items: baseline; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 4px 8px; cursor: pointer; }   /* 0.7.0: the skin's row (the one Enter opens: aria-selected) */
 .gf-quick-name { font-family: var(--gf-mono); font-size: 12.5px; }
 .gf-quick-name b { color: var(--gf-accent); }
 .gf-quick-dir { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 0.1.11: Find in files (SearchPart.vue) */
 .gf-search { height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 6px; box-sizing: border-box; min-height: 0; }
 .gf-search-bar { display: flex; gap: 4px; align-items: center; flex: none; }
-.gf-search-in { flex: 1; min-width: 0; font: 12.5px var(--gf-mono); color: inherit; background: var(--gf-tile); border: 1px solid var(--gf-line); border-radius: 5px; padding: 4px 6px; }
+.gf-search-in { flex: 1; min-width: 0; font: 12.5px var(--gf-mono); padding: 4px 6px; }   /* 0.7.0: GEM Shell's field */
 .gf-search-sum { flex: none; font-size: 12px; padding: 2px 2px 4px; }
 .gf-search-list { flex: 1; min-height: 0; overflow: auto; }
 .gf-search-file { display: flex; align-items: baseline; gap: 6px; width: 100%; border: 0; background: none; text-align: left; padding: 3px 4px; cursor: pointer; }
 .gf-search-hit { display: flex; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 1px 4px 1px 18px; cursor: pointer; font: 12px var(--gf-mono); }
-.gf-search-hit:hover, .gf-search-file:hover { background: color-mix(in oklab, var(--gf-fg) 7%, transparent); }
 .gf-search-ln { min-width: 34px; text-align: right; }
 .gf-search-text { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .gf-search-text mark { background: color-mix(in oklab, var(--gf-warn) 45%, transparent); color: inherit; border-radius: 2px; }
 /* 0.1.11: the Explorer's drag to move */
 .gf-explorer.dragging { cursor: grabbing; }
 .gf-explorer.dragging .gf-row { cursor: grabbing; }
-.gf-row.drop, .gf-ex-head.drop { outline: 1.5px dashed var(--gf-accent); outline-offset: -2px; background: color-mix(in oklab, var(--gf-accent) 15%, transparent); }
+.gf-ex-head.drop { outline: 1.5px dashed var(--gf-accent); outline-offset: -2px; background: color-mix(in oklab, var(--gf-accent) 15%, transparent); }   /* a row's: the skin's row:drop */
 .gf-page .gf-dirty { margin-left: 4px; }
 /* 0.2.0: npm packages (PackagesPart.vue) */
 .gf-pkgs { height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; box-sizing: border-box; min-height: 0; }
 .gf-pkgs-node { flex: none; font-size: 12px; }
 .gf-pkgs-list { flex: 1; min-height: 52px; }
 .gf-pkgs-list code { font: 12px var(--gf-mono); }
-.gf-pkg-row { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px; font: 12.5px var(--gf-mono); border-radius: 4px; }
-.gf-pkg-row:hover { background: color-mix(in oklab, var(--gf-fg) 7%, transparent); }
+.gf-pkg-row { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px; font: 12.5px var(--gf-mono); }   /* 0.7.0: the skin's row */
 .gf-pkgs-out { flex: none; max-height: 40%; overflow: auto; margin: 0; padding: 6px; font: 11.5px var(--gf-mono); white-space: pre-wrap; background: var(--gf-tile); border: 1px solid var(--gf-line); border-radius: 5px; }
 /* 0.2.1: TypeScript's details and hovers (lang.ts) */
 .gf-ts-info { max-width: 520px; max-height: 320px; overflow: auto; padding: 6px 8px; font-size: 12px; line-height: 1.45; }
@@ -259,7 +241,7 @@
 .gf-padd { flex: none; font-size: 11.5px; padding: 0 6px; }
 /* 0.2.4: one problem tooltip at a time: while the gutter's (the red mark's) shows, the text's hover waits */
 .gf-cm .cm-editor:has(.cm-tooltip.cm-tooltip-lint:not(.cm-tooltip-hover)) .cm-tooltip-hover { display: none; }
-.gf-out-link { border: 0; padding: 0; background: none; color: var(--gf-accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.gf-out-link { border: 0; padding: 0; background: none; font: inherit; cursor: pointer; text-underline-offset: 2px; }   /* 0.7.0: the skin's link */
 .gf-ts-sigs b { color: var(--gf-accent); font-weight: 600; }
 /* 0.2.9: TypeScript at work (the packages' types) */
 .gf-busy { display: flex; align-items: center; gap: 6px; }

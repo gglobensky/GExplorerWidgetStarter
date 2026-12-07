@@ -9,7 +9,7 @@
 <template>
     <div class="gf-play" :class="size">
         <div class="gf-play-bar">
-            <button type="button" class="gf-run" :disabled="s.building" title="Run it (F5)" @click="play.run()">{{ s.building ? '…' : '▶ Run' }}</button>
+            <button type="button" class="gf-run" data-gem-skin="run" :disabled="s.building" title="Run it (F5)" @click="play.run()">{{ s.building ? '…' : '▶ Run' }}</button>
             <button ref="triesBtn" type="button" class="gf-btn" title="Examples and your last tries" @click="triesMenu">Tries ▾</button>
             <button ref="capsBtn" type="button" class="gf-btn" :title="`What it may use: ${play.store.caps.join(', ') || 'nothing yet'}`" @click="capsMenu">Allowed ▾</button>
             <span class="gf-grow" />
@@ -22,7 +22,7 @@
             <div class="gf-play-side">
                 <div class="gf-play-result"><PreviewPart :project="play.project" /></div>
                 <div ref="box" class="gf-list gf-out gf-play-out">
-                    <button v-for="(p, i) in s.errors" :key="'e' + i" type="button" class="gf-prob err" @click="go(p)">
+                    <button v-for="(p, i) in s.errors" :key="'e' + i" type="button" class="gf-prob err" data-gem-skin="row" @click="go(p)">
                         <span class="gf-pi">✘</span><span class="gf-pt">{{ p.text }}</span><span class="gf-pw">line {{ p.line }}</span>
                     </button>
                     <div v-if="!s.logs.length && !s.errors.length" class="gf-empty">What it prints shows here. A single expression is printed: try <code>1 + 1</code>.</div>

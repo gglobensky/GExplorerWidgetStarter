@@ -22,7 +22,7 @@
             </div>
             <div class="gf-list gf-pkgs-list">
                 <div v-if="!deps.length" class="gf-empty">No package yet. Add one above; then import it in your code: <code>import {{ '{' }} format {{ '}' }} from 'date-fns'</code>.</div>
-                <div v-for="d in deps" :key="d.name" class="gf-pkg-row">
+                <div v-for="d in deps" :key="d.name" class="gf-pkg-row" data-gem-skin="row">
                     <b>{{ d.name }}</b><span class="gf-dim">{{ d.range }}</span><span v-if="d.dev" class="gf-dim">(dev)</span>
                     <span class="gf-grow" />
                     <button type="button" class="gf-ib" title="Remove it (npm uninstall)" :disabled="pkg.busy || !npmOk" @click="remove(d.name)">✕</button>
