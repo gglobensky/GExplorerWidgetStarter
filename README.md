@@ -241,8 +241,14 @@ GEM Shell's picture editor and the Corkboard draw with the same kit (GEM Shell, 
 
 GEM Shell's picture editor is a widget (GEM Shell 2026-11-05; the official one: `widgets/picture-editor`). A widget
 declaring `role: 'picture-editor'` in its `entry.ts` can be it: "Edit picture" (the file menu, on a PNG, JPEG, BMP or
-WebP) hands it **one picture** and opens it in **a window of its own**. It runs nowhere else for now (no hub, sidebar
-or toolbar), so it declares no `contexts`.
+WebP) hands it **one picture** and opens it in **a window of its own**. It never shows in the sidebar or the toolbar.
+
+**In a hub's grid too** (GEM Shell 2026-12-07): declare `contexts: { window: {}, grid: { … } }` and GEM Shell offers it
+for a hub. There it opens its own pictures: `ui.openFiles({ access: 'write' })`, a picture dropped on it (`drop.zones`,
+`resolveDropRefs`), or **Edit picture ▸ On the <hub>**: when a copy is on screen, Edit picture asks where (the copy,
+or a window of its own), and the copy hears the file with `sdk.onHandOff(fn)` (the window's `opened`, the same
+grant). Keep its picture and edits in `sdk.instanceData()` (Reopen after a restart: reading the file again may ask for
+its folder), its changes with `ui.setDraft` (GEM Shell's close question).
 
 - **The window context.** `props.placement.context` is `'window'`, and `sdk.window()` is your window (null anywhere
   else): `opened` (`{ kind: 'file', path, name, needsElevation }`), `restored`, `setTitle`, `setDraft`, `keep`, `close`.

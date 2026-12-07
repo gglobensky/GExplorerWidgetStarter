@@ -17,10 +17,36 @@
     right-press on one removes it), then Read (no zone: the whole picture, or the part the crop keeps). The text is
     editable; Copy text, Copy picture and text (one clipboard entry), Save text… (a .txt). The text and the zones are
     kept with the edit for a restart.
+    0.5.0 (2026-12-07; claude/shell-changes-2026-12-07-picture-editor-grid.md, Guillaume): IN A HUB'S GRID too. There it
+    opens its own pictures: Open a picture… (GEM Shell's file dialog), a picture file dropped on it, or "Edit picture" ▸
+    On the <hub> (GEM Shell hands it the file: sdk.onHandOff). It remembers its picture and the edits not saved
+    (instanceData 'picture'): after a restart, Reopen <name> (a click: GEM Shell may ask to read its folder). Another
+    picture while changes aren't saved asks Save / Discard first; Discard drops the changes and closes the picture;
+    Ctrl+S saves; GEM Shell's close question counts the changes (ui.setDraft). Narrower than 640 px, the bar folds: the
+    tool, the colour and the size each one button with a menu, the picture's actions under ⋯.
 -->
 <template>
-    <section ref="rootEl" class="pe" tabindex="-1" aria-label="Picture editor" @keydown="onKey" @keyup="onKeyUp">
-        <header class="pe-bar" data-gem-skin="frame">
+    <section ref="rootEl" class="pe" :class="{ 'pe--narrow': narrow }" tabindex="-1" aria-label="Picture editor" v-gex-drop="'picture'" @keydown="onKey" @keyup="onKeyUp">
+        <!-- 0.5.0: narrow (a small grid tile): one button each for the tool, the colour and the size, the rest under ⋯ -->
+        <header v-if="narrow" class="pe-bar" data-gem-skin="frame">
+            <div class="pe-group" role="group" aria-label="Tools">
+                <button class="pe-tool pe-pick" data-gem-skin="tool" type="button" v-gex-tooltip="`Tool: ${toolLabel}`" :aria-label="`Tool: ${toolLabel}`" @click="pickTool">{{ toolIcon }}<small>▾</small></button>
+                <button class="pe-swatch pe-pick-swatch" data-gem-skin="swatch" type="button" :style="{ '--c': color }" v-gex-tooltip="'Colour'" aria-label="Colour" @click="pickColour"></button>
+                <button class="pe-size pe-pick" data-gem-skin="tool" type="button" v-gex-tooltip="`Size: ${SIZES[size].label}`" :aria-label="`Size: ${SIZES[size].label}`" @click="pickSize">{{ SIZES[size].id }}<small>▾</small></button>
+            </div>
+            <div class="pe-group" role="group" aria-label="History">
+                <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-command="'undo'" aria-label="Undo" :disabled="!undoStack.length">↶</button>
+                <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-command="'redo'" aria-label="Redo" :disabled="!redoStack.length">↷</button>
+            </div>
+            <span class="pe-sp"></span>
+            <div class="pe-group" role="group" aria-label="Picture">
+                <button class="pe-zl" data-gem-skin="tool" type="button" v-gex-tooltip="fitted ? 'Actual size' : 'Fit (0)'" @click="toggleFit">{{ fitted ? 'Fit' : Math.round(scale * 100) + '%' }}</button>
+                <button class="pe-btn" data-gem-control="button-primary" type="button" v-gex-tooltip="saveTip"
+                        :disabled="!ready || !!busy || (!dirty && !isShot)" @click="onSaveClick">{{ isShot ? 'Save as…' : 'Save' }}</button>
+                <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-tooltip="'More: copy, open, discard'" aria-label="More" @click="moreMenu">⋯</button>
+            </div>
+        </header>
+        <header v-else class="pe-bar" data-gem-skin="frame">
             <div class="pe-group" role="group" aria-label="Tools">
                 <button v-for="t in TOOLS" :key="t.id" class="pe-tool" data-gem-skin="tool" type="button"
                         v-gex-command="{ id: t.cmd, content: t.label }"
@@ -51,16 +77,25 @@
                 <button class="pe-tool" data-gem-skin="tool" type="button" v-gex-tooltip="'Zoom in (+)'" aria-label="Zoom in" @click="zoomBy(1.25)">＋</button>
             </div>
             <div class="pe-group" role="group" aria-label="Picture">
+                <button v-if="placed" class="pe-btn" type="button" v-gex-tooltip="'Open a picture (or drop one here)'" :disabled="!!busy" @click="onOpenClick">Open…</button>
                 <button class="pe-btn" type="button" v-gex-command="{ id: 'copy', content: 'Copy' }" :disabled="!ready || !!busy">Copy</button>
-                <button class="pe-btn" data-gem-control="button-primary" type="button"
-                        v-gex-tooltip="isShot ? 'Save the screenshot as a file (Ctrl+S)' : 'Save your changes: over the original, or a copy (Ctrl+S)'"
+                <button class="pe-btn" data-gem-control="button-primary" type="button" v-gex-tooltip="saveTip"
                         :disabled="!ready || !!busy || (!dirty && !isShot)" @click="onSaveClick">{{ isShot ? 'Save as…' : 'Save' }}</button>
-                <button class="pe-btn" type="button" v-gex-tooltip="'Drop the changes and close'" :disabled="!!busy" @click="onDiscardClick">Discard</button>
+                <button class="pe-btn" type="button" v-gex-tooltip="placed ? 'Drop the changes and close the picture' : 'Drop the changes and close'" :disabled="!!busy || (placed && !opened)" @click="onDiscardClick">Discard</button>
             </div>
         </header>
 
         <div class="pe-main">
-        <div v-if="problem" class="pe-msg" role="alert">{{ problem }}</div>
+        <div v-if="placed && !opened && !preview" class="pe-empty">
+            <!-- 0.5.0: a placed copy with no picture: open one, drop one, or bring back the last one -->
+            <p class="pe-empty-title">No picture open</p>
+            <div class="pe-row pe-row--center">
+                <button class="pe-btn" data-gem-control="button-primary" type="button" :disabled="!!busy" @click="onOpenClick">Open a picture…</button>
+                <button v-if="remembered" class="pe-btn" type="button" :disabled="!!busy" v-gex-tooltip="remembered.path" @click="onReopenClick">Reopen {{ remembered.name }}{{ remembered.edited ? ' (unsaved changes)' : '' }}</button>
+            </div>
+            <p class="pe-hint">Or drop a picture here, or right-click one in a folder ▸ Edit picture.</p>
+        </div>
+        <div v-else-if="problem" class="pe-msg" role="alert">{{ problem }}</div>
         <div v-else ref="stageEl" class="pe-stage" data-gem-skin="stage" :class="[`pe-tool-${tool}`, { panning: tool === 'hand' || spaceDown, moving: !!pan }]"
              @wheel="onWheel" @pointerdown="onDown" @contextmenu.prevent>
             <div class="pe-canvas" :style="{ width: cw + 'px', height: ch + 'px' }">
@@ -133,18 +168,25 @@ const ui = sdk.ui!()
 const win = sdk.window?.() ?? null
 
 // ── What GEM Shell handed us ────────────────────────────────────────────────
-const opened = win?.opened ?? null
-const name = opened?.name ?? ''
+/** What a picture is: GEM Shell's hand-off (sdk.window().opened, sdk.onHandOff), or one the editor opened itself. */
+type Opened = { kind: 'file' | 'screenshot'; path: string; name: string; needsElevation?: boolean; saveIn?: string }
+/** CHANGED (0.5.0): the picture open now (a placed copy changes it: Open…, a drop, Edit picture ▸ On the hub). */
+const opened = ref<Opened | null>((win?.opened as Opened | undefined) ?? null)
+const name = computed(() => opened.value?.name ?? '')
 /**
  * 0.4.1 (2026-12-04, Guillaume): shown as a preview (the Skins page's stage) with nothing handed to it: an empty editor,
  * its stage's checkerboard showing (no "Open a picture" message, no loading line).
  */
 const preview = !!sdk.previewKind?.()
+/** 0.5.0: placed in a hub's grid (no window of its own): it opens and remembers its own pictures. */
+const placed = !win && !preview
+/** 0.5.0: the copy's own data (a placed copy: its picture and the edits not saved), null in a window or a preview. */
+const data = placed ? sdk.instanceData?.() ?? null : null
 /**
  * 0.2.0: a screenshot (GEM Shell's private copy of what was on the clipboard): no original to save over; Save as starts
  * in the user's screenshots folder (opened.saveIn), under the screenshot's name.
  */
-const isShot = opened?.kind === 'screenshot'
+const isShot = computed(() => opened.value?.kind === 'screenshot')
 /** The editor can't open a side larger than this (the browser's canvas limits). */
 const MAX_SIDE = 16000
 /** The largest picture file it reads. */
@@ -227,14 +269,15 @@ const languages = ref<TextLanguage[]>([])
 let languagesAsked = false
 
 async function load(): Promise<void> {
-    if (!opened) {
-        if (!preview) problem.value = 'Open a picture with "Edit picture" (right-click it in a folder).'
+    const o = opened.value
+    if (!o) {
+        if (!preview && !placed) problem.value = 'Open a picture with "Edit picture" (right-click it in a folder).'
         return
     }
     try {
         // FIXED (0.1.2): the bytes, shown as a blob: URL. The page's CSP keeps images off the loopback stream
         // (mintStreamHttp); a blob: picture is same-origin, so its canvas stays readable for Copy and Save.
-        const blob = await sdk.fsReadBytes!(opened.path, { maxBytes: MAX_BYTES, type: mimeOf(opened.name) })
+        const blob = await sdk.fsReadBytes!(o.path, { maxBytes: MAX_BYTES, type: mimeOf(o.name) })
         const url = URL.createObjectURL(blob)
         const im = new Image()
         im.decoding = 'async'
@@ -242,7 +285,7 @@ async function load(): Promise<void> {
         try { await im.decode() } catch (err) { URL.revokeObjectURL(url); throw err }
         if (src.value) URL.revokeObjectURL(src.value)
         if (im.naturalWidth > MAX_SIDE || im.naturalHeight > MAX_SIDE) {
-            problem.value = `${name} is ${im.naturalWidth} × ${im.naturalHeight} px: the editor opens pictures up to `
+            problem.value = `${name.value} is ${im.naturalWidth} × ${im.naturalHeight} px: the editor opens pictures up to `
                 + `${MAX_SIDE} px a side.`
             URL.revokeObjectURL(url)
             return
@@ -260,14 +303,16 @@ async function load(): Promise<void> {
         const why = err?.code === 'E_TOO_LARGE' ? `it is larger than ${MAX_BYTES / (1024 * 1024)} MB`
             : err?.code === 'E_NOT_FOUND' ? "it isn't there any more"
             : err?.message
-        problem.value = `${name || 'The picture'} could not be opened${why ? `: ${why}.` : '.'}`
+        problem.value = `${name.value || 'The picture'} could not be opened${why ? `: ${why}.` : '.'}`
     }
 }
 
+/** What is kept of an edit (the window's keep, a placed copy's 'picture' document): its file and the edits. */
+type Kept = { v?: number; path?: string; name?: string; strokes?: InkStroke[]; crop?: Crop | null; text?: string; zones?: InkZone[] }
+
 /** What a restart brought back (keep): the same file's strokes and crop. */
-function restore(): void {
-    const r = win?.restored as { v?: number; path?: string; strokes?: InkStroke[]; crop?: Crop | null; text?: string; zones?: InkZone[] } | null
-    if (!r || r.v !== 1 || !opened || r.path !== opened.path) return
+function restore(r: Kept | null | undefined = win?.restored as Kept | null): void {
+    if (!r || r.v !== 1 || !opened.value || r.path !== opened.value.path) return
     strokes = Array.isArray(r.strokes) ? r.strokes : []
     crop.value = r.crop && Number.isFinite(r.crop.width) ? r.crop : null
     // 0.3.0: the text panel's text and the zones
@@ -315,17 +360,25 @@ function clearCrop() {
 }
 
 let keepTimer: number | null = null
-watch([version, savedVersion], () => { win?.setTitle(dirty.value ? `${name} •` : name) })
+watch([version, savedVersion, name], () => {
+    const t = dirty.value ? `${name.value} •` : name.value
+    win?.setTitle(t)
+    if (placed) ui.setHeaderStatus?.(t || null)   // 0.5.0: a placed copy names its picture in its header
+})
 // 0.3.0: the panel's text and the zones are kept too (with the edit; or alone, the text being work of its own)
 watch([version, savedVersion, text, zoneCount], () => {
     if (keepTimer !== null) window.clearTimeout(keepTimer)
     keepTimer = window.setTimeout(() => {
         keepTimer = null
         const hasText = !!text.value.trim()
+        const o = opened.value
+        const edits = (dirty.value || hasText) && o
+            ? { v: 1, path: o.path, strokes, crop: crop.value, ...(hasText ? { text: text.value } : {}), ...(zones.length ? { zones } : {}) }
+            : null
         try {
-            win?.keep((dirty.value || hasText) && opened
-                ? { v: 1, path: opened.path, strokes, crop: crop.value, ...(hasText ? { text: text.value } : {}), ...(zones.length ? { zones } : {}) }
-                : null)
+            win?.keep(edits)
+            // 0.5.0: a placed copy keeps its picture (to reopen it) and its edits not saved
+            if (placed && o && o.kind === 'file') void data?.write('picture', { v: 1, path: o.path, name: o.name, ...(edits ?? {}) })
         } catch (err) { console.warn('[picture-editor] Not kept for a restart:', err) }
     }, 500)
 })
@@ -469,13 +522,13 @@ function stemOf(n: string): string {
  * when nothing was saved (cancelled, failed): the window's close question then keeps it open.
  */
 async function save(): Promise<void> {
-    if (!dirty.value && !isShot) return
-    if (!ready.value || !opened) throw new Error('The picture is not open')
+    if (!dirty.value && !isShot.value) return
+    if (!ready.value || !opened.value) throw new Error('The picture is not open')
     if (busy.value) throw new Error('Busy')
-    if (isShot) { await saveCopy(); return }   // 0.2.0: a screenshot has no original: Save as only
+    if (isShot.value) { await saveCopy(); return }   // 0.2.0: a screenshot has no original: Save as only
     const r = await ui.messageBox({
         title: 'Save',
-        message: `Save your changes to ${name}?`,
+        message: `Save your changes to ${name.value}?`,
         detail: 'Over the original replaces the picture on disk. A copy leaves it as it is.',
         buttons: [
             { id: 'cancel', label: 'Cancel', cancel: true },
@@ -489,11 +542,12 @@ async function save(): Promise<void> {
 }
 
 async function saveOver(): Promise<void> {
-    const format = formatOf(opened!.name) ?? 'png'
+    const o = opened.value!
+    const format = formatOf(o.name) ?? 'png'
     busy.value = 'Saving…'
     try {
         const blob = await render(format)
-        await sdk.fsWriteBytes!(opened!.path, blob, { overwrite: true })
+        await sdk.fsWriteBytes!(o.path, blob, { overwrite: true })
         // The original is the result now: open it again, clean
         strokes = []
         crop.value = null
@@ -502,7 +556,7 @@ async function saveOver(): Promise<void> {
         savedVersion.value = ++version.value
         ready.value = false
         await load()
-        void ui.snack({ text: `${name} saved.`, timeoutMs: 4000 })
+        void ui.snack({ text: `${name.value} saved.`, timeoutMs: 4000 })
     } catch (err: any) {
         await ui.alert(String(err?.message ?? err), { title: 'Not saved', variant: 'danger' })
         throw err
@@ -512,10 +566,11 @@ async function saveOver(): Promise<void> {
 }
 
 async function saveCopy(): Promise<void> {
+    const o = opened.value!
     const path = await ui.saveFile({
-        title: isShot ? 'Save the screenshot' : 'Save a copy',
-        startIn: isShot ? (opened!.saveIn || undefined) : folderOf(opened!.path),
-        suggestedName: isShot ? opened!.name : `${stemOf(opened!.name)} (edited).png`,
+        title: isShot.value ? 'Save the screenshot' : 'Save a copy',
+        startIn: isShot.value ? (o.saveIn || undefined) : folderOf(o.path),
+        suggestedName: isShot.value ? o.name : `${stemOf(o.name)} (edited).png`,
         filters: [
             { label: 'PNG picture', extensions: ['png'] },
             { label: 'JPEG picture', extensions: ['jpg', 'jpeg'] },
@@ -553,7 +608,120 @@ function onSaveClick() { void save().catch(() => { /* said, or cancelled */ }) }
 async function onDiscardClick() {
     if (dirty.value && !(await ui.confirm('Drop your changes and close the picture?', { title: 'Discard', okLabel: 'Discard', danger: true }))) return
     discardChanges()
+    if (placed) { closePicture(); return }   // 0.5.0: a placed copy stays, empty
     await win?.close()
+}
+
+// ── 0.5.0: a placed copy's own pictures ─────────────────────────────────────
+const PICTURE_FILTERS = [{ label: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }]
+const PICTURE_RE = /\.(png|jpe?g|webp|bmp)$/i
+/** The picture a placed copy had when it was last on screen (Reopen), and whether edits wait with it. */
+const remembered = ref<{ path: string; name: string; edited: boolean; kept: Kept } | null>(null)
+const saveTip = computed(() => isShot.value ? 'Save the screenshot as a file (Ctrl+S)' : 'Save your changes: over the original, or a copy (Ctrl+S)')
+
+/** Nothing open: the empty editor (the picture's URL let go, the edits gone). */
+function closePicture(): void {
+    if (src.value) URL.revokeObjectURL(src.value)
+    src.value = ''
+    image = null
+    ready.value = false
+    problem.value = ''
+    opened.value = null
+    strokes = []
+    crop.value = null
+    undoStack.value = []
+    redoStack.value = []
+    zones = []
+    zoneCount.value = 0
+    text.value = ''
+    textEdited.value = false
+    textOpen.value = false
+    savedVersion.value = ++version.value
+    redraw()
+    void data?.remove('picture')
+    remembered.value = null
+}
+
+/** Changes not saved: Save, Discard or Cancel before another picture (false: stay). */
+async function readyForAnother(): Promise<boolean> {
+    if (!dirty.value) return true
+    const r = await ui.messageBox({
+        title: 'Another picture',
+        message: `Save your changes to ${name.value} first?`,
+        buttons: [
+            { id: 'cancel', label: 'Cancel', cancel: true },
+            { id: 'discard', label: 'Discard them', danger: true },
+            { id: 'save', label: 'Save…', default: true },
+        ],
+    })
+    if (r.button === 'save') { try { await save() } catch { return false } return true }
+    return r.button === 'discard'
+}
+
+/** Opens <o> in this copy (after the question when changes aren't saved); <kept>: its edits to bring back. */
+async function openPicture(o: Opened, kept?: Kept | null): Promise<void> {
+    if (busy.value) return
+    if (opened.value?.path.toLowerCase() === o.path.toLowerCase() && ready.value) return
+    if (!(await readyForAnother())) return
+    closePicture()
+    opened.value = { ...o }
+    if (kept) restore(kept)
+    await load()
+    if (!problem.value) rootEl.value?.focus({ preventScroll: true })
+}
+
+async function onOpenClick(): Promise<void> {
+    const paths = await ui.openFiles({ title: 'Open a picture', filters: PICTURE_FILTERS, access: 'write', acceptLabel: 'Open' })
+    const path = paths?.[0]
+    if (path) await openPicture({ kind: 'file', path, name: path.split(/[\\/]/).pop() ?? path })
+}
+
+async function onReopenClick(): Promise<void> {
+    const r = remembered.value
+    if (r) await openPicture({ kind: 'file', path: r.path, name: r.name }, r.kept)
+}
+
+/** A picture file dropped on the editor (entry.ts drop.zones.picture: the host keeps the pictures of a drop). */
+async function onDropped(payload: any): Promise<void> {
+    try {
+        const refs = await sdk.resolveDropRefs!(payload, 20)
+        const first = refs.find(r => !(r as any).isDirectory && PICTURE_RE.test(r.path))
+        if (first) await openPicture({ kind: 'file', path: first.path, name: first.path.split(/[\\/]/).pop() ?? first.path })
+    } catch (err: any) {
+        void ui.snack({ text: `The picture couldn't be opened: ${err?.message ?? err}`, timeoutMs: 6000 })
+    }
+}
+
+// ── 0.5.0: the narrow bar's menus ───────────────────────────────────────────
+const narrow = ref(false)
+const toolIcon = computed(() => tool.value === 'hand' ? '✋' : TOOLS.find(t => t.id === tool.value)?.icon ?? '✎')
+const toolLabel = computed(() => tool.value === 'hand' ? 'Move' : TOOLS.find(t => t.id === tool.value)?.label ?? 'Pen')
+const COLOUR_NAMES: Record<string, string> = { '#e53935': 'Red', '#fb8c00': 'Orange', '#fdd835': 'Yellow', '#43a047': 'Green', '#1e88e5': 'Blue', '#000000': 'Black', '#ffffff': 'White' }
+async function pickTool(e: MouseEvent): Promise<void> {
+    const id = await ui.menu(e.currentTarget as HTMLElement, [...TOOLS.map(t => ({ id: t.id, label: `${t.icon}  ${t.label}` })), { id: 'hand', label: '✋  Move' }], { preferred: tool.value, label: 'Tool' })
+    if (id) tool.value = id as Tool
+}
+async function pickColour(e: MouseEvent): Promise<void> {
+    const id = await ui.menu(e.currentTarget as HTMLElement, COLORS.map(c => ({ id: c, label: COLOUR_NAMES[c] ?? c })), { preferred: color.value, label: 'Colour' })
+    if (id) color.value = id
+}
+async function pickSize(e: MouseEvent): Promise<void> {
+    const id = await ui.menu(e.currentTarget as HTMLElement, SIZES.map((s, i) => ({ id: String(i), label: `${s.id}  ${s.label}` })), { preferred: String(size.value), label: 'Size' })
+    if (id !== null) size.value = Number(id)
+}
+async function moreMenu(e: MouseEvent): Promise<void> {
+    const items = [
+        { id: 'copy', label: 'Copy the picture', disabled: !ready.value || !!busy.value },
+        ...(placed ? [{ id: 'open', label: 'Open a picture…', disabled: !!busy.value }] : []),
+        ...(crop.value ? [{ id: 'nocrop', label: 'Keep the whole picture (no crop)' }] : []),
+        { id: 'discard', label: placed ? 'Discard and close the picture' : 'Discard', disabled: !!busy.value || (placed && !opened.value) },
+    ]
+    switch (await ui.menu(e.currentTarget as HTMLElement, items, { label: 'More' })) {
+        case 'copy': void copy(); break
+        case 'open': void onOpenClick(); break
+        case 'nocrop': clearCrop(); break
+        case 'discard': void onDiscardClick(); break
+    }
 }
 
 // ── Text in the picture (0.3.0) ─────────────────────────────────────────────
@@ -644,11 +812,12 @@ async function copyBoth(): Promise<void> {
 }
 
 async function saveText(): Promise<void> {
-    if (!text.value.trim() || !opened || busy.value) return
+    const o = opened.value
+    if (!text.value.trim() || !o || busy.value) return
     const path = await ui.saveFile({
         title: 'Save the text',
-        startIn: isShot ? (opened.saveIn || undefined) : folderOf(opened.path),
-        suggestedName: `${stemOf(opened.name)}.txt`,
+        startIn: isShot.value ? (o.saveIn || undefined) : folderOf(o.path),
+        suggestedName: `${stemOf(o.name)}.txt`,
         filters: [{ label: 'Text file', extensions: ['txt'] }],
     })
     if (!path) return
@@ -683,7 +852,14 @@ function onCommand(id: string) {
 }
 
 function onKey(e: KeyboardEvent) {
-    if (e.defaultPrevented || (e.target as HTMLElement).closest?.('input, textarea, select')) return
+    if (e.defaultPrevented) return
+    // 0.5.0: a placed copy saves on Ctrl+S itself (a window's is GEM Shell's)
+    if (placed && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        onSaveClick()
+        return
+    }
+    if ((e.target as HTMLElement).closest?.('input, textarea, select')) return
     if (e.key === 'Escape' && (cropDraft.value || tool.value === 'crop' || tool.value === 'hand' || tool.value === 'zones')) {
         // Out of cropping / moving first; the next Escape closes the window (GEM Shell asks if changes aren't saved)
         e.preventDefault()
@@ -703,19 +879,42 @@ function measure() {
     if (fitted.value) fit()
 }
 
+let stopHandOff: (() => void) | null = null
+let stopMessages: (() => void) | null = null
 onMounted(async () => {
     win?.setDraft({ dirty: () => dirty.value, save, discard: discardChanges })
-    win?.setTitle(name)
+    win?.setTitle(name.value)
+    if (placed) {
+        // 0.5.0: GEM Shell's close question counts its changes; they come back after a restart (Reopen)
+        ui.setDraft?.({ dirty: () => dirty.value, save, discard: discardChanges, keepable: () => true, label: () => name.value })
+        stopHandOff = sdk.onHandOff?.(o => { void openPicture(o as Opened) }) ?? null
+        const msg = sdk.messaging?.()
+        if (msg) {
+            msg.on('dnd:drop', (m: any) => {
+                const p = m?.payload
+                if (p?.zone === 'picture' && (p.data?.type === 'gex/file-refs' || p.data?.type === 'gex/file-selection')) void onDropped(p.data)
+            })
+            stopMessages = () => msg.cleanup?.()
+        }
+        const r = await data?.read<Kept>('picture').catch(() => null)
+        if (r?.v === 1 && typeof r.path === 'string' && typeof r.name === 'string' && !opened.value)
+            remembered.value = { path: r.path, name: r.name, edited: !!(r.strokes?.length || r.crop || r.text || r.zones?.length), kept: r }
+    }
     restore()
     await load()
     rootEl.value?.focus({ preventScroll: true })
 })
 // 2026-12-03: GEM Shell's observeSize (with the widget's box); was its own ResizeObserver
 observeSize(stageEl, () => measure())
+// 0.5.0: the bar folds under 640 px
+observeSize(rootEl, s => { narrow.value = s.width < 640 })
 onBeforeUnmount(() => {
     if (src.value) URL.revokeObjectURL(src.value)
     if (keepTimer !== null) window.clearTimeout(keepTimer)
     win?.setDraft(null)
+    if (placed) ui.setDraft?.(null)
+    stopHandOff?.()
+    stopMessages?.()
 })
 
 defineExpose({ onCommand })
@@ -814,6 +1013,14 @@ defineExpose({ onCommand })
         resize: none;   /* 0.4.0: GEM Shell's field */
     }
     .pe-loading, .pe-msg { padding: 24px; opacity: .8; font-size: 13px; }
+    /* 0.5.0: a placed copy with no picture; the narrow bar's pickers */
+    .pe-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
+    .pe-empty-title { margin: 0; font-size: 14px; font-weight: 600; }
+    .pe-row--center { justify-content: center; flex-wrap: wrap; }
+    .pe-pick small { margin-left: 2px; font-size: 9px; opacity: .7; }
+    .pe-pick-swatch { width: 22px; height: 22px; margin: 0 4px; }
+    .pe--narrow .pe-bar { gap: 6px; }
+    .pe--narrow .pe-text { flex-basis: 220px; min-width: 180px; }
     .pe-msg { flex: 1 1 auto; }
     .pe-status {
         display: flex;

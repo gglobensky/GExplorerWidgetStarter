@@ -476,6 +476,14 @@ declare module 'gexplorer/widgets' {
          */
         window?: () => WidgetWindow | null
         /**
+         * GEM Shell 2026-12-07: a file the user hands this placed copy: a picture editor (role 'picture-editor') placed
+         * in a hub's grid hears "Edit picture" ▸ On the <hub>. What it gets is a window's `opened` ({ kind, path, name,
+         * needsElevation }): that file only, read and written while GEM Shell runs. A file handed before you listen is
+         * heard when you do. Returns: stop listening (on unmount).
+         *   onBeforeUnmount(sdk.onHandOff?.(o => openPicture(o)) ?? (() => {}))
+         */
+        onHandOff?: (fn: (opened: WidgetWindowOpen) => void) => () => void
+        /**
          * NEW (GEM Shell 2026-11-05, P4b). Text in a picture, recognised on this computer (Windows' own recognition:
          * nothing leaves the computer). No capability: your own pixels. recognize(png, { language }): the text, its
          * lines and words (boxes in the picture's pixels); no language: the user's choice (Settings ▸ Pictures), else
