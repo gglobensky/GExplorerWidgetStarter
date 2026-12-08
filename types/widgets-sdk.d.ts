@@ -976,6 +976,12 @@ declare module 'gexplorer/widgets' {
         skin?: string | null
         /** GEM Shell 2026-12-07: what the skins came to (the manifest's slots, the default skin's). null: none. */
         skins?: { slots: number; defaultSlots: number; colours: number; fonts: number; pictures: number } | null
+        /**
+         * GEM Shell 2026-12-07: the project's skin files (skins/<file>.skin.css, "@base default;" too) built as the
+         * starter builds them: write each beside its source (path 'skins/<Name>.<type>.gemskin', bytes base64; made for
+         * the widget's own type). Empty when there are none or the build has errors.
+         */
+        skinFiles?: { path: string; base64: string; name: string; slots: number; colours: number; pictures: number; fonts: number }[]
     }
     export type DevRunResult =
         | { ok: true; type: string; build: number; reopened: number }

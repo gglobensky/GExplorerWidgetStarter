@@ -817,6 +817,22 @@ export function createProject(sdk: WidgetSdk, opts: ProjectOptions = {}) {
         const f = p.file ? file(p.file) : undefined
         return !!f && builtTexts.has(f.path) && builtTexts.get(f.path) !== f.text
     }
+    // 0.8.1 (GEM Shell 2026-12-07, batch 2): the skin files a build made (skins/<file>.skin.css), written beside their
+    // source as the starter's build does (skins/<Name>.<type>.gemskin), only when their bytes changed. A .gemskin is
+    // neither a text nor a picture here: its own writes never come back as changes (no build loop).
+    const writtenSkins = new Map<string, string>()
+    async function writeSkinFiles(list: Awaited<ReturnType<WidgetDev['build']>>['skinFiles']): Promise<void> {
+        if (!s.folder || !sdk.fsWriteBytes || !list?.length) return
+        for (const f of list) {
+            if (writtenSkins.get(f.path) === f.base64) continue
+            try {
+                await sdk.fsWriteBytes(diskPath(f.path), Uint8Array.from(atob(f.base64), c => c.charCodeAt(0)), { overwrite: true })
+                writtenSkins.set(f.path, f.base64)
+                log('info', `${f.path}: the skin "${f.name}" built (${f.slots} slot${f.slots === 1 ? '' : 's'}, ${f.colours} colour${f.colours === 1 ? '' : 's'})`)
+            } catch (err) { log('warn', `${f.path}: not written (${String((err as Error)?.message ?? err)})`) }
+        }
+    }
+
     async function run(): Promise<boolean> {
         if (!dev || !s.id || s.building) { if (s.building) scheduleRun(); return false }
         s.building = true
@@ -838,6 +854,7 @@ export function createProject(sdk: WidgetSdk, opts: ProjectOptions = {}) {
                 return false
             }
             broken = false
+            void writeSkinFiles(r.skinFiles)   // 0.8.1
             starting = r.sourceMap ? createMapper(r.sourceMap, path => file(path)?.text) : null
             const ran = await dev.run(s.id, r.code, { skin: r.skin })   // 0.8.0: its default skin with it (GEM Shell 2026-12-07)
             const mapper = starting
@@ -1339,6 +1356,7 @@ export function createProject(sdk: WidgetSdk, opts: ProjectOptions = {}) {
             return null
         }
         installBuild = { print, type: r.type, code: r.code, skin: r.skin ?? null }
+        void writeSkinFiles(r.skinFiles)   // 0.8.1
         return installBuild
     }
 
