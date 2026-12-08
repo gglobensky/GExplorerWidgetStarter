@@ -247,7 +247,12 @@ declare module 'gexplorer/widgets' {
          * openFolder(entry) goes to the folder; openEntry(entry) opens a file (gesture rule) or goes to the
          * folder a shortcut leads to.
          */
-        navigate?: (to: string | string[], options?: { newTab?: boolean; replace?: boolean }) => Promise<WidgetViewResult>
+        /**
+         * NEW (GEM Shell 2026-12-08, GEM Navigator): `step`, for a widget that follows its pane (a browser): your page went
+         * back / forward by itself (the mouse's own buttons, a site's Back): GEM Shell steps the pane's history when its
+         * neighbouring entry is that place, else goes there as any navigate.
+         */
+        navigate?: (to: string | string[], options?: { newTab?: boolean; replace?: boolean; step?: 'back' | 'forward' }) => Promise<WidgetViewResult>
         openPath?: (path: string) => Promise<WidgetViewResult>
         openUrl?: (url: string, options?: { title?: string }) => Promise<WidgetViewResult>
         setView?: (patch: Record<string, unknown>, options?: { save?: boolean }) => Promise<WidgetViewResult>
@@ -1403,13 +1408,25 @@ declare module 'gexplorer/widgets' {
     export interface WebSurface {
         /** The page shown now (its last top-level address). */
         readonly url: string
-        /** One of your domains only (not a site the user only continued to from the bar). */
+        /** One of your domains only (not a site the user only continued to from the bar). A browsing surface: any public site. */
         load(url: string): Promise<WebResult>
         back(): void
         forward(): void
         reload(): void
         /** Your surface's own address, after every page change. Returns the unsubscribe. */
         onNavigate(cb: (url: string) => void): () => void
+        /**
+         * NEW (GEM Shell 2026-12-08, GEM Navigator; a browsing surface, `browse: true`): the page's history as Chromium
+         * keeps it, on each change: its entries (an id and an address, the last 100) and the current one's index. Compare
+         * with the last one: a new entry is a new page; the same entry with another address a replace (a redirect, the
+         * site's own, desktop / mobile); the index moved: Back / Forward, whoever did it (the mouse's own buttons too).
+         * Older GEM Shells: absent.
+         */
+        onHistory?(cb: (h: WebHistory) => void): () => void
+        /** NEW (GEM Shell 2026-12-08; a browsing surface): the page's title, when it changes. */
+        onTitle?(cb: (title: string) => void): () => void
+        /** NEW (GEM Shell 2026-12-08; a browsing surface): a page loaded, or couldn't be (error: WebView2's WebErrorStatus, status: the server's). */
+        onLoaded?(cb: (l: WebLoaded) => void): () => void
         /** 2026-11-22 (older GEM Shells: absent): ads and trackers GEM Shell blocked on the page shown now. */
         readonly blocked?: number
         /** 2026-11-22: blocking applies to this surface now (on in Settings, for its site and for this copy of your widget). */
@@ -1541,6 +1558,11 @@ declare module 'gexplorer/widgets' {
     export type WebRegionRect = { x: number; y: number; width: number; height: number }
     /** 2026-11-22: which version of sites a surface asks for (surface(el, { url, version })). */
     export type WebVersion = 'auto' | 'desktop' | 'mobile'
+    /** NEW (GEM Shell 2026-12-08): a browsing surface's history (WebSurface.onHistory). */
+    export type WebHistory = { canBack: boolean; canForward: boolean; index: number; entries: Array<{ id: number; url: string }> }
+    /** NEW (GEM Shell 2026-12-08): a page loaded, or couldn't be (WebSurface.onLoaded). */
+    /** 2026-12-08: `certificate` true: the page failed because its certificate did (an expired one, a wrong site...). */
+    export type WebLoaded = { ok: boolean; error: string; status: number; certificate?: boolean }
     /** 2026-12-05: how a web page's colour scheme is chosen (WebSurface.setScheme). */
     export type WebScheme = 'theme' | 'light' | 'dark'
     /** 2026-12-05: a page recoloured to fit the theme, and its overrides (WebSurface.recolour). */
@@ -1620,7 +1642,13 @@ declare module 'gexplorer/widgets' {
 
     export interface WidgetWeb {
         /** 2026-11-25: `key` (letters, digits, - _; 40 at most): the page kept under it while a job holds it comes back over `el`, as it is (see WidgetJob.hold). */
-        surface(el: HTMLElement, opts: { url: string; version?: WebVersion; key?: string }): Promise<WebSurface | { ok: false; reason: WebReason; error?: string }>
+        /**
+         * NEW (GEM Shell 2026-12-08, GEM Navigator): `browse: true`, a BROWSING surface, for a browser (`role: 'browser'`)
+         * only: any public site the user goes to (no domains, never the bar; never this computer or the local network),
+         * with your browser's own sign-ins; its page's title, icon and connection show in GEM Shell's path bar and tab.
+         * README "A browser for GEM Navigator".
+         */
+        surface(el: HTMLElement, opts: { url: string; version?: WebVersion; key?: string; browse?: boolean }): Promise<WebSurface | { ok: false; reason: WebReason; error?: string }>
         /**
          * userAdded only, right after the user's click or key press in your widget: the consent dialog for that domain.
          * CHANGED (GEM Shell 2026-12-06): asked for its site (news.bbc.co.uk → bbc.co.uk, as siteOf names it); `domain`
@@ -3632,7 +3660,14 @@ declare module 'gexplorer/widgets' {
          * One widget of each is GEM Shell's (Settings ▸ Files & drives; asked once when a second one is installed):
          * the file dialog shows it beside its explorer, and Edit Layout's "Swap for" offers the others.
          */
-        role?: 'explorer' | 'picture-editor' | 'navigable' | 'favorites' | 'drives'
+        /*
+         * NEW (GEM Shell 2026-12-08): `'browser'`: a web browser, the explorer's pair in GEM Navigator. It shows a pane's
+         * web addresses (the explorer its folders); one browser is GEM Shell's (Settings ▸ Web; asked once when a second
+         * one is installed). Never placed on its own: no sidebar, no toolbar, not in the widget list. It gets sdk.web()
+         * without declaring Web, and its surfaces browse (surface(el, { browse: true })). Expose
+         * WidgetNavigableExpose (applyExternalCwd with its `step`). README "A browser for GEM Navigator".
+         */
+        role?: 'explorer' | 'picture-editor' | 'navigable' | 'favorites' | 'drives' | 'browser'
     }
 
     /**
@@ -3647,7 +3682,11 @@ declare module 'gexplorer/widgets' {
          * sdk.navigate(yourFolder, { replace: true }). select: a name GEM Shell asked to reveal (ignore it if you
          * show no files). Going to the folder you're already in: nothing to do.
          */
-        applyExternalCwd(locator: string, opts?: { select?: string }): void
+        /**
+         * NEW (GEM Shell 2026-12-08): step, how the pane got there: 'go' (a new place), 'back' / 'forward' (its history).
+         * A browser steps its page's own history for those, when the page's neighbouring entry is that address.
+         */
+        applyExternalCwd(locator: string, opts?: { select?: string; step?: 'go' | 'back' | 'forward' }): void
         /** Where you are now (GEM Shell asks; null: not known yet). */
         getNavState?(): { cwd: string | null }
     }

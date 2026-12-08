@@ -683,6 +683,41 @@ capabilities: [
   GEM Shell uses it while it reads the same pages, items and fields as yours (it says so in the console otherwise).
 - Rules are part of your widget's code: reviewed with it, open like it.
 
+## A browser for GEM Navigator (`role: 'browser'`, GEM Shell 2026-12-08)
+
+GEM Navigator is what a layout holds where it shows places (a folder tab's panes, a hub's explorers): one pane, two
+halves. The **explorer** (`role: 'explorer'`) draws its folders, the **browser** (`role: 'browser'`) its web addresses.
+GEM Web (`widgets/web/`) is GEM Shell's own browser; one browser is GEM Shell's (Settings ▸ Web; a second one installed
+is asked about once). A browser is **never placed on its own**: no sidebar, no toolbar, not in the widget list. The
+path bar, the tabs, Back / Forward / Up and the site button (the connection, signing out of a site) are GEM Shell's.
+
+What a browser does:
+
+- **Shows the pane's address** in a browsing surface: `sdk.web()` is given to a browser without declaring `Web`, and
+  `surface(el, { url, browse: true })` shows any public site (never this computer or the local network) with the
+  browser's own sign-ins. Its title, icon and connection reach GEM Shell's path bar and tab by themselves.
+- **Exposes `applyExternalCwd(locator, { step })`** (`WidgetNavigableExpose`): `step` says how the pane got there
+  (`'go'`, `'back'`, `'forward'`). For Back / Forward, step the page's own history when its neighbouring entry is that
+  address (`s.back()` / `s.forward()`: its scroll, forms and state kept), else `s.load(locator)`. Its own report
+  coming back (the address it is already at): nothing to do. And `getNavState()` (`{ cwd }`).
+- **Says where the page went**, from `s.onHistory` (Chromium's list: entries with ids, the current index), compared
+  with the last list:
+  - a new entry: `sdk.navigate(url)`: a step in the pane's history;
+  - the same entry with another address: `sdk.navigate(url, { replace: true })`: a redirect, the site's own,
+    a desktop / mobile switch: **never a step** (a switch between versions is never history);
+  - the index moved to an entry seen before: `sdk.navigate(url, { step: 'back' | 'forward' })`: the mouse's own
+    buttons and a site's Back go back inside the page; GEM Shell then steps the pane's history too.
+- **Shows "couldn't open"** from `s.onLoaded` (`{ ok, error, status }`; `OperationCanceled`: another page took its
+  place). The page is a native window over your widget: hide the surface's element (GEM Shell suspends it) to show your
+  own message in its place.
+
+```ts
+const s = await sdk.web!().surface(el, { url, browse: true, version: 'auto' })
+s.onHistory?.(h => { /* compare with the last list: step, replace, or Back / Forward */ })
+s.onLoaded?.(l => { if (!l.ok && l.error !== 'OperationCanceled') showFailure(l.error) })
+defineExpose({ applyExternalCwd, getNavState })
+```
+
 ## Your size in a hub
 
 Give your limits in **pixels** (GEM Shell 2026-11-06): what your content needs, and what it can use.
