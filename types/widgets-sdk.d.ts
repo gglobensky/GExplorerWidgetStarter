@@ -967,6 +967,15 @@ declare module 'gexplorer/widgets' {
          * and each .vue file's compiled module (a .vue file's positions in the map are its compiled module's).
          */
         sourceMap?: { map: string; lineOffset: number; compiled: Record<string, string> }
+        /**
+         * GEM Shell 2026-12-07: the project's skins are built as the starter builds them (its own skin tools): the
+         * components' <style skin> blocks, the skin manifest first in code, and this, its DEFAULT SKIN (default.gemskin's
+         * bytes, base64), made for the type the build runs as ('dev-<project>' with { project }). Give it to run() or
+         * install() with the code. null: the project has no <style skin> block. A mistake in a skin is an error at its line.
+         */
+        skin?: string | null
+        /** GEM Shell 2026-12-07: what the skins came to (the manifest's slots, the default skin's). null: none. */
+        skins?: { slots: number; defaultSlots: number; colours: number; fonts: number; pictures: number } | null
     }
     export type DevRunResult =
         | { ok: true; type: string; build: number; reopened: number }
@@ -1081,9 +1090,10 @@ declare module 'gexplorer/widgets' {
         /**
          * GEM Shell 2026-11-07: a { project } build's bundle run as widget 'dev-<project>' (its own identity,
          * 'dev:<project>': its permissions are asked as for any widget and last while GEM Shell runs, or until end()).
-         * Its open windows are reopened on the new build (reopened: how many).
+         * Its open windows are reopened on the new build (reopened: how many). GEM Shell 2026-12-07: { skin }, the
+         * build's default skin (DevBuildResult.skin), worn by its preview and its windows; none: an earlier one goes.
          */
-        run(project: string, code: string): Promise<DevRunResult>
+        run(project: string, code: string, options?: { skin?: string | null }): Promise<DevRunResult>
         /** The project in a window of its own: right after the user's own click or key press in GEM Forge. */
         openWindow(project: string, options?: { title?: string }): Promise<{ ok: true } | { ok: false; error: string }>
         /** The project's bundle and permissions gone (done for you when this copy of GEM Forge is removed). */
@@ -1117,8 +1127,9 @@ declare module 'gexplorer/widgets' {
          * GEM Shell 2026-11-07: a bundle built WITHOUT { project } installed as the user's widget <type>, after GEM
          * Shell's own question; right after the user's own click or key press in GEM Forge. An update loads at once
          * (GEM Shell 2026-11-07): its copies on screen remount with it (lifecycle data kept), its windows reopen.
+         * GEM Shell 2026-12-07: { skin }, the build's default skin (DevBuildResult.skin), installed with it.
          */
-        install(type: string, code: string): Promise<DevInstallResult>
+        install(type: string, code: string, options?: { skin?: string | null }): Promise<DevInstallResult>
         /**
          * GEM Shell 2026-11-07: whether <type> is a widget: 'yours' (the user installed it: update or uninstall it),
          * 'builtin' (comes with GEM Shell: its name can't be used), 'none'. No question.
@@ -4616,6 +4627,17 @@ declare module 'gexplorer/widgets' {
          * header is all that shows). null clears it. At most 200 characters, one line.
          */
         setHeaderStatus(text: string | null): void
+        /**
+         * NEW (GEM Shell 2026-12-07; README "Moments you raise"): something just happened to <at>, your own element(s), or
+         * { keys }: the elements whose data-gem-key is one of them. GEM Shell holds your state <name> on them a moment
+         * (1.6 s at least, and while the animations it started run); your skin shows it, or not. <name> must be a state a
+         * @slot of your <style skin> declares. Returns how many elements it was raised on (0: none of yours, or the
+         * state isn't declared). Call it after the elements are drawn (await nextTick()). Nothing to undo.
+         *
+         *   ui.moment('solved', gridEl.value)                 // a puzzle just solved
+         *   ui.moment('inked', { keys: freshStoryKeys })      // the stories a refresh just brought
+         */
+        moment(name: string, at: Element | Iterable<Element> | { keys: Iterable<string> }): number
         /**
          * The host's file dialog, titled "<Widget> — <title>" (default "Open"): the files
          * chosen, null when cancelled. Only while the widget is on screen; closes when it

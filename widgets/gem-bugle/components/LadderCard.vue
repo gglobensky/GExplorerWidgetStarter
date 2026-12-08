@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useJustDone } from '../motion'
+import { useMomentWhen } from '../motion'
 import { dailyLadder, isLadderWord, oneApart, type LadderDay } from '../ladder'
 
 // 0.9.0 (design batch B): the word ladder: from the top word to the bottom one, one letter changed a step. The day's
@@ -14,7 +14,9 @@ const steps = computed(() => today.value.steps)
 const last = computed(() => steps.value[steps.value.length - 1] ?? ladder.value.start)
 const done = computed(() => last.value === ladder.value.end)
 // 0.27.0: the card glows a moment when the ladder is just climbed (the skin's ladder:solved)
-const justSolved = useJustDone(() => done.value)
+// 0.28.0: the moment GEM Shell holds (the skin's ladder:solved)
+const cardEl = ref<HTMLElement | null>(null)
+useMomentWhen(() => done.value, 'solved', cardEl)
 const typed = ref('')
 const notice = ref('')
 
@@ -49,7 +51,7 @@ function undo(): void {
 </script>
 
 <template>
-  <section class="ladder-card" aria-labelledby="bugle-ladder-title" data-gem-skin="ladder" :data-gem-state="justSolved ? 'solved' : undefined">
+  <section class="ladder-card" aria-labelledby="bugle-ladder-title" data-gem-skin="ladder" ref="cardEl">
     <header>
       <span class="section-kicker" data-gem-skin="kicker">One letter at a time</span>
       <h2 id="bugle-ladder-title">Word ladder</h2>

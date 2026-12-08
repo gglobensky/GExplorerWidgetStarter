@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useJustDone } from '../motion'
+import { useMomentWhen } from '../motion'
 import { dailyCryptogram, solved, type CryptogramDay } from '../cryptogram'
 
 // 0.10.0 (design batch B): the cryptogram. Choose a letter of the code (a click, or ← → to move), type the letter you
@@ -13,7 +13,9 @@ const puzzle = computed(() => dailyCryptogram(props.dateKey))
 const today = computed<CryptogramDay>(() => (props.day.date === props.dateKey ? props.day : { date: props.dateKey, guesses: {}, hints: [] }))
 const done = computed(() => solved(puzzle.value, today.value.guesses))
 // 0.27.0: the card glows a moment when the saying is just decoded (the skin's cryptogram:solved)
-const justSolved = useJustDone(() => done.value)
+// 0.28.0: the moment GEM Shell holds (the skin's cryptogram:solved)
+const cardEl = ref<HTMLElement | null>(null)
+useMomentWhen(() => done.value, 'solved', cardEl)
 /** The code's letters in reading order, once each. */
 const order = computed(() => [...new Set(puzzle.value.cipher.replace(/[^A-Z]/g, ''))])
 const selected = ref('')
@@ -85,7 +87,7 @@ const status = computed(() => done.value
 </script>
 
 <template>
-  <section class="cryptogram-card" tabindex="0" aria-labelledby="bugle-cryptogram-title" data-gem-skin="cryptogram" :data-gem-state="justSolved ? 'solved' : undefined" @keydown="onKeydown">
+  <section class="cryptogram-card" tabindex="0" aria-labelledby="bugle-cryptogram-title" data-gem-skin="cryptogram" ref="cardEl" @keydown="onKeydown">
     <header>
       <span class="section-kicker" data-gem-skin="kicker">An old saying, in code</span>
       <h2 id="bugle-cryptogram-title">Cryptogram</h2>

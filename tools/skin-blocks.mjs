@@ -55,7 +55,9 @@
 //     counts while that option shows;
 //   - the variants and the blocks go to the skin manifest (tools/skin-manifest.mjs) and the default skin
 //     (tools/default-skin.mjs).
-// GEM Shell reuses nothing here (Node only).
+// CHANGED (2026-12-07): GEM Shell carries COPIES of the skin tools (this file, skin-css.mjs, skin-manifest.mjs,
+// default-skin.mjs, font-facts.mjs, libs.mjs) for GEM Forge's build (UserInterface/src/widgets/dev/skins, their Node
+// imports shimmed there): copy them there again, unchanged, when they change here.
 import fs from 'node:fs'
 import path from 'node:path'
 import { parse } from 'vue/compiler-sfc'

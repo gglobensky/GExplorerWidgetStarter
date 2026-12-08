@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useJustDone } from '../motion'
+import { useMomentWhen } from '../motion'
 import { LENGTH, TRIES, dailyWord, isWord, letterMarks, puzzleNumber, score, type Mark, type TypesetDay } from '../typeset'
 
 // 0.8.0 (design batch B): Typeset, the daily word. Typed on the keyboard (the card has the focus once clicked) or on
@@ -12,7 +12,9 @@ const answer = computed(() => dailyWord(props.dateKey))
 const played = computed(() => (props.day.date === props.dateKey ? props.day.guesses : []))
 const won = computed(() => played.value.includes(answer.value))
 // 0.27.0: the card glows a moment when the word is just set (the skin's typeset:solved)
-const justSolved = useJustDone(() => won.value)
+// 0.28.0: the moment GEM Shell holds (the skin's typeset:solved)
+const cardEl = ref<HTMLElement | null>(null)
+useMomentWhen(() => won.value, 'solved', cardEl)
 const over = computed(() => won.value || played.value.length >= TRIES)
 const typing = ref('')
 const notice = ref('')
@@ -64,7 +66,7 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <section class="typeset-card" tabindex="0" aria-labelledby="bugle-typeset-title" data-gem-skin="typeset" :data-gem-state="justSolved ? 'solved' : undefined" @keydown="onKeydown">
+  <section class="typeset-card" tabindex="0" aria-labelledby="bugle-typeset-title" data-gem-skin="typeset" ref="cardEl" @keydown="onKeydown">
     <header>
       <span class="section-kicker" data-gem-skin="kicker">The daily word · No. {{ puzzleNumber(dateKey) }}</span>
       <h2 id="bugle-typeset-title">Typeset</h2>

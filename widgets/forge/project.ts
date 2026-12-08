@@ -343,7 +343,7 @@ export function createProject(sdk: WidgetSdk, opts: ProjectOptions = {}) {
     let runTimer = 0
     let revealSeq = 0
     /** The last install build (without { project }), for these files. */
-    let installBuild: { print: string; type: string; code: string } | null = null
+    let installBuild: { print: string; type: string; code: string; skin: string | null } | null = null
     let pkgRev = 0   // 0.2.0: npm changed node_modules (the install build is made again)
     // CHANGED (0.1d): this project's console only (GEM Forge's playground is a project of its own)
     const offConsole = dev?.onConsole(m => { if (m.project === s.id) log(m.level, tidyStack(m.text, place), m.at) })
@@ -839,7 +839,7 @@ export function createProject(sdk: WidgetSdk, opts: ProjectOptions = {}) {
             }
             broken = false
             starting = r.sourceMap ? createMapper(r.sourceMap, path => file(path)?.text) : null
-            const ran = await dev.run(s.id, r.code)
+            const ran = await dev.run(s.id, r.code, { skin: r.skin })   // 0.8.0: its default skin with it (GEM Shell 2026-12-07)
             const mapper = starting
             starting = null
             if (!ran.ok) { say(`Not run: ${ran.error}`, false); return false }
@@ -1323,7 +1323,7 @@ export function createProject(sdk: WidgetSdk, opts: ProjectOptions = {}) {
     }
 
     /** Built as the widget it will be (its own id), kept while the files don't change. */
-    async function buildForInstall(): Promise<{ type: string; code: string } | null> {
+    async function buildForInstall(): Promise<{ type: string; code: string; skin: string | null } | null> {
         if (!dev) return null
         const seen = builtSources()
         const files = await buildFiles()
@@ -1338,7 +1338,7 @@ export function createProject(sdk: WidgetSdk, opts: ProjectOptions = {}) {
             say(`Not installed: ${r.errors.length} problem${r.errors.length === 1 ? '' : 's'} (the Problems part lists them).`, false)
             return null
         }
-        installBuild = { print, type: r.type, code: r.code }
+        installBuild = { print, type: r.type, code: r.code, skin: r.skin ?? null }
         return installBuild
     }
 
@@ -1471,7 +1471,7 @@ export function createProject(sdk: WidgetSdk, opts: ProjectOptions = {}) {
                 say(`Built as ${b.type}: click Install again to install it (GEM Shell asks right after your click).`)
                 return
             }
-            const r = await dev.install(b.type, b.code)
+            const r = await dev.install(b.type, b.code, { skin: b.skin })   // 0.8.0: its default skin installed with it
             if (r.ok) say(r.replaced ? `${r.type} updated: its copies on screen restarted with this version.` : `${r.type} installed: it's in Add widget, marked "yours".`)
             else say(r.cancelled ? 'Not installed.' : `Not installed: ${r.error}`, !!r.cancelled)
         } finally {

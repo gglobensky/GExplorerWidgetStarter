@@ -68,6 +68,8 @@ import PlayPopover from './PlayPopover.vue'
 import QuickOpen from './QuickOpen.vue'
 import { createPlayground, playStoreInit, isSfc, type Playground as PlaygroundApi, type PlayStore } from './playground'
 import type { WidgetSdk, WidgetPlacement } from 'gexplorer/widgets'
+// 0.7.1: where it is and its size are GEM Shell's context (useGemContext), not the placement prop
+import { useGemContext } from 'gexplorer/widgets'
 import { createProject, projectIdOf, type Project, type Session } from './project'
 import { TEMPLATES, templateFiles, type TemplateKind } from './templates'
 import TileGrid from './TileGrid.vue'
@@ -79,7 +81,9 @@ import {
     PARTS, PART_TITLES, MAX_PAGES, MULTI, newPartId, partTitle, previewOpts, setPreviewOpts, type Layout, type PartId,
 } from './layout'
 
+// placement: declared so it isn't an attribute on the root; not read (useGemContext is the context)
 const props = defineProps<{ sourceId: string; placement?: WidgetPlacement; config?: { view?: Record<string, unknown> } }>()
+const ctx = useGemContext()
 const sdk = inject<WidgetSdk>('widgetSdk')!
 
 // ── The project: kept while this copy lives (a resource), its snapshot kept while it's away (data) ─────────────────
@@ -101,7 +105,7 @@ watch(() => [s.id, s.folder, s.active, s.openTabs.length, s.liveReload, s.files.
 life?.onSuspend(() => { if (kept) { window.clearTimeout(snapTimer); kept.session = project.snapshot() } })
 
 // ── The playground (0.1d): its project in memory, its permissions and history, kept the same way ─────────────────
-const where = computed(() => (props.placement?.context === 'toolbar' ? 'toolbar' : props.placement?.context === 'sidebar' ? 'sidebar' : 'ide'))
+const where = computed(() => (ctx.place === 'toolbar' ? 'toolbar' : ctx.place === 'sidebar' ? 'sidebar' : 'ide'))
 const playStore = life?.persistReactive<PlayStore>('gf-play-store', playStoreInit) ?? playStoreInit()
 const play: PlaygroundApi = life
     ? life.persistRef<PlaygroundApi>('gf-play', () => markRaw(createPlayground(sdk, props.sourceId, playStore)), { dispose: p => void p.project.dispose() }).value
@@ -224,7 +228,8 @@ function change(l: Layout) {
     void sdk.setView?.({ forge: JSON.parse(JSON.stringify(l)) })
 }
 const arranging = ref(false)
-const narrow = computed(() => (props.placement?.size?.width ?? 1200) < 760)
+// 0.7.1: the box as of the last resize's end (100 % text): the layout switches once, when the user lets go
+const narrow = computed(() => (ctx.settled.width || 1200) < 760)
 
 const renaming = ref('')
 const renameText = ref('')

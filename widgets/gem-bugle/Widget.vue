@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { turnPageCurl, type Turning } from './page-curl'
-import { MOMENT_MS } from './motion'
 import { observeSize, useGemContext, type WidgetSdk, type WidgetWorker } from 'gexplorer/widgets'
 import FrontPage from './components/FrontPage.vue'
 import InsidePage from './components/InsidePage.vue'
@@ -91,18 +90,15 @@ const freshKeys = computed(() => {
 })
 // 0.27.0 (C4): fresh ink: the stories an edition just brought (not the first one shown), held a moment (motion.ts) for
 // the skin's story:inked / headline:inked
-const inkingKeys = ref<Set<string>>(new Set())
-let inkingTimer: ReturnType<typeof setTimeout> | undefined
 function inkNew(before: BugleItem[], after: BugleItem[]): void {
   if (!before.length) return
   const had = new Set(before.map(storyKey))
   const fresh = after.map(storyKey).filter(key => !had.has(key))
   if (!fresh.length) return
-  inkingKeys.value = new Set(fresh)
-  if (inkingTimer) clearTimeout(inkingTimer)
-  inkingTimer = setTimeout(() => { inkingKeys.value = new Set() }, MOMENT_MS)
+  // 0.28.0: GEM Shell holds the moment on the stories drawn with those keys (sdk.ui().moment), once they're drawn
+  void nextTick(() => ui?.moment?.('inked', { keys: fresh }))
 }
-provide<BugleMarks>('bugleMarks', { read: readKeys, fresh: freshKeys, inking: inkingKeys })
+provide<BugleMarks>('bugleMarks', { read: readKeys, fresh: freshKeys })
 /** 0.5.4: the built-in desks' memory (kept with the edition) */
 let deskMemory: Record<string, Record<string, unknown>> = {}
 const loading = ref(false)

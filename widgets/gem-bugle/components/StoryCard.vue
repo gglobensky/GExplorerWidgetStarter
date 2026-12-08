@@ -23,8 +23,6 @@ const mark = computed(() => {
   return marks?.read.value.has(key) ? 'read' : marks?.fresh.value.has(key) ? 'fresh' : undefined
 })
 
-// 0.27.0: fresh ink, a story the edition just brought
-const inked = computed(() => !!marks?.inking?.value.has(storyKey(props.story.lead)))
 
 const when = computed(() => props.story.lead.publishedAt
   ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(props.story.lead.publishedAt)
@@ -43,7 +41,7 @@ const coverage = computed(() => {
     :class="[`story-${size}`, mark ? `is-${mark}` : '']"
     type="button"
     data-gem-skin="story"
-    :data-gem-state="states(mark === 'read' && 'read', inked && 'inked')"
+    :data-gem-state="states(mark === 'read' && 'read')"
     :data-gem-key="story.id"
     :aria-label="`Open ${story.lead.title} from ${story.outlets[0]}`"
     @click="emit('open', story)"

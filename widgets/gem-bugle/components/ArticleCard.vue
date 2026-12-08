@@ -20,8 +20,6 @@ const mark = computed(() => {
   const key = storyKey(props.item)
   return marks?.read.value.has(key) ? 'read' : marks?.fresh.value.has(key) ? 'fresh' : undefined
 })
-// 0.27.0: fresh ink, a story the edition just brought
-const inked = computed(() => !!marks?.inking?.value.has(storyKey(props.item)))
 </script>
 
 <template>
@@ -30,7 +28,7 @@ const inked = computed(() => !!marks?.inking?.value.has(storyKey(props.item)))
     :class="[{ 'article-lead': lead, 'article-compact': compact }, mark ? `is-${mark}` : '']"
     type="button"
     data-gem-skin="headline"
-    :data-gem-state="states(mark === 'read' && 'read', inked && 'inked')"
+    :data-gem-state="states(mark === 'read' && 'read')"
     :data-gem-key="`${item.sourceId}:${item.id}`"
     :aria-label="`Open ${item.title} from ${item.outlet ?? item.sourceTitle}`"
     @click="emit('open', item)"

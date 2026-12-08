@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { Sudoku } from '../daily'
-import { useJustDone } from '../motion'
+import { useMomentWhen } from '../motion'
 
 const props = defineProps<{
   sudoku: Sudoku
@@ -11,8 +11,9 @@ const props = defineProps<{
 const emit = defineEmits<{ (event: 'update:modelValue', value: number[]): void }>()
 const complete = computed(() => props.modelValue.every(Boolean))
 const correct = computed(() => complete.value && props.modelValue.every((value, index) => value === props.sudoku.solution[index]))
-// 0.27.0: the grid glows a moment when it's just solved (the skin's sudoku:solved)
-const justSolved = useJustDone(() => correct.value)
+// 0.27.0: the grid glows a moment when it's just solved (the skin's sudoku:solved). 0.28.0: a moment GEM Shell holds
+const gridEl = ref<HTMLElement | null>(null)
+useMomentWhen(() => correct.value, 'solved', gridEl)
 
 function setCell(index: number, event: Event): void {
   const input = event.currentTarget as HTMLInputElement
@@ -36,7 +37,7 @@ function clear(): void {
       </div>
       <button type="button" @click="clear">Clear pencil</button>
     </div>
-    <div class="sudoku-grid" role="group" aria-label="Daily Sudoku grid" data-gem-skin="sudoku" :data-gem-state="justSolved ? 'solved' : undefined">
+    <div class="sudoku-grid" role="group" aria-label="Daily Sudoku grid" data-gem-skin="sudoku" ref="gridEl">
       <template v-for="(given, index) in sudoku.puzzle" :key="index">
         <span v-if="given" class="sudoku-cell sudoku-given" data-gem-skin="sudoku-cell" data-gem-state="given">{{ given }}</span>
         <input

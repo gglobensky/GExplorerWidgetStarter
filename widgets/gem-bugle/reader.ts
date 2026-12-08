@@ -57,6 +57,6 @@ export function webReasonText(reason: string): string {
 
 /**
  * 0.6.0: the stories the reader opened, and the ones new since the Bugle last opened (provided to the cards).
- * 0.27.0: inking, the stories an edition just brought (held a moment: the skin's `inked`, motion.ts).
+ * 0.28.0: no more inking here: Widget.vue raises the `inked` moment itself (sdk.ui().moment).
  */
-export type BugleMarks = { read: Ref<Set<string>>; fresh: Ref<Set<string>>; inking?: Ref<Set<string>> }
+export type BugleMarks = { read: Ref<Set<string>>; fresh: Ref<Set<string>> }

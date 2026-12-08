@@ -1501,6 +1501,29 @@ star:arrived { animation: pop 280ms ease-out; }
   <button data-gem-skin="pill"><span data-gem-skin="star">★</span>{{ f.label }}</button>
 </li>
 ```
+- **Moments you raise: `ui.moment(name, at)`** (GEM Shell 2026-12-07). Some moments only your data knows: a puzzle
+  just solved, the stories a refresh just brought (not those a page turn shows for the first time, which `:arrived`
+  can't tell apart). Say what happened, and GEM Shell holds that state on the elements a moment; the skin decides what
+  shows, as for any state. Your widget names no look, no animation and no length.
+  - **`<name>` is one of your states**: declare it in a `@slot` as any other (`states(solved "Just solved")`). The build
+    checks it, it counts among your states, and the Skins page lists it. An undeclared name is refused (a warning).
+  - **`at`**: your element, a list of them, or `{ keys }`: the elements whose `:data-gem-key` is one of them, and the
+    slots inside them. Call it once they're drawn (`await nextTick()`); a key not drawn yet is looked for once more on
+    the next frame. Not on screen (a hidden page): skipped.
+  - **Held** 1.6 s at least, and while the animations it started run (6 s at most: a loop is cut). Raised again while
+    held, it starts over. It's separate from your `:data-gem-state` (yours to bind): nothing to clear.
+  - **A state that lasts** (printing, playing) stays your own binding. A moment is for "this just happened".
+
+```css
+sudoku:solved { animation: solved-glow 1400ms ease-out; }
+story:inked { animation: ink-in 1200ms ease-out; }
+```
+
+```ts
+const ui = sdk.ui()
+watch(solved, (now, before) => { if (now && before === false && gridEl.value) ui.moment('solved', gridEl.value) })
+async function refreshed(fresh: string[]) { await nextTick(); ui.moment('inked', { keys: fresh }) }
+```
 - **Values your widget exposes** (2026-12-02): declare them once in a `<style skin>` block, hand them to GEM Shell
   with one binding, and a skin plugs them in.
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import ChessBoard from './ChessBoard.vue'
-import { useJustDone } from '../motion'
+import { useMomentWhen } from '../motion'
 import { inCheck, judge, replay, turn } from '../chess-play'
 import type { LichessDailyPuzzle } from '../features/providers/lichess'
 
@@ -18,7 +18,9 @@ const position = computed(() => replay(props.puzzle.fen, props.puzzle.solution.s
 const side = computed(() => turn(props.puzzle.fen))
 const solved = computed(() => props.progress >= props.puzzle.solution.length)
 // 0.27.0: the card glows a moment when the puzzle is just solved (the skin's chess-card:solved)
-const justSolved = useJustDone(() => solved.value)
+// 0.28.0: the moment GEM Shell holds (the skin's chess-card:solved)
+const cardEl = ref<HTMLElement | null>(null)
+useMomentWhen(() => solved.value, 'solved', cardEl)
 const theme = computed(() => props.puzzle.themes
   .filter(value => !['short', 'long', 'middlegame', 'endgame', 'opening', 'veryLong', 'oneMove'].includes(value))
   .slice(0, 2)
@@ -43,7 +45,7 @@ function move(from: string, to: string): void {
 </script>
 
 <template>
-  <section class="chess-card" aria-labelledby="bugle-chess-title" data-gem-skin="chess-card" :data-gem-state="justSolved ? 'solved' : undefined">
+  <section class="chess-card" aria-labelledby="bugle-chess-title" data-gem-skin="chess-card" ref="cardEl">
     <header>
       <div>
         <span class="section-kicker" data-gem-skin="kicker">From Lichess</span>
