@@ -67,12 +67,14 @@ function ensureSurface(url: string): Promise<boolean> {
         current = url
         if (surface.onHistory) offs.push(surface.onHistory(onHistory))
         if (surface.onLoaded) offs.push(surface.onLoaded(onLoaded))
+        offs.push(surface.onNavigate(() => cancelFailure()))   // NEW (2026-12-09): a new load: a failure waiting is dropped
         return true
     })().finally(() => { creating = null })
     return creating
 }
 
 onBeforeUnmount(() => {
+    cancelFailure()
     for (const off of offs) off()
     surface?.dispose()
     surface = null
@@ -140,9 +142,24 @@ function onHistory(h: WebHistory) {
 }
 
 function onLoaded(l: WebLoaded) {
+    // CHANGED (2026-12-09): a load a newer one replaced (a Back during a load, a site's own redirects: it ends with
+    // ConnectionAborted) is no failure, and the newer one is still loading
+    if (l.superseded) return
     loading.value = false
-    if (l.ok || l.error === 'OperationCanceled') return   // cancelled: another page took its place
-    showFailure(current, l.certificate ? describeError('CertificateIsInvalid') : describeError(l.error))
+    if (l.ok) { cancelFailure(); return }
+    if (l.error === 'OperationCanceled') return   // cancelled: another page took its place
+    // NEW (2026-12-09, Guillaume: the message flashed for half a second on Back, on the New York Times): the page's next
+    // load often starts just after the old one ended aborted; the message waits FAILURE_GRACE_MS and goes if one does
+    const url = current
+    const message = l.certificate ? describeError('CertificateIsInvalid') : describeError(l.error)
+    cancelFailure()
+    failureTimer = setTimeout(() => { failureTimer = null; showFailure(url, message) }, FAILURE_GRACE_MS)
+}
+
+const FAILURE_GRACE_MS = 700
+let failureTimer: ReturnType<typeof setTimeout> | null = null
+function cancelFailure() {
+    if (failureTimer) { clearTimeout(failureTimer); failureTimer = null }
 }
 
 // ── "Couldn't open this page" ──

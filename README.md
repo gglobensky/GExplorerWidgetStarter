@@ -93,7 +93,7 @@ Where a widget can be placed comes from its `entry.ts` `contexts`: `grid` (a hub
   by dragging in Edit Layout, and a widget never offers pixel fields for its own size.
 - **Where `sdk.navigate` opens (2026-11-05).** The shell decides, from the user's setting (Settings ▸ Navigation)
   and the click itself, as browsers do: **Ctrl+click** or **middle-click** a new tab in the background,
-  **Ctrl+Shift+click** a new tab switched to, **Shift+click** the whole tab. The shell reads the modifiers and the
+  **Ctrl+Shift+click** a new tab switched to, **Shift+click** a split beside the pane (GEM Shell 2026-12-09; was the whole tab). The shell reads the modifiers and the
   button from the user's own press in your widget: you don't pass them, and you can't fake them. Two things are
   yours: call `sdk.navigate` from a click **and from an `auxclick` with `button === 1`** (the browser never sends a
   middle-click as `click`), and stop the middle button's autoscroll on what navigates (`@mousedown.middle.prevent`):

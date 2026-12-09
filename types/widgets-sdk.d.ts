@@ -1562,7 +1562,9 @@ declare module 'gexplorer/widgets' {
     export type WebHistory = { canBack: boolean; canForward: boolean; index: number; entries: Array<{ id: number; url: string }> }
     /** NEW (GEM Shell 2026-12-08): a page loaded, or couldn't be (WebSurface.onLoaded). */
     /** 2026-12-08: `certificate` true: the page failed because its certificate did (an expired one, a wrong site...). */
-    export type WebLoaded = { ok: boolean; error: string; status: number; certificate?: boolean }
+    /** 2026-12-09: `superseded` true: a newer load of the page began before this one ended (a Back, a site's own
+     *  redirect): its error isn't the page's failure. */
+    export type WebLoaded = { ok: boolean; error: string; status: number; certificate?: boolean; superseded?: boolean }
     /** 2026-12-05: how a web page's colour scheme is chosen (WebSurface.setScheme). */
     export type WebScheme = 'theme' | 'light' | 'dark'
     /** 2026-12-05: a page recoloured to fit the theme, and its overrides (WebSurface.recolour). */
