@@ -1896,6 +1896,19 @@ What a widget does with keys (the key mapper, 2026-10-24):
   that has the focus, typing in a field. Listen to them on your own elements, not the whole
   document: on `document` they would take keys from every other widget and the shell.
 
+### Press and hold (`ui.hold`, GEM Shell 2026-12-11)
+
+GEM Shell has one press-and-hold: the primary button down for `ui.holdMs` (300 ms) without moving more than 6 px. Its
+dock and its ◀ / ▶ history lists use it; use `ui.hold` for yours, so a hold feels the same everywhere:
+
+```ts
+const hold = ui.hold?.((e) => startMoving(e))   // e: the pointerdown that started it
+// <div v-on="hold?.on ?? {}" @click="!hold?.consumed() && open()">
+```
+
+`consumed()` is true once, for the click that ends a hold (so the hold doesn't also open). A drag can start from the
+pointerdown's coordinates (a sortable's `startDrag(i, e)`).
+
 ## Work in a dialog: asking before it's lost (GEM Shell 2026-11-16)
 
 Every GEM Shell dialog that holds work (Power Rename's rules, a menu item being built, launch profiles) asks the

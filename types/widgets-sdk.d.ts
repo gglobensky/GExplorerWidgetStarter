@@ -4666,6 +4666,23 @@ declare module 'gexplorer/widgets' {
             update(patch: { label?: string; subLabel?: string; icon?: string }): void
             close(): void
         } | null
+        /**
+         * GEM Shell 2026-12-11: GEM Shell's press and hold, so a hold feels the same in your widget as in GEM Shell
+         * (the dock, the ◀ / ▶ history lists): the primary button down `holdMs` (300 ms) without moving more than 6 px.
+         * Bind `on` to the element, skip the click that ends a hold. onHold gets the pointerdown that started it.
+         * Older GEM Shell: absent (check `ui.hold`).
+         *
+         *   const hold = ui.hold?.((e, el) => startMoving(e))
+         *   // <div v-on="hold?.on ?? {}" @click="!hold?.consumed() && open()">
+         */
+        hold?(onHold: (e: PointerEvent, el: HTMLElement) => void, opts?: { ms?: number; slop?: number }): {
+            on: { pointerdown(e: PointerEvent): void; pointerup(): void; pointercancel(): void }
+            /** true once for the click that ends a hold. */
+            consumed(): boolean
+            cancel(): void
+        }
+        /** GEM Shell 2026-12-11: the hold's delay, ms. */
+        readonly holdMs?: number
         alert(message: string, opts?: { title?: string; detail?: string; variant?: MbVariant; okLabel?: string }): Promise<void>
         /** true: OK. */
         confirm(message: string, opts?: { title?: string; detail?: string; okLabel?: string; cancelLabel?: string; danger?: boolean }): Promise<boolean>
