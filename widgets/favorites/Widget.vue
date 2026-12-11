@@ -16,7 +16,7 @@ import { useFavoritesSortable } from './useFavoritesSortable'
 // 0.4.0: the folder dropdowns are GEM Shell's menu (sdk.ui().openMenu: useFolderMenus.ts); FolderMenu.vue and
 // useFolderPopovers.ts are gone
 
-import { rowId, placeTooltip, guessLabelFromPath } from "./favorites.model"
+import { rowId, placeTooltip, guessLabelFromPath, placeKind, sideOfRow, type RootRow } from "./favorites.model"
 
 const sdk = inject<WidgetSdk>('widgetSdk')
 // 0.5.0 (2026-12-02): GEM Shell's context (the widget contract): where it is shown
@@ -94,7 +94,18 @@ function baseRootRows() {
   return rootRows.value.slice()
 }
 
-const displayRootRows = computed(() => baseRootRows())
+// CHANGED (0.6.0, web favorites): in GEM Shell's file dialog, favorites opening web pages only are left out (a file
+// dialog opens folders; a mixed one stays: its folders)
+const isDialog = computed(() => gem.place === 'dialog')
+const displayRootRows = computed(() => isDialog.value
+  ? baseRootRows().filter(r => r.kind === 'folder' || placeKind(r.entry.locations) !== 'web')
+  : baseRootRows())
+/** NEW (0.6.0): the right side's first row, when both sides have some: the separator goes before it. */
+const firstEndKey = computed(() => {
+  const rows = displayRootRows.value
+  const first = rows.find(r => sideOfRow(r) === 'end')
+  return first && rows.some(r => sideOfRow(r) === 'start') ? rowId(first) : null
+})
 
 // --- Navigation --------------------------------------------------------------
 // A favorite opens a place (CHANGED 2026-10-22): one location, or 2-4 folders side by side; the host
@@ -206,7 +217,9 @@ function paneCount(locations: string[] | undefined): number {
 /** A favorite's tooltip, saying it opens side by side. */
 function favTip(label: string | undefined, locations: string[] | undefined): string {
   const n = paneCount(locations)
-  return placeTooltip(label, locations) + (n > 1 ? `\n(opens ${n} folders side by side)` : '')
+  const tip = placeTooltip(label, locations) + (n > 1 ? `\n(opens ${n} places side by side)` : '')
+  // 0.6.0: in the file dialog, a mixed favorite opens its folders only
+  return isDialog.value && placeKind(locations) === 'mixed' ? `${tip}\nIts web pages are left out here: a file dialog opens folders.` : tip
 }
 
 // --- Drag Visuals (useDragVisuals) -------------------------------------------
@@ -437,6 +450,18 @@ async function renameItemInPlace(id: string) {
   await startRename(label, { value, validate, onCommit: save })
 }
 
+/**
+ * NEW (0.6.0, web favorites): a top-level favorite or folder to the other side of the bar, next to the separator
+ * (GEM Shell keeps the side). Inside a folder there's no side: said.
+ */
+async function moveToOtherSide(id: string) {
+  const row = rootRows.value.find((r: RootRow) => (r.kind === 'folder' ? r.node.id : r.entry.id) === id)
+  if (!row) { void sdk?.ui?.().snack({ text: 'Only favorites and folders on the bar itself have a side: this one is in a folder.' }); return }
+  const to = sideOfRow(row) === 'end' ? 'start' : 'end'
+  try { await sdk?.setFavoriteSide?.(id, to, to === 'end' ? 'first' : 'last') }
+  catch (err: any) { void sdk?.ui?.().snack({ text: `Not moved: ${err?.message ?? err}` }) }
+}
+
 /** One of this widget's menu items was chosen (the host calls it). */
 async function onMenuItem(m: WidgetMenuItemMessage) {
   const id = m.ref
@@ -453,6 +478,8 @@ async function onMenuItem(m: WidgetMenuItemMessage) {
     case 'add-inside': closeFolderMenu(); openAddDialog(id); break
     case 'new-folder-inside': await newFolder(id); break
     case 'add': openAddDialog(''); break
+    // 0.6.0: to the other side of the bar (top level only)
+    case 'move-side': case 'move-side-folder': await moveToOtherSide(id); break
     case 'new-folder': await newFolder(''); break
     default: console.warn('[favorites] unknown menu item', m.itemId)
   }
@@ -534,9 +561,10 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
         :min-page-step="60"
       >
           <ul class="favorites-list" :class="{ dense }" ref="listEl">
+            <!-- 0.6.0: the two sides (folders above, web pages below by default) and the separator between them -->
+            <template v-for="row in displayRootRows" :key="rowId(row)">
+            <li v-if="rowId(row) === firstEndKey" class="fav-side-sep" data-gem-skin="side-separator" aria-hidden="true"></li>
             <li
-              v-for="row in displayRootRows"
-              :key="rowId(row)"
               class="fav-row"
               data-gem-skin="row"
               :data-gem-key="rowId(row)"
@@ -578,7 +606,7 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 @contextmenu.prevent.stop="onFavoriteMenu(row.entry.id, $event)"
                 v-gex-tooltip="favTip(row.entry.label, row.entry.locations)"
               >
-                <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><span class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
+                <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><!-- 0.6.0: a web favorite: a globe (its site's icon later); one mixing folders and pages: a small globe on its star --><template v-if="placeKind(row.entry.locations) === 'web'"><svg class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></template><span v-else class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="placeKind(row.entry.locations) === 'mixed'" class="fav-web-mark" :class="{ 'fav-web-mark--out': isDialog }" data-gem-skin="web-mark" data-gem-skin-decor><svg class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
                 <span v-if="showLabels" class="fav-label">
                   {{ row.entry.label || row.entry.locations.join(' + ') }}
                 </span>
@@ -610,6 +638,7 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 </button>
               </div>
             </li>
+            </template>
           </ul>
       </gex-scroll-area>
     </template>
@@ -644,6 +673,8 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
               v-for="row in displayRootRows"
               :key="rowId(row)"
             >
+              <!-- 0.6.0: the separator: the right side's rows after it, at the bar's right end -->
+              <span v-if="rowId(row) === firstEndKey" class="fav-side-sep fav-side-sep--bar" data-gem-skin="side-separator" aria-hidden="true"></span>
               <!-- Folder pill with dropdown -->
               <div
                 v-if="row.kind === 'folder'"
@@ -708,7 +739,7 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                   @contextmenu.prevent.stop="onFavoriteMenu(row.entry.id, $event)"
                   v-gex-tooltip="favTip(row.entry.label, row.entry.locations)"
                 >
-                  <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><span class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
+                  <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><!-- 0.6.0: a web favorite: a globe (its site's icon later); one mixing folders and pages: a small globe on its star --><template v-if="placeKind(row.entry.locations) === 'web'"><svg class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></template><span v-else class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="placeKind(row.entry.locations) === 'mixed'" class="fav-web-mark" :class="{ 'fav-web-mark--out': isDialog }" data-gem-skin="web-mark" data-gem-skin-decor><svg class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
                   <span v-if="showLabels" class="fav-label">
                     {{ row.entry.label || row.entry.locations.join(' + ') }}
                   </span>

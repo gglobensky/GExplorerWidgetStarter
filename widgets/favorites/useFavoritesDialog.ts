@@ -74,7 +74,7 @@ export function useFavoritesDialog(opts: UseFavoritesDialogOptions) {
   /** The dialog on favorite <id> (its menu's Edit…): its folders, name and the folder it is in. */
   async function openEditDialog(id: string) {
     const tree = await need('getGlobalFavorites')()
-    let found: { label: string; locations: string[] } | null = null
+    let found: { label: string; locations: string[]; side?: 'start' | 'end' } | null = null
     let parentId = ''
     const walk = (nodes: FavoriteTreeNode[], parent: string): boolean => {
       for (const n of nodes) {
@@ -85,8 +85,9 @@ export function useFavoritesDialog(opts: UseFavoritesDialogOptions) {
     }
     walk(tree, '')
     if (!found) { say('This favorite no longer exists.'); return }
-    const item = found as { label: string; locations: string[] }
-    show('Edit favorite', { mode: 'item', editingId: id, locations: item.locations, label: item.label, parentId })
+    const item = found as { label: string; locations: string[]; side?: 'start' | 'end' }
+    // 0.6.0: its side of the bar (the dialog's Left / Right, at the top level)
+    show('Edit favorite', { mode: 'item', editingId: id, locations: item.locations, label: item.label, parentId, side: item.side ?? 'start' })
   }
 
   /** New folder… (the menus): its name in the host's prompt, in folder <parentId> ('' = the top level). */

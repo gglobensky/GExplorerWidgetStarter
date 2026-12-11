@@ -35,6 +35,11 @@ const placeholder = computed(() => {
   const names = filled.value.map(guessLabelFromPath).filter(Boolean)
   return names.length ? names.join(' + ') : 'Downloads'
 })
+// NEW (0.6.0, web favorites): its side of the bar, at the top level. Not chosen: its first place's (a web page: the
+// right; else the left); editing: the side it has.
+const sideChoice = ref<'start' | 'end' | null>(props.editingId ? (props.side ?? 'start') : null)
+const autoSide = computed<'start' | 'end'>(() => mode.value === 'item' && /^https?:\/\//i.test(filled.value[0] ?? '') ? 'end' : 'start')
+const side = computed<'start' | 'end'>(() => sideChoice.value ?? autoSide.value)
 const canSave = computed(() => !saving.value && (mode.value === 'item' ? filled.value.length > 0 : !!label.value.trim()))
 const saveLabel = computed(() => props.editingId ? 'Save' : mode.value === 'folder' ? 'Create' : 'Add')
 
@@ -114,12 +119,12 @@ function save() {
   const parent = parentId.value || null
   void run(async () => {
     if (mode.value === 'folder') {
-      await sdk!.addFolder!(label.value.trim(), parent ?? undefined)
+      await sdk!.addFolder!(label.value.trim(), parent ?? undefined, parent ? undefined : side.value)
       return done()
     }
     if (props.editingId) {
       try {
-        await sdk!.updateFavorite!(props.editingId, { label: label.value.trim(), locations: filled.value, parentFolderId: parent })
+        await sdk!.updateFavorite!(props.editingId, { label: label.value.trim(), locations: filled.value, parentFolderId: parent, ...(parent ? {} : { side: side.value }) })
       } catch (e: any) {
         if (e?.code !== 'E_DUPLICATE' || !e.existingId) throw e
         conflict.value = { id: e.existingId, label: e.existingLabel || labelOf(e.existingId), where: whereIs(e.existingId) }
@@ -127,7 +132,7 @@ function save() {
       }
       return done()
     }
-    const r = await sdk!.addFavorite!(filled.value, label.value.trim() || undefined, parent ?? undefined)
+    const r = await sdk!.addFavorite!(filled.value, label.value.trim() || undefined, parent ?? undefined, parent ? undefined : { side: side.value })
     if (r.added) return done()
     conflict.value = { id: r.id, label: labelOf(r.id), where: whereIs(r.id) }
   })
@@ -153,8 +158,8 @@ function replaceExisting() {
 function keepBoth() {
   const parent = parentId.value || null
   void run(async () => {
-    if (props.editingId) await sdk!.updateFavorite!(props.editingId, { label: label.value.trim(), locations: filled.value, parentFolderId: parent }, { allowDuplicate: true })
-    else await sdk!.addFavorite!(filled.value, label.value.trim() || undefined, parent ?? undefined, { allowDuplicate: true })
+    if (props.editingId) await sdk!.updateFavorite!(props.editingId, { label: label.value.trim(), locations: filled.value, parentFolderId: parent, ...(parent ? {} : { side: side.value }) }, { allowDuplicate: true })
+    else await sdk!.addFavorite!(filled.value, label.value.trim() || undefined, parent ?? undefined, { allowDuplicate: true, ...(parent ? {} : { side: side.value }) })
     return done()
   })
 }
@@ -180,11 +185,11 @@ function cancel() { picking?.abort(); props.close?.() }
                           v-model="locations[i]"
                           class="fd-path"
                           kind="folder"
-                          :placeholder="i === 0 ? 'C:\\Users\\you\\Downloads, home:, sys:settings' : 'Another folder'" />
+                          :placeholder="i === 0 ? 'C:\\Users\\you\\Downloads, https://example.com, home:' : 'Another folder or web address'" />
           <button type="button" class="fd-icon-btn" v-gex-tooltip="'Choose a folder'" @click="browse(i)">…</button>
-          <button v-if="locations.length > 1" type="button" class="fd-icon-btn" v-gex-tooltip="'Remove this folder'" @click="removeRow(i)">✕</button>
+          <button v-if="locations.length > 1" type="button" class="fd-icon-btn" v-gex-tooltip="'Remove this place'" @click="removeRow(i)">✕</button>
         </div>
-        <button v-if="locations.length < MAX_LOCATIONS" type="button" class="fd-link" data-gem-control="link" v-gex-tooltip="'A favorite opens up to 4 folders side by side'" @click="addRow">＋ A folder side by side</button>
+        <button v-if="locations.length < MAX_LOCATIONS" type="button" class="fd-link" data-gem-control="link" v-gex-tooltip="'A favorite opens up to 4 places side by side: folders and web pages, mixed if you like'" @click="addRow">＋ A place side by side</button>
       </div>
 
       <label class="fd-field">
@@ -200,6 +205,16 @@ function cancel() { picking?.abort(); props.close?.() }
         </select>
       </label>
 
+      <!-- NEW (0.6.0, web favorites): the side of the bar (top level only) -->
+      <div v-if="!parentId" class="fd-field">
+        <span class="fd-label">On the bar</span>
+        <div class="fd-side" role="radiogroup" aria-label="Side of the bar">
+          <label><input type="radio" name="fd-side" value="start" :checked="side === 'start'" @change="sideChoice = 'start'" /> Left side</label>
+          <label><input type="radio" name="fd-side" value="end" :checked="side === 'end'" @change="sideChoice = 'end'" /> Right side</label>
+        </div>
+        <span v-if="!sideChoice" class="fd-muted">{{ mode === 'folder' ? 'Folders of favorites start on the left.' : 'Set by its first place (web pages on the right): choose one to keep it.' }}</span>
+      </div>
+
       <p v-if="error" class="fd-error" data-gem-skin="note.error" role="alert">{{ error }}</p>
 
       <div class="fd-buttons">
@@ -211,7 +226,7 @@ function cancel() { picking?.abort(); props.close?.() }
     <template v-else>
       <div class="fd-conflict" data-gem-skin="note.conflict" role="alert">
         <strong>Already a favorite</strong>
-        <p>“{{ conflict.label }}” {{ conflict.where }} already opens {{ filled.length > 1 ? 'these folders' : 'this folder' }}.</p>
+        <p>“{{ conflict.label }}” {{ conflict.where }} already opens {{ filled.length > 1 ? 'these places' : 'this place' }}.</p>
         <p class="fd-muted">{{ editingId ? 'Remove that one, or keep both?' : 'Replace it with this one, or keep both?' }}</p>
       </div>
       <p v-if="error" class="fd-error" data-gem-skin="note.error" role="alert">{{ error }}</p>
@@ -289,6 +304,8 @@ function cancel() { picking?.abort(); props.close?.() }
 }
 .fd-conflict p { margin: 4px 0 0; }
 .fd-muted { color: var(--fd-muted); font-size: 12px; }
+.fd-side { display: flex; gap: 16px; }
+.fd-side label { display: inline-flex; align-items: center; gap: 6px; }
 .fd-buttons { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
 .fd-spacer { flex: 1; }
 .fd-buttons button {

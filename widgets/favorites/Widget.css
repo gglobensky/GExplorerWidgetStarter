@@ -133,6 +133,9 @@
   white-space: nowrap;
   height: fit-content;
   position: relative;
+  /* 0.6.0: a long name (a page's title) stops here, ending in "…" (.fav-label); the tooltip has it whole.
+     A skin may set --fav-pill-max-width (none: no cap). */
+  max-width: var(--fav-pill-max-width, 16em);
 }
 
 .fav-pill.folder-pill {
@@ -338,4 +341,58 @@
   font: 8px/1.375 var(--gex-font, system-ui, sans-serif);
   text-align: center;
   pointer-events: none;
+}
+
+/* 0.6.0 (web favorites): the separator between the two sides. On the bar it pushes the right side to the bar's right
+   end; in the list it's a line between the two groups. A skin paints it (side-separator), it can't move it. */
+.fav-side-sep {
+  list-style: none;
+  flex: none;
+  pointer-events: none;
+}
+.fav-side-sep--bar {
+  align-self: center;
+  width: 1px;
+  height: 60%;
+  margin-left: auto;
+  margin-right: 6px;
+  padding-left: 12px;
+  background: linear-gradient(currentColor, currentColor) right / 1px 100% no-repeat;
+  opacity: .35;
+}
+.favorites-list .fav-side-sep {
+  height: 1px;
+  margin: 6px 8px;
+  background: currentColor;
+  opacity: .25;
+}
+/* A web favorite's globe (in the star's place), and the small globe on a mixed favorite's star */
+.fav-globe {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.fav-icon { position: relative; }
+.fav-web-mark {
+  position: absolute;
+  right: -0.35em;
+  bottom: -0.25em;
+  display: inline-flex;
+  font-size: .62em;
+  border-radius: 50%;
+}
+/* In the file dialog: its pages are left out (crossed, faded) */
+.fav-web-mark--out { opacity: .45; }
+.fav-web-mark--out::after {
+  content: '';
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 50%;
+  height: 1.5px;
+  background: currentColor;
+  transform: rotate(-35deg);
 }

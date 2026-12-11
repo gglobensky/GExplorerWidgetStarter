@@ -28,16 +28,42 @@ export function parseRootRowId(id: RootRowId): { kind: FavoritesNodeKind; key: s
   return { kind: 'item', key: id }
 }
 
-/** The top level of the tree as rows: folders and favorites, in the user's order. */
+/**
+ * The top level of the tree as rows: folders and favorites, in the user's order. CHANGED (0.6.0, web favorites): the
+ * left side's first (side 'start', or none), then the right side's ('end'), each in the user's order.
+ */
 export function buildRootRows(tree: FavoriteTreeNode[]): RootRow[] {
-  return tree.map(n => n.kind === 'folder'
+  const rows = tree.map((n): RootRow => n.kind === 'folder'
     ? { kind: 'folder' as const, node: n }
     : { kind: 'item' as const, entry: n })
+  return [...rows.filter(r => sideOfRow(r) === 'start'), ...rows.filter(r => sideOfRow(r) === 'end')]
 }
 
-/** A favorite's tooltip: its name, then every folder it opens (side by side: all of them). */
+/** NEW (0.6.0): the side of the bar a top-level row is on (GEM Shell keeps it: dragging across, the Edit dialog). */
+export function sideOfRow(row: RootRow): 'start' | 'end' {
+  return (row.kind === 'folder' ? row.node.side : row.entry.side) === 'end' ? 'end' : 'start'
+}
+
+/** NEW (0.6.0): a web address (https://, http://). */
+export function isWebLocation(location: string): boolean {
+  return /^https?:\/\//i.test((location || '').trim())
+}
+
+/** NEW (0.6.0): what a favorite opens: folders (and pages) only, web pages only, or both side by side. */
+export function placeKind(locations: string[] | undefined): 'folders' | 'web' | 'mixed' {
+  const l = locations ?? []
+  const web = l.filter(isWebLocation).length
+  return web === 0 ? 'folders' : web === l.length ? 'web' : 'mixed'
+}
+
+/** NEW (0.6.0): a location as the tooltip shows it (a web address without its https://). */
+function shownLocation(location: string): string {
+  return isWebLocation(location) ? location.trim().replace(/^https?:\/\//i, '').replace(/\/$/, '') : location
+}
+
+/** A favorite's tooltip: its name, then every place it opens (side by side: all of them). */
 export function placeTooltip(label: string | undefined, locations: string[] | undefined): string {
-  const where = (locations ?? []).join('\n')
+  const where = (locations ?? []).map(shownLocation).join('\n')
   return label ? (where ? `${label}\n${where}` : label) : where
 }
 
@@ -60,6 +86,8 @@ export type FavoriteDialogProps = {
   parentId?: string
   /** Favorite / Folder can be switched (adding from the + button). */
   canSwitch?: boolean
+  /** NEW (0.6.0): editing: its side of the bar (top level). */
+  side?: 'start' | 'end'
   /** A note shown on opening (more than 4 folders were given). */
   notice?: string | null
   /** Done: the favorites changed. */

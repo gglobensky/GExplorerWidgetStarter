@@ -718,8 +718,14 @@ declare module 'gexplorer/widgets' {
          * { added: false }: that place already is a favorite (its id), nothing changed; throws when <locations>
          * is not a place. opts.allowDuplicate (2026-10-28): added anyway, only when the user chose so ("Keep both").
          */
-        addFavorite?: (locations: string[], label?: string, parentFolderId?: string, opts?: { allowDuplicate?: boolean }) => Promise<{ added: boolean; id: string }>
-        addFolder?: (label: string, parentFolderId?: string) => Promise<void>
+        /**
+         * GEM Shell 2026-12-11 (web favorites): <locations> may be web addresses (https://…, a public site), alone or
+         * side by side with folders. opts.side: at the top level, the side of the bar (default: its first location's:
+         * a web address 'end', else 'start').
+         */
+        addFavorite?: (locations: string[], label?: string, parentFolderId?: string, opts?: { allowDuplicate?: boolean; side?: FavoriteSide }) => Promise<{ added: boolean; id: string }>
+        /** side (GEM Shell 2026-12-11): at the top level (default 'start'). */
+        addFolder?: (label: string, parentFolderId?: string, side?: FavoriteSide) => Promise<void>
         /** By the favorite's id. */
         removeFavorite?: (id: string) => Promise<void>
         /**
@@ -727,11 +733,20 @@ declare module 'gexplorer/widgets' {
          * (null: the top level; moved to the end). A new place another favorite already opens throws, the
          * error's code 'E_DUPLICATE' (existingId, existingLabel), unless opts.allowDuplicate (the user's choice).
          */
-        updateFavorite?: (id: string, patch: { label?: string; locations?: string[]; parentFolderId?: string | null }, opts?: { allowDuplicate?: boolean }) => Promise<void>
+        updateFavorite?: (id: string, patch: { label?: string; locations?: string[]; parentFolderId?: string | null; side?: FavoriteSide }, opts?: { allowDuplicate?: boolean }) => Promise<void>
         renameFolder?: (folderId: string, label: string) => Promise<void>
         removeFolder?: (folderId: string) => Promise<void>
         reorderGlobalRootNodes?: (nodeIds: string[]) => Promise<void>
+        /**
+         * GEM Shell 2026-12-11: a move whose target is at the top level takes the target's side (dragged across the
+         * separator, a row changes side); into a folder, it has none.
+         */
         applyFavoritesMove?: (spec: FavoritesMoveSpec) => Promise<void>
+        /**
+         * GEM Shell 2026-12-11: top-level favorite or folder <nodeId> to side <side>, first or last of it (default last).
+         * Nested ones have no side (nothing happens).
+         */
+        setFavoriteSide?: (nodeId: string, side: FavoriteSide, where?: 'first' | 'last') => Promise<void>
 
         // P2P / SP2P public identity + invite APIs
         p2pGetIdentity?: () => Promise<P2PIdentity>
@@ -2401,17 +2416,25 @@ declare module 'gexplorer/widgets' {
      * The favorites tree (getGlobalFavorites): items and folders, in the user's order. An item opens a place
      * (locations: one, or 2-4 folders side by side) and is known by its id.
      */
+    /**
+     * GEM Shell 2026-12-11 (web favorites): the side of the bar a top-level favorite or folder is on: 'start' (left;
+     * above in a column), 'end' (right; below). Absent: 'start'. The user's (dragging across, the Edit dialog).
+     */
+    export type FavoriteSide = 'start' | 'end'
     export type FavoriteTreeItem = {
         id: string
         kind: 'item'
         label: string
+        /** Folders, pages (home:, sys:) and, since GEM Shell 2026-12-11, web addresses: 1–4, side by side. */
         locations: string[]
+        side?: FavoriteSide
     }
     export type FavoriteTreeFolder = {
         id: string
         kind: 'folder'
         label: string
         children: FavoriteTreeNode[]
+        side?: FavoriteSide
     }
     export type FavoriteTreeNode = FavoriteTreeItem | FavoriteTreeFolder
 
