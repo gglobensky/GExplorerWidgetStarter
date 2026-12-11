@@ -4816,8 +4816,11 @@ declare module 'gexplorer/widgets' {
         /**
          * One of the widget's declared menuContexts ids ('player.track'), or a file context
          * ('file' | 'folder' | 'multi' | 'background'). Omitted: resolved from the selection.
+         * NEW (GEM Shell, 2026-12-10): or a list of the widget's contexts declared `combines: true`, when one
+         * right-click is about several things (a pin on a route): their lists show together, in the declared
+         * order, separated (2 to 4; an item in two lists shows once). See README "Menus that hit several things".
          */
-        context?: string
+        context?: string | string[]
         /** What the click is about in the widget's own terms (a track id): given back to onMenuItem. */
         ref?: string
         /** The files the click is about: other widgets' actions and the user's commands work on them. */

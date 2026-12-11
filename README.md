@@ -219,6 +219,26 @@ const tabs = computed<TabItem[]>(() => sessions.value.map(s => ({ id: s.id, titl
 - **Slots:** `#icon`, `#title`, `#badge` ({ tab, active }) replace a tab's parts; `#end` follows the tabs (your +).
 - Titles are text, never HTML. Dragging moves tabs within your strip only.
 
+## Menus that hit several things
+
+A right-click can be about several things at once (GEM Shell, 2026-12-10): a pin lying on a route, a linked picture.
+Declare the contexts that may show together with `combines: true`, and a "nothing else" one with `alone: true`:
+
+```ts
+// entry.ts
+menuContexts: [
+    { id: 'map.pin',   label: 'A pin',   combines: true },
+    { id: 'map.route', label: 'A route', combines: true },
+    { id: 'map.area',  label: 'The map', alone: true },
+],
+```
+
+Then open the menu with the list of what was hit: `sdk.ui().contextMenu(e, { context: ['map.pin', 'map.route'] })`.
+Each context's list shows (with the user's layout for it), in the declared order whatever order you pass, separated;
+an item in two lists shows once, in the first. 2 to 4 contexts, all yours and combinable, else the menu is refused (a
+console error). Contexts without these fields work as before. The user's Settings ▸ Context Menu groups them ("Can show
+together") and previews any combination.
+
 ## Drawing on pictures (the ink kit)
 
 GEM Shell's picture editor and the Corkboard draw with the same kit (GEM Shell, 2026-11-05), from `gexplorer/widgets`:
