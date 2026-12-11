@@ -64,6 +64,7 @@
 // Its id must stay 'forge': GEM Shell lets the built-in widget of that name build widgets, and no other.
 import Widget from './Widget.vue'
 import { COMMANDS } from './commands'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
     api: '1.0',
@@ -75,7 +76,7 @@ export default {
     displayName: 'GEM Forge',
     description: 'Write, try and install your own widgets, in GEM Shell. Your AI can edit the files while you watch.',
     category: 'tools',
-    icon: '⚒️',
+    icon,   // CHANGED (2026-12-11): a picture the widget ships (was '⚒️')
     instance: 'placement',
     contexts: {
         grid: { minSize: { width: 420, height: 300 }, defaultSize: { width: '100%', height: '100%' } },

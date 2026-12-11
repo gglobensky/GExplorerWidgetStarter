@@ -69,6 +69,30 @@ Create `widgets/<type>/entry.ts` with `id: '<type>'` (lowercase letters, digits 
 copy a `tsconfig.json` from another widget. `npm run build -- <type>` finds it. A whole small widget to start
 from (entry.ts, a component, its look): [Writing a widget's look](#writing-a-widgets-look).
 
+## Your widget's icon (GEM Shell 2026-12-11)
+
+Your widget ships its own icon. GEM Shell shows it in the widget list, Settings and GEM Dock, and knows no widget's icon of
+its own.
+
+```ts
+import icon from './icon.svg?inline'
+export default { id: 'my-widget', icon, /* … */ }
+```
+
+- **Two tones, in the theme's colours (the standard).** Draw a 24 × 24 SVG in `currentColor`. Put the part in the second
+  tone in a top-level group `<g data-gem-tone="accent">…</g>`. GEM Shell draws the shapes in the theme's text colour and its
+  accent colour, so your icon matches every theme and skin, and the widgets' icons look like one set. Only the shapes
+  count (a mask), not the colours in the file; `<mask>`, `<clipPath>` and `<defs>` are fine. Opened on its own, the file
+  shows both tones in whatever colour `color` is. GEM Shell's own widgets' `icon.svg` are examples (a 1.7 stroke, round
+  caps and joins, the accent on one meaningful part).
+- **Your own colours:** an SVG whose root says `data-gem-icon="colour"`, a PNG or a WebP (at least 128 × 128). Shown as it
+  is: it won't follow the theme.
+- **A glyph** (`icon: '🧭'`, one or two characters) is a quick start; an emoji keeps its own colours too.
+- **At most 64 KB.** An SVG's scripts, `<foreignObject>`, event attributes and outside references are taken out (only its
+  shapes are used anyway).
+- **Icon names** (`icon: 'terminal'`) are no longer read; with no icon, GEM Shell shows your name's first letter on a tile
+  in the accent colour.
+
 ## Places
 
 Where a widget can be placed comes from its `entry.ts` `contexts`: `grid` (a hub's grid), `sidebar`,

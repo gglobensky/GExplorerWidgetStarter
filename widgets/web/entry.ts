@@ -4,10 +4,12 @@
 // GEM Shell's web browser. Never placed on its own: it is the browser half of GEM Navigator (the explorer's pair),
 // showing a pane's web addresses. GEM Shell's path bar, tabs, Back / Forward / Up and site button are around it.
 import Widget from './Widget.vue'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
     api: '1.0',
     id: 'web',
+    icon,   // NEW (2026-12-11): a picture the widget ships
     version: '0.1.0',   // 0.1.0 (2026-12-08): the first: a browsing surface filling the pane, following the page's
                         // history (GEM Shell's Back / Forward step the page's own), a loading line, "couldn't open" with Retry
     license: 'PolyForm-Noncommercial-1.0.0',

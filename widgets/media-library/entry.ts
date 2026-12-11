@@ -12,6 +12,7 @@ import scanWorker from './scan-worker.ts?gem-worker'
 import bungeeLicense from './assets/Bungee-OFL.txt?raw'
 import tiltNeonLicense from './assets/OFL.txt?raw'
 import tmdbLogo from './assets/tmdb-logo.png?inline'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
   api:'1.0',
@@ -22,7 +23,7 @@ export default {
   displayName:'GEM Video Club',
   description:'Browse your media in a nostalgic video-club showroom and open a case for details and scene previews.',
   category:'media',
-  icon:'film',
+  icon,   // CHANGED (2026-12-11): a picture the widget ships (was 'film')
   contexts:{
     grid:{ minSize:{ cols:3, rows:5 }, defaultSize:{ cols:8, rows:6 } },   // 3×5 at least (Guillaume, 2026-10-31)
     // scroll 'self' (2026-10-26): the shell gives the row a maximum (half the sidebar, or the height the user

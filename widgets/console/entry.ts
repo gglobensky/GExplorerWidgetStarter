@@ -21,6 +21,7 @@
 // 0.2.0: the terminal part GEM Shell shows in other widgets (GEM Forge): TerminalPart.vue
 import Widget from './Widget.vue'
 import TerminalPart from './TerminalPart.vue'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
     api: '1.0',
@@ -31,7 +32,7 @@ export default {
     displayName: 'GEM Console',
     description: 'Consoles in tabs: Command Prompt, PowerShell, Git Bash and WSL. In a hub it follows the path bar; "Open console here" on any folder.',
     category: 'tools',
-    icon: 'terminal',
+    icon,   // CHANGED (2026-12-11): a picture the widget ships (was 'terminal')
 
     // A pane in a hub's grid: GEM Shell's path bar, Back / Forward / Up and Favorites move it (Widget.vue exposes
     // applyExternalCwd). Never a file explorer.

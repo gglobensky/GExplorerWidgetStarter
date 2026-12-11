@@ -4,9 +4,11 @@
 // Third parties can define identical hooks for their own schemes.
 
 import ChatRoom from './ChatRoom.vue'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
     id: 'gexchange',
+    icon,   // NEW (2026-12-11): a picture the widget ships
     version: '1.0.0',
     license: 'PolyForm-Noncommercial-1.0.0',
     displayName: 'GExchange',

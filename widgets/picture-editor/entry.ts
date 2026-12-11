@@ -12,6 +12,7 @@
 // dropped on it, Edit picture ▸ On the <hub> (sdk.onHandOff); its picture and unsaved edits kept for Reopen.
 import Widget from './Widget.vue'
 import { COMMANDS, GESTURES } from './commands'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
     api: '1.0',
@@ -22,7 +23,7 @@ export default {
     displayName: 'Picture Editor',
     description: 'Crops and draws on pictures and screenshots: pen, highlighter, arrows, shapes, text. Reads the text in them. Copy the result to the clipboard or save it.',
     category: 'media',
-    icon: 'image',
+    icon,   // CHANGED (2026-12-11): a picture the widget ships (was 'image')
 
     // GEM Shell's picture editor: a window of its own per picture ("Edit picture"), and (0.5.0) a hub's grid
     role: 'picture-editor',

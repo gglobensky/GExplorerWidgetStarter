@@ -8,6 +8,7 @@
 import Widget from './Widget.vue'
 import { MENU_CONTEXTS, MENU_ITEMS, MENU_STATES } from './menus'
 import { COMMANDS, GESTURES } from './commands'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
     api: '1.0',
@@ -18,7 +19,7 @@ export default {
     displayName: 'GEM Corkboard',
     description: 'Sticky notes on a cork board: stacks per subject, pinned groups with due dates, checklists that are easy to leave, tables, pictures pinned on the board, ink.',
     category: 'productivity',
-    icon: 'note',
+    icon,   // CHANGED (2026-12-11): a picture the widget ships (was 'note')
 
     // One desk per copy (a hub can have its own "Project X" board); a board or stack saved as a file and opened in another is a
     // standalone duplicate (exchange.ts).

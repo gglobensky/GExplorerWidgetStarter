@@ -20,6 +20,7 @@ import { LOOKUP_JOB } from './online/lookup-job'
 import lookup from './online/lookup-worker.ts?gem-worker'
 // 0.26.0: the scan too (scan-worker.ts: the folders through GEM Shell's `files`), a worker per scan
 import scan from './scan-worker.ts?gem-worker'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
   api: '1.0',
@@ -30,7 +31,7 @@ export default {
   displayName: 'GEM Game Shop',
   description: 'Every PC game on this computer (Steam, Epic, GOG, Rockstar, EA, Ubisoft, Battle.net, Xbox and the ones you add) in one 90s game shop, started in one click.',
   category: 'games',
-  icon: 'gamepad',
+  icon,   // CHANGED (2026-12-11): a picture the widget ships (was 'gamepad')
   contexts: {
     grid: { minSize: { cols: 3, rows: 5 }, defaultSize: { cols: 8, rows: 6 } },
     // scroll 'self': the shop fills the row it's given and scrolls its own shelves (as the Video Club does)

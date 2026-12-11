@@ -1,5 +1,6 @@
 import Widget from './Widget.vue'
 import youtube from './rules/youtube.json'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 // GEM YT (2026-11-22): YouTube in GEM Shell. 0.1: Standard mode (the real youtube.com in a web surface). 0.2: GEM YT
 // mode, your channels from YouTube's own pages read by GEM Shell with rules/youtube.json (sdk.pageData): 1.0 (0.10.0)
@@ -8,6 +9,7 @@ import youtube from './rules/youtube.json'
 export default {
   api: '1.0',
   id: 'gem-yt',
+  icon,   // NEW (2026-12-11): a picture the widget ships
   displayName: 'GEM YT',
   version: '0.30.0',    // what changed in each version: CHANGELOG.md
   license: 'PolyForm-Noncommercial-1.0.0',

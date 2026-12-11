@@ -15,6 +15,7 @@
 // It sees no file, window or command line and changes nothing; it writes only the report you save.
 import Widget from './Widget.vue'
 import RecordingCard from './RecordingCard.vue'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
     api: '1.0',
@@ -26,7 +27,7 @@ export default {
     description: 'Your processor (each core), memory, disks, network and graphics card, live, with the programs that use them. In the toolbar, a hub or the sidebar.',
     category: 'tools',
     // A valve gauge (an emoji: GEM Shell's widget icons are one; the widget draws its own brass gauge)
-    icon: '⏲️',
+    icon,   // CHANGED (2026-12-11): a picture the widget ships (was '⏲️')
     instance: 'placement',
 
     contexts: {

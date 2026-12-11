@@ -1,9 +1,11 @@
 // src/widgets/favorites/entry.ts
 import Widget from './Widget.vue'
+import icon from './icon.svg?inline'   // NEW (2026-12-11): its icon (GEM Shell's two-tone set: claude/widget-icons-design.md)
 
 export default {
   api: '1.0',
   id: 'favorites',
+  icon,   // NEW (2026-12-11): a picture the widget ships
   // NEW (2026-11-14, 0.3.6; GEM Shell G2b): GEM Shell's favorites role (widgets/roles.ts)
   role: 'favorites',
   // 0.3.3 (GEM Shell Session N, 2026-11-04): the list and the bar scroll in GEM Shell's <gex-scroll-area> (the list's ▲ / ▼
