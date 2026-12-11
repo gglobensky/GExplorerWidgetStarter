@@ -615,6 +615,19 @@ web.siteOf?.('https://news.bbc.co.uk/sport')   // 'bbc.co.uk' (null: an IP, a lo
   Copy link address; on an image, on selected text, their items; elsewhere Copy page address and Open in your browser.
   The user arranges it in the context menu editor ("Web pages"). A page that is your own interface (a game, a map):
   `surface(el, { url, pageMenu: false })`, no menu.
+- **The user's own items there** (GEM Shell 2026-12-10) can use the page's values: `{url}` (the page), `{link}`,
+  `{image}` (http(s) addresses only, re-written by GEM Shell), and `{title}`, `{selection}`, `{linkText}` (text from
+  the page: anything a site wrote: no line breaks, 2,000 characters at most, quoted for each shell). An "Open" step
+  using them opens web addresses only; an item whose value isn't in that right-click isn't shown. Ready-made ones in
+  the item picker:
+
+  | Item | Where | Step |
+  |---|---|---|
+  | Search YouTube | Selected text | Open `https://www.youtube.com/results?search_query={selection}` |
+  | Search Wikipedia | Selected text | Open `https://en.wikipedia.org/w/index.php?search={selection}` |
+  | Archive this page | The page | Open `https://web.archive.org/save/{url}` |
+  | Archived copies of this link | A link | Open `https://web.archive.org/web/*/{link}` |
+  | Download with yt-dlp | A link (the page: `{url}`) | PowerShell, in Downloads: `yt-dlp {link}` |
 - **Windows for now** (Linux with the port: WebKitGTK). `surface()` returns `{ ok: false }` where it isn't available.
 - Results: a surface, or `{ ok: false, reason: 'not-allowed' | 'no-gesture' | 'declined' | 'bad-argument' | 'failed',
   error? }`. `widgets/web-test/` is a small example.
