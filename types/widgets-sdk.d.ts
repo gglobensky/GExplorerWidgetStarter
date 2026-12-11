@@ -1649,8 +1649,12 @@ declare module 'gexplorer/widgets' {
          * only: any public site the user goes to (no domains, never the bar; never this computer or the local network),
          * with your browser's own sign-ins; its page's title, icon and connection show in GEM Shell's path bar and tab.
          * README "A browser for GEM Navigator".
+         *
+         * NEW (GEM Shell 2026-12-10): `pageMenu` (default true): a right-click on your page opens GEM Shell's page menu
+         * (Copy, Paste, Open in a new tab, Copy link address, Open in your browser…), arranged by the user in the context
+         * menu editor ("Web pages"). `false`: no menu (a page that is your widget's own interface: a game, a map).
          */
-        surface(el: HTMLElement, opts: { url: string; version?: WebVersion; key?: string; browse?: boolean }): Promise<WebSurface | { ok: false; reason: WebReason; error?: string }>
+        surface(el: HTMLElement, opts: { url: string; version?: WebVersion; key?: string; browse?: boolean; pageMenu?: boolean }): Promise<WebSurface | { ok: false; reason: WebReason; error?: string }>
         /**
          * userAdded only, right after the user's click or key press in your widget: the consent dialog for that domain.
          * CHANGED (GEM Shell 2026-12-06): asked for its site (news.bbc.co.uk → bbc.co.uk, as siteOf names it); `domain`

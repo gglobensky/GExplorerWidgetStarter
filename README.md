@@ -610,6 +610,11 @@ web.siteOf?.('https://news.bbc.co.uk/sport')   // 'bbc.co.uk' (null: an IP, a lo
 - **Out of view** (another hub, a hidden stack member): suspended at once, closed after 10 minutes and reopened at its
   last address when it shows again: sign-ins stay, the page's state (a half-typed form) may not.
 - **Ads and trackers are blocked** (GEM Shell 2026-11-22, see below).
+- **The right-click menu** (GEM Shell 2026-12-10): GEM Shell's page menu, the one its browser uses, with what fits a
+  widget's page: in a text field the editing items; on a link Open in a new tab, Open in a split, Open in your browser,
+  Copy link address; on an image, on selected text, their items; elsewhere Copy page address and Open in your browser.
+  The user arranges it in the context menu editor ("Web pages"). A page that is your own interface (a game, a map):
+  `surface(el, { url, pageMenu: false })`, no menu.
 - **Windows for now** (Linux with the port: WebKitGTK). `surface()` returns `{ ok: false }` where it isn't available.
 - Results: a surface, or `{ ok: false, reason: 'not-allowed' | 'no-gesture' | 'declined' | 'bad-argument' | 'failed',
   error? }`. `widgets/web-test/` is a small example.
