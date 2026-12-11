@@ -252,7 +252,12 @@ declare module 'gexplorer/widgets' {
          * back / forward by itself (the mouse's own buttons, a site's Back): GEM Shell steps the pane's history when its
          * neighbouring entry is that place, else goes there as any navigate.
          */
-        navigate?: (to: string | string[], options?: { newTab?: boolean; replace?: boolean; step?: 'back' | 'forward' }) => Promise<WidgetViewResult>
+        /**
+         * NEW (GEM Shell 2026-12-10): `leftByItself`, for a widget that follows its pane (a browser): the place you are
+         * leaving sent you on by itself (a page's redirect by script, not the user's click: WebHistory.byPage). GEM
+         * Shell's Back then skips that place, as Chrome does, so Back gets out of a page that redirects every time.
+         */
+        navigate?: (to: string | string[], options?: { newTab?: boolean; replace?: boolean; step?: 'back' | 'forward'; leftByItself?: boolean }) => Promise<WidgetViewResult>
         openPath?: (path: string) => Promise<WidgetViewResult>
         openUrl?: (url: string, options?: { title?: string }) => Promise<WidgetViewResult>
         setView?: (patch: Record<string, unknown>, options?: { save?: boolean }) => Promise<WidgetViewResult>
@@ -1559,7 +1564,12 @@ declare module 'gexplorer/widgets' {
     /** 2026-11-22: which version of sites a surface asks for (surface(el, { url, version })). */
     export type WebVersion = 'auto' | 'desktop' | 'mobile'
     /** NEW (GEM Shell 2026-12-08): a browsing surface's history (WebSurface.onHistory). */
-    export type WebHistory = { canBack: boolean; canForward: boolean; index: number; entries: Array<{ id: number; url: string }> }
+    /**
+     * NEW (GEM Shell 2026-12-10): navSeq, the latest new load's number; byPage, the page started it (a script, a timed
+     * redirect: not the user, not GEM Shell, not Back / Forward / Reload). A new entry with byPage and a new navSeq: the
+     * page before sent you on by itself (sdk.navigate { leftByItself: true }).
+     */
+    export type WebHistory = { canBack: boolean; canForward: boolean; index: number; entries: Array<{ id: number; url: string }>; navSeq: number; byPage: boolean }
     /** NEW (GEM Shell 2026-12-08): a page loaded, or couldn't be (WebSurface.onLoaded). */
     /** 2026-12-08: `certificate` true: the page failed because its certificate did (an expired one, a wrong site...). */
     /** 2026-12-09: `superseded` true: a newer load of the page began before this one ended (a Back, a site's own

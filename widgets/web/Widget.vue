@@ -10,6 +10,8 @@
 //                                                                                     desktop / mobile: never a step)
 //       the index moved to an entry seen    Back / Forward: { step: 'back' | 'forward' } (the mouse's own buttons, a
 //                                                                                     site's Back: the pane steps too)
+//   - a new page the page itself went to (a redirect by script: WebHistory.byPage): { leftByItself: true }, so GEM
+//     Shell's Back skips the page that sent us on (2026-12-10; as Chrome: Back gets out of a redirecting page)
 //   - GEM Shell's Back / Forward: the page's own Back / Forward when its neighbouring entry is that address (its scroll,
 //     forms and state kept), else the address is loaded.
 // The page is a native window over the widget: nothing of the widget can cover it. "Couldn't open this page" hides the
@@ -127,14 +129,16 @@ function onHistory(h: WebHistory) {
     const now = h.entries[h.index]
     if (!now || !isWeb(now.url)) return
     if (same(now.url, current)) return   // where GEM Shell already is (our load, our Back / Forward)
-    let options: { replace?: boolean; step?: 'back' | 'forward' } = { replace: true }
+    let options: { replace?: boolean; step?: 'back' | 'forward'; leftByItself?: boolean } = { replace: true }
     if (prev) {
         const prevNow = prev.entries[prev.index]
         if (prevNow && prevNow.id === now.id) options = { replace: true }   // the same entry, another address
         else {
             const was = prev.entries.findIndex(e => e.id === now.id)
             if (was >= 0) options = { step: was < prev.index ? 'back' : 'forward' }   // an entry seen: Back / Forward
-            else options = {}   // a new entry: a new page
+            // a new entry: a new page. NEW (2026-12-10, Back past redirects): a new load the PAGE started (a script, a
+            // timed redirect: not a click) means the page before sent us on by itself: GEM Shell's Back skips it
+            else options = h.byPage && h.navSeq !== prev.navSeq ? { leftByItself: true } : {}
         }
     }
     current = now.url

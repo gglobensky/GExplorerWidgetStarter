@@ -732,6 +732,10 @@ What a browser does:
     a desktop / mobile switch: **never a step** (a switch between versions is never history);
   - the index moved to an entry seen before: `sdk.navigate(url, { step: 'back' | 'forward' })`: the mouse's own
     buttons and a site's Back go back inside the page; GEM Shell then steps the pane's history too.
+  - a new entry the **page** went to by itself (`h.byPage` with a new `h.navSeq`: a redirect by script, not a click):
+    `sdk.navigate(url, { leftByItself: true })` (GEM Shell 2026-12-10). The page before sent you on by itself: GEM
+    Shell's Back skips it from then on, as Chrome does, so Back gets out of a page that redirects every time (the
+    history lists, right-click on ◀, still show it).
 - **Shows "couldn't open"** from `s.onLoaded` (`{ ok, error, status }`; `OperationCanceled`: another page took its
   place). The page is a native window over your widget: hide the surface's element (GEM Shell suspends it) to show your
   own message in its place.
