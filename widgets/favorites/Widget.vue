@@ -16,7 +16,7 @@ import { useFavoritesSortable } from './useFavoritesSortable'
 // 0.4.0: the folder dropdowns are GEM Shell's menu (sdk.ui().openMenu: useFolderMenus.ts); FolderMenu.vue and
 // useFolderPopovers.ts are gone
 
-import { rowId, placeTooltip, guessLabelFromPath, placeKind, sideOfRow, type RootRow } from "./favorites.model"
+import { rowId, parseRootRowId, placeTooltip, guessLabelFromPath, placeKind, sideOfRow, type RootRow } from "./favorites.model"
 
 const sdk = inject<WidgetSdk>('widgetSdk')
 // 0.5.0 (2026-12-02): GEM Shell's context (the widget contract): where it is shown
@@ -286,7 +286,7 @@ async function offerDuplicate(locations: string[], existingId: string, leftOut: 
   pointedRow.value = shown
   if (shown) rootEl.value?.querySelector<HTMLElement>(`[data-gem-key="${CSS.escape(shown)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   const r = await ui?.snack({
-    text: `"${name}" already opens ${locations.length > 1 ? 'these folders' : 'this folder'}.${leftOut}`,
+    text: `"${name}" already opens ${locations.length > 1 ? 'these places' : 'this place'}.${leftOut}`,
     actions: [{ label: 'Add a second one', id: 'again' }],
   }).finally(() => { if (pointedRow.value === shown) pointedRow.value = null })
   if (r?.type !== 'action' || r.actionId !== 'again') return
@@ -461,6 +461,56 @@ function webIcon(locations: string[]): string | null {
 function iconVar(locations: string[]): Record<string, string> | undefined {
   const icon = webIcon(locations)
   return icon ? { '--site-icon': `url(${icon})` } : undefined
+}
+
+// --- 0.8.0: a web link dropped on the favorites (GEM Shell 2026-12-12: drags from outside, claude/link-drop-design.md) ---
+// A link dragged out of a web page (GEM Web's or another browser's) and dropped here arrives as the drop message
+// 'gex/url' { url, title } (entry.ts drop). Asked first: Add / Edit link… / Cancel. Where it goes: dropped on a
+// favorite, right after it (on its side); on a folder of favorites, inside it; elsewhere, at the end of the right side
+// (web favorites' side).
+const dropMessages = sdk?.messaging?.()
+dropMessages?.on('dnd:drop', (m: any) => {
+  const p = m?.payload
+  if (p?.data?.type === 'gex/url') void onLinkDropped(p.data.data, Number(p.x), Number(p.y))
+})
+onBeforeUnmount(() => dropMessages?.cleanup?.())
+
+async function onLinkDropped(data: any, x: number, y: number) {
+  const url = typeof data?.url === 'string' ? data.url : ''
+  if (!/^https?:\/\//i.test(url) || isDialog.value) return
+  const title = typeof data?.title === 'string' ? data.title.trim() : ''
+  const ui = sdk?.ui?.()
+  if (!ui || !sdk?.addFavorite) return
+  // What it was dropped on (a pill of the bar, a row of the list)
+  const hit = Number.isFinite(x) && Number.isFinite(y)
+    ? document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-fav-row-id]') : null
+  const target = hit?.dataset.favRowId ? parseRootRowId(hit.dataset.favRowId) : null
+  const folder = target?.kind === 'folder' ? findFolderNodeById(target.key) : null
+  const shown = title || url.replace(/^https?:\/\//i, '').replace(/\/$/, '')
+  const r = await ui.messageBox({
+    title: 'Add a favorite?',
+    message: folder ? `Add "${shown}" to "${folder.label}"?` : `Add "${shown}" to your favorites?`,
+    detail: url,
+    buttons: [
+      { label: 'Cancel', cancel: true },
+      { label: 'Edit link…', id: 'edit' },
+      { label: 'Add', id: 'add', default: true },
+    ],
+  })
+  if (r.button === 'edit') {
+    openAddDialogWith([url], folder?.id ?? '', false, { label: title })
+    return
+  }
+  if (r.button !== 'add') return
+  try {
+    const res = await sdk.addFavorite([url], title || undefined, folder?.id, folder ? undefined : { side: 'end' })
+    if (!res.added) { void offerDuplicate([url], res.id, ''); return }
+    // On a favorite: right after it (the move takes its side)
+    if (target?.kind === 'item' && sdk.applyFavoritesMove)
+      await sdk.applyFavoritesMove({ movedKind: 'item', movedKey: res.id, targetKind: 'item', targetKey: target.key, placement: 'after' })
+    await refreshWithMenuSync()
+    void ui.snack({ text: `Added "${shown}" to favorites.` })
+  } catch (e: any) { void ui.snack({ text: `Not added to favorites: ${e?.message ?? e}` }) }
 }
 
 /**

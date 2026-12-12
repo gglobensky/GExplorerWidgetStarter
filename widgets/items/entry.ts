@@ -21,7 +21,7 @@ export default {
     api:     '1.0',
     id:      'items',
     icon,   // NEW (2026-12-11): a picture the widget ships
-    version: '0.17.1',   // 0.17.1 (2026-12-03): measures itself with GEM Shell's observeSize (the sidebar's drag lagged with Items in the grid). 0.17.0 (2026-11-21, #16): filters stack: several types at once (OR: Pictures or Videos) with Show (AND); "Files only" is called Hide folders; one chip per part (Show, Type), each with its ▾ menu and ✕; the chips' menus and the Filter command (Ctrl+Shift+F) are GEM Shell's menu (ui.openMenu: check boxes that stay open, Sort ▸ / Show ▸ / Type ▸), the right-click Filter submenu still the arranged one (a type there toggles). A saved one-type filter still reads. 0.16.9 (2026-11-16): the Properties window's tabs are GEM Shell's tab strip (← / →). 0.16.8 (2026-11-14): the Properties window sized for the text. 0.16.7 (2026-11-14): GEM Shell's colours; icon cells wider at large text; rows remeasured on a text size change. 0.16.6 (2026-11-14): the details header grows with the text. 0.16.5 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step). 0.16.4 (2026-11-13): the arrow on files and folders (GEM Shell's --gex-cursor-item), no grab hands
+    version: '0.18.0',   // 0.18.0 (2026-12-12, GEM Shell's drops from outside): a web link dropped on the list (from a page, GEM Web's address bar, a browser, a web favorite) makes a .url shortcut to it in the folder under the cursor (or this one), named after its page; a picture dragged from a web page is saved there as a file (its own name; a taken name gets the naming pattern). 0.17.1 (2026-12-03): measures itself with GEM Shell's observeSize (the sidebar's drag lagged with Items in the grid). 0.17.0 (2026-11-21, #16): filters stack: several types at once (OR: Pictures or Videos) with Show (AND); "Files only" is called Hide folders; one chip per part (Show, Type), each with its ▾ menu and ✕; the chips' menus and the Filter command (Ctrl+Shift+F) are GEM Shell's menu (ui.openMenu: check boxes that stay open, Sort ▸ / Show ▸ / Type ▸), the right-click Filter submenu still the arranged one (a type there toggles). A saved one-type filter still reads. 0.16.9 (2026-11-16): the Properties window's tabs are GEM Shell's tab strip (← / →). 0.16.8 (2026-11-14): the Properties window sized for the text. 0.16.7 (2026-11-14): GEM Shell's colours; icon cells wider at large text; rows remeasured on a text size change. 0.16.6 (2026-11-14): the details header grows with the text. 0.16.5 (2026-11-14): sizes follow Appearance (built with the Text size / Roundness step). 0.16.4 (2026-11-13): the arrow on files and folders (GEM Shell's --gex-cursor-item), no grab hands
                          // 0.16.3 (2026-11-13): fragmentation in colours: green under 10 %, amber to 30 %, red beyond
                          // 0.16.2 (2026-11-13, GEM Shell D4): a drive's fragmentation / last optimization, as Windows'
                          // optimizer last measured it (General), its last full run (Hardware)
@@ -58,8 +58,11 @@ export default {
     // Takes files and folders anywhere in the pane (dropped on a folder row: into
     // that folder). Moves them (Shift / Ctrl choice: backlog). See the host's
     // widgets/dnd/dropSpec.ts for every field and its default.
+    // 0.18.0: web links too (a .url shortcut to it; a picture dragged from a page: saved as a file, useItemsDragDrop.ts)
     drop: {
+        payloads: ['gex/file-refs', 'gex/file-selection', 'gex/url'],
         effect: 'move',
+        effects: { 'gex/url': 'link', 'gex/url:file': 'copy' },
     },
 
     // ── Commands (the key mapper, 2026-10-24) ────────────────────────────────

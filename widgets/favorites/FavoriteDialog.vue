@@ -39,7 +39,19 @@ const placeholder = computed(() => {
 // right; else the left); editing: the side it has.
 const sideChoice = ref<'start' | 'end' | null>(props.editingId ? (props.side ?? 'start') : null)
 const autoSide = computed<'start' | 'end'>(() => mode.value === 'item' && /^https?:\/\//i.test(filled.value[0] ?? '') ? 'end' : 'start')
-const side = computed<'start' | 'end'>(() => sideChoice.value ?? autoSide.value)
+// 0.8.0 (Guillaume): only a mixed favorite (folders and web pages) chooses its side; one of a single kind goes on its
+// kind's side (folders left, web pages right), the choice shown greyed. Editing one keeps the side it has (it may have
+// been dragged across the bar): no side is sent then.
+const isWeb = (l: string) => /^https?:\/\//i.test(l)
+const isMixed = computed(() => filled.value.some(isWeb) && filled.value.some(l => !isWeb(l)))
+const sideFixed = computed(() => mode.value === 'item' && !isMixed.value)
+const kindSide = computed<'start' | 'end'>(() => filled.value.length > 0 && filled.value.every(isWeb) ? 'end' : 'start')
+const side = computed<'start' | 'end'>(() => sideFixed.value
+  ? (props.editingId ? (props.side ?? kindSide.value) : kindSide.value)
+  : (sideChoice.value ?? autoSide.value))
+/** What goes with a save: the side, at the top level, unless it's fixed and the favorite keeps the one it has. */
+const sideOpt = (parent: string | null | undefined): { side?: 'start' | 'end' } =>
+  parent || (sideFixed.value && props.editingId) ? {} : { side: side.value }
 const canSave = computed(() => !saving.value && (mode.value === 'item' ? filled.value.length > 0 : !!label.value.trim()))
 const saveLabel = computed(() => props.editingId ? 'Save' : mode.value === 'folder' ? 'Create' : 'Add')
 
@@ -124,7 +136,7 @@ function save() {
     }
     if (props.editingId) {
       try {
-        await sdk!.updateFavorite!(props.editingId, { label: label.value.trim(), locations: filled.value, parentFolderId: parent, ...(parent ? {} : { side: side.value }) })
+        await sdk!.updateFavorite!(props.editingId, { label: label.value.trim(), locations: filled.value, parentFolderId: parent, ...sideOpt(parent) })
       } catch (e: any) {
         if (e?.code !== 'E_DUPLICATE' || !e.existingId) throw e
         conflict.value = { id: e.existingId, label: e.existingLabel || labelOf(e.existingId), where: whereIs(e.existingId) }
@@ -132,7 +144,7 @@ function save() {
       }
       return done()
     }
-    const r = await sdk!.addFavorite!(filled.value, label.value.trim() || undefined, parent ?? undefined, parent ? undefined : { side: side.value })
+    const r = await sdk!.addFavorite!(filled.value, label.value.trim() || undefined, parent ?? undefined, parent ? undefined : sideOpt(parent))
     if (r.added) return done()
     conflict.value = { id: r.id, label: labelOf(r.id), where: whereIs(r.id) }
   })
@@ -158,8 +170,8 @@ function replaceExisting() {
 function keepBoth() {
   const parent = parentId.value || null
   void run(async () => {
-    if (props.editingId) await sdk!.updateFavorite!(props.editingId, { label: label.value.trim(), locations: filled.value, parentFolderId: parent, ...(parent ? {} : { side: side.value }) }, { allowDuplicate: true })
-    else await sdk!.addFavorite!(filled.value, label.value.trim() || undefined, parent ?? undefined, { allowDuplicate: true, ...(parent ? {} : { side: side.value }) })
+    if (props.editingId) await sdk!.updateFavorite!(props.editingId, { label: label.value.trim(), locations: filled.value, parentFolderId: parent, ...sideOpt(parent) }, { allowDuplicate: true })
+    else await sdk!.addFavorite!(filled.value, label.value.trim() || undefined, parent ?? undefined, { allowDuplicate: true, ...sideOpt(parent) })
     return done()
   })
 }
@@ -209,10 +221,11 @@ function cancel() { picking?.abort(); props.close?.() }
       <div v-if="!parentId" class="fd-field">
         <span class="fd-label">On the bar</span>
         <div class="fd-side" role="radiogroup" aria-label="Side of the bar">
-          <label><input type="radio" name="fd-side" value="start" :checked="side === 'start'" @change="sideChoice = 'start'" /> Left side</label>
-          <label><input type="radio" name="fd-side" value="end" :checked="side === 'end'" @change="sideChoice = 'end'" /> Right side</label>
+          <label :class="{ 'is-disabled': sideFixed }"><input type="radio" name="fd-side" value="start" :checked="side === 'start'" :disabled="sideFixed" @change="sideChoice = 'start'" /> Left side</label>
+          <label :class="{ 'is-disabled': sideFixed }"><input type="radio" name="fd-side" value="end" :checked="side === 'end'" :disabled="sideFixed" @change="sideChoice = 'end'" /> Right side</label>
         </div>
-        <span v-if="!sideChoice" class="fd-muted">{{ mode === 'folder' ? 'Folders of favorites start on the left.' : 'Set by its first place (web pages on the right): choose one to keep it.' }}</span>
+        <span v-if="sideFixed" class="fd-muted">{{ props.editingId ? 'It stays where it is: drag it across the bar to move it.' : kindSide === 'end' ? 'Web pages go on the right side.' : 'Folders go on the left side.' }}</span>
+        <span v-else-if="!sideChoice" class="fd-muted">{{ mode === 'folder' ? 'Folders of favorites start on the left.' : 'Set by its first place: choose one to keep it.' }}</span>
       </div>
 
       <p v-if="error" class="fd-error" data-gem-skin="note.error" role="alert">{{ error }}</p>
@@ -305,7 +318,18 @@ function cancel() { picking?.abort(); props.close?.() }
 .fd-conflict p { margin: 4px 0 0; }
 .fd-muted { color: var(--fd-muted); font-size: 12px; }
 .fd-side { display: flex; gap: 16px; }
-.fd-side label { display: inline-flex; align-items: center; gap: 6px; }
+.fd-side label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* 0.8.0: the radios at the text's size (the form's input rule made them field-sized) */
+.fd-side input[type="radio"] {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent, currentColor);
+}
+.fd-side label.is-disabled { opacity: 0.55; }
 .fd-buttons { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
 .fd-spacer { flex: 1; }
 .fd-buttons button {

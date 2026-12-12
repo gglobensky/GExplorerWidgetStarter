@@ -1993,6 +1993,19 @@ declare module 'gexplorer/widgets' {
         | 'gex/custom'
 
     /**
+     * NEW (GEM Shell 2026-12-12): 'gex/url' data, a web link dragged in (a page's link, GEM Web's address, another
+     * browser's, a web favorite): http / https only. file: a picture dragged from a web page (its name, its size in
+     * bytes or null), saved by the Files widget with sdk.ui().saveDroppedFile; its bytes stay with the host.
+     * A widget's drop declaration may give it its own effect: drop.effects { 'gex/url': 'link', 'gex/url:file': 'copy' }
+     * ('gex/url:file': a link carrying a picture, tried first), over drop.effect.
+     */
+    export interface UrlDropData {
+        url: string
+        title: string
+        file?: { name: string; size: number | null }
+    }
+
+    /**
      * 'gex/file-selection' data: a large selection dragged as a reference into
      * the source's listing (no paths). resolveDropRefs(payload) gives the files;
      * fsTransfer moves / copies it as one job.
@@ -4794,8 +4807,17 @@ declare module 'gexplorer/widgets' {
          * THE FILES WIDGET ONLY. After a 'dnd:drop' with link: true (Alt held): shortcuts in <folder> to the
          * items just dropped on this instance (the host's copy of the drop; once, within seconds).
          * Resolves with the number made.
+         * NEW (GEM Shell 2026-12-12): after a 'gex/url' drop (link or not): a .url shortcut to it in <folder>, named
+         * after its page's title (else its site).
          */
         createLinksFromDrop(folder: string): Promise<number>
+        /**
+         * NEW (GEM Shell 2026-12-12). THE FILES WIDGET ONLY. After a 'gex/url' drop whose data.file is set (a picture
+         * dragged from a web page; not an Alt-drop): the picture saved in <folder> under its own name (a taken name
+         * gets the naming pattern), from the host's copy of its bytes (once, within seconds). Resolves with the saved
+         * file's name; null when it wasn't (a snackbar says why).
+         */
+        saveDroppedFile?(folder: string): Promise<string | null>
         /**
          * NEW (GEM Shell 2026-11-07): your unsaved work, as a placed widget (a hub, the sidebar, the toolbar). Closing
          * GEM Shell then asks: Save and close (your save()), Close without saving (discard()), Cancel; and Keep for

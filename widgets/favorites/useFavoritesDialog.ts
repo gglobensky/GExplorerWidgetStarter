@@ -58,13 +58,15 @@ export function useFavoritesDialog(opts: UseFavoritesDialogOptions) {
    * The add dialog on a place (the menus' "Add to favorites…": the folders chosen, or the place a tab
    * shows), in folder <parentId>. More than 4: the first 4, and the user is told.
    */
-  function openAddDialogWith(locations: string[], parentId = '', canSwitch = false) {
+  // 0.8.0: opts.label: a name to start with (a dropped link's text)
+  function openAddDialogWith(locations: string[], parentId = '', canSwitch = false, opts?: { label?: string }) {
     const list = locations.map(l => l.trim()).filter(Boolean)
     show('Add favorite', {
       mode: 'item',
       locations: list.slice(0, MAX_LOCATIONS),
       parentId,
       canSwitch,
+      ...(opts?.label ? { label: opts.label } : {}),
       notice: list.length > MAX_LOCATIONS
         ? `A favorite opens up to ${MAX_LOCATIONS} folders side by side: the first ${MAX_LOCATIONS} are here.`
         : null,

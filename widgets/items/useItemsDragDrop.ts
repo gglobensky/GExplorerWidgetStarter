@@ -17,6 +17,9 @@
 // reports copy: true / link: true.
 // Alt-drop (2026-10-17): the host reports link: true; shortcuts to the dropped items are made
 // in the folder dropped on (ui.createLinksFromDrop: the host uses its own copy of the drop).
+// NEW (0.18.0, GEM Shell 2026-12-12): a web link dropped here (from a page, GEM Web's address bar, a browser, a web
+// favorite) makes a .url shortcut to it in the folder under the cursor (ui.createLinksFromDrop); a picture dragged
+// from a web page (its payload's data.file) is saved there as a file (ui.saveDroppedFile).
 //
 // L5c: a large selection is dragged as a reference ('gex/file-selection':
 // SelectionRef + count + a sample): the backend builds the OS drag data from
@@ -221,7 +224,19 @@ export function useItemsDragDrop(options: UseItemsDragDropOptions): UseItemsDrag
         const { x, y, data: payload, link, copy } = msg.payload
         isDropActive.value    = true
         folderDropTarget.value = findFolderTarget(document.elementFromPoint(x, y))
-        if (link) {
+        if (payload?.type === 'gex/url') {
+            // 0.18.0: a picture from a web page: saved here; a web link: a .url shortcut to it
+            const target = folderDropTarget.value ?? cwd.value ?? merged.value?.rpath ?? ''
+            if (target && !isVfsPath(target) && ui) {
+                try {
+                    const made = payload.data?.file && !link && ui.saveDroppedFile
+                        ? !!(await ui.saveDroppedFile(target))
+                        : ui.createLinksFromDrop ? (await ui.createLinksFromDrop(target)) > 0 : false
+                    if (made) refresh()
+                }
+                catch (err) { console.error('[items] web drop failed:', err) }
+            }
+        } else if (link) {
             // Alt held: shortcuts in the folder under the cursor (or this one), nothing moved.
             const target = folderDropTarget.value ?? cwd.value ?? merged.value?.rpath ?? ''
             if (target && !isVfsPath(target) && ui?.createLinksFromDrop) {
