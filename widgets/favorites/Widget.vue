@@ -451,6 +451,19 @@ async function renameItemInPlace(id: string) {
 }
 
 /**
+ * NEW (0.7.0, site icons): the icon of a favorite's first web place, from GEM Shell (sdk.siteIcon: reactive, it comes
+ * once known); null: the globe. A skin may tint it with the theme: mask-image: var(--site-icon) (iconVar).
+ */
+function webIcon(locations: string[]): string | null {
+  const first = locations.find(l => /^https?:\/\//i.test(l))
+  return first ? (sdk?.siteIcon?.(first) ?? null) : null
+}
+function iconVar(locations: string[]): Record<string, string> | undefined {
+  const icon = webIcon(locations)
+  return icon ? { '--site-icon': `url(${icon})` } : undefined
+}
+
+/**
  * NEW (0.6.0, web favorites): a top-level favorite or folder to the other side of the bar, next to the separator
  * (GEM Shell keeps the side). Inside a folder there's no side: said.
  */
@@ -606,7 +619,7 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                 @contextmenu.prevent.stop="onFavoriteMenu(row.entry.id, $event)"
                 v-gex-tooltip="favTip(row.entry.label, row.entry.locations)"
               >
-                <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><!-- 0.6.0: a web favorite: a globe (its site's icon later); one mixing folders and pages: a small globe on its star --><template v-if="placeKind(row.entry.locations) === 'web'"><svg class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></template><span v-else class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="placeKind(row.entry.locations) === 'mixed'" class="fav-web-mark" :class="{ 'fav-web-mark--out': isDialog }" data-gem-skin="web-mark" data-gem-skin-decor><svg class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
+                <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><!-- 0.6.0: a web favorite: a globe; one mixing folders and pages: a small globe on its star. 0.7.0: the site's own icon in place of the globe when GEM Shell has it --><template v-if="placeKind(row.entry.locations) === 'web'"><img v-if="webIcon(row.entry.locations)" class="fav-site-icon" data-gem-skin="site-icon" :src="webIcon(row.entry.locations)!" :style="iconVar(row.entry.locations)" alt="" aria-hidden="true" draggable="false"><svg v-else class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></template><span v-else class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="placeKind(row.entry.locations) === 'mixed'" class="fav-web-mark" :class="{ 'fav-web-mark--out': isDialog }" data-gem-skin="web-mark" data-gem-skin-decor><img v-if="webIcon(row.entry.locations)" class="fav-site-icon" data-gem-skin="site-icon" :src="webIcon(row.entry.locations)!" :style="iconVar(row.entry.locations)" alt="" aria-hidden="true" draggable="false"><svg v-else class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
                 <span v-if="showLabels" class="fav-label">
                   {{ row.entry.label || row.entry.locations.join(' + ') }}
                 </span>
@@ -739,7 +752,7 @@ defineExpose({ onWidgetAction, onMenuItem, onCommand })
                   @contextmenu.prevent.stop="onFavoriteMenu(row.entry.id, $event)"
                   v-gex-tooltip="favTip(row.entry.label, row.entry.locations)"
                 >
-                  <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><!-- 0.6.0: a web favorite: a globe (its site's icon later); one mixing folders and pages: a small globe on its star --><template v-if="placeKind(row.entry.locations) === 'web'"><svg class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></template><span v-else class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="placeKind(row.entry.locations) === 'mixed'" class="fav-web-mark" :class="{ 'fav-web-mark--out': isDialog }" data-gem-skin="web-mark" data-gem-skin-decor><svg class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
+                  <span v-if="showIcons" class="fav-icon" :class="{ 'fav-icon--multi': paneCount(row.entry.locations) > 1 }"><!-- 0.6.0: a web favorite: a globe; one mixing folders and pages: a small globe on its star. 0.7.0: the site's own icon in place of the globe when GEM Shell has it --><template v-if="placeKind(row.entry.locations) === 'web'"><img v-if="webIcon(row.entry.locations)" class="fav-site-icon" data-gem-skin="site-icon" :src="webIcon(row.entry.locations)!" :style="iconVar(row.entry.locations)" alt="" aria-hidden="true" draggable="false"><svg v-else class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></template><span v-else class="fav-star" data-gem-skin="star" data-gem-skin-decor>★</span><span v-if="placeKind(row.entry.locations) === 'mixed'" class="fav-web-mark" :class="{ 'fav-web-mark--out': isDialog }" data-gem-skin="web-mark" data-gem-skin-decor><img v-if="webIcon(row.entry.locations)" class="fav-site-icon" data-gem-skin="site-icon" :src="webIcon(row.entry.locations)!" :style="iconVar(row.entry.locations)" alt="" aria-hidden="true" draggable="false"><svg v-else class="fav-globe" data-gem-skin="globe" data-gem-skin-decor viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3.5 9h17M3.5 15h17M12 3c-3.2 3.4-3.2 14.6 0 18M12 3c3.2 3.4 3.2 14.6 0 18" /></svg></span><span v-if="paneCount(row.entry.locations) > 1" class="fav-pane-count" data-gem-skin="pane-count" data-gem-skin-decor>{{ paneCount(row.entry.locations) }}</span></span>
                   <span v-if="showLabels" class="fav-label">
                     {{ row.entry.label || row.entry.locations.join(' + ') }}
                   </span>

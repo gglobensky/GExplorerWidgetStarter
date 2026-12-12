@@ -376,6 +376,13 @@
   stroke-linecap: round;
 }
 .fav-icon { position: relative; }
+/* 0.7.0: a site's own icon (GEM Shell's), in its own colours; a skin may tint it (mask-image: var(--site-icon)) */
+.fav-site-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+}
 .fav-web-mark {
   position: absolute;
   right: -0.35em;

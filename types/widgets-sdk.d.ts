@@ -747,6 +747,14 @@ declare module 'gexplorer/widgets' {
          * Nested ones have no side (nothing happens).
          */
         setFavoriteSide?: (nodeId: string, side: FavoriteSide, where?: 'first' | 'last') => Promise<void>
+        /**
+         * GEM Shell 2026-12-11 (site icons): the icon of a web address that is one of the user's favorites, as a PNG
+         * data URL (its own, else its site's); null: none yet, or not a favorite (no other address is answered).
+         * Reactive: read it in a render or a computed; it comes once GEM Shell has it (from the page when the favorite
+         * was added from it, else fetched once), and follows the site's when it's visited. Show it as an <img>; a skin
+         * may tint it with the theme (mask-image of the picture).
+         */
+        siteIcon?: (url: string) => string | null
 
         // P2P / SP2P public identity + invite APIs
         p2pGetIdentity?: () => Promise<P2PIdentity>
