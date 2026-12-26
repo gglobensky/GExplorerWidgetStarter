@@ -42,6 +42,11 @@ const capHold = new Float32Array(BARS)
 
 let visual: MediaVisual | null = null
 let raf = 0
+// 1.13.1 (2026-12-26): frames from the window the canvas is in (GEM may show this deck on another screen, in another
+// window: its own frame clock there), and cancelled in that same window
+let rafWin: Window = window
+const canvasWin = (): Window => canvas.value?.ownerDocument?.defaultView ?? window
+function nextFrame() { rafWin = canvasWin(); raf = rafWin.requestAnimationFrame(frame) }
 let quietSince = 0
 // 1.12.1 (Guillaume: after a resumed job the bars stayed still until pause / play): quiet, the loop stops; this wakes
 // it when the music starts (4 times a second), whatever "playing" said meanwhile (a resume says playing at once,
@@ -52,7 +57,7 @@ function sleepUntilMusic() {
     idle = setTimeout(() => {
         idle = null
         if (!visual || raf) return
-        if (visual.read().playing) { quietSince = 0; raf = requestAnimationFrame(frame) }
+        if (visual.read().playing) { quietSince = 0; nextFrame() }
         else sleepUntilMusic()
     }, 250)
 }
@@ -78,15 +83,16 @@ function readColours() {
 function size(): { w: number; h: number; c: CanvasRenderingContext2D } | null {
     const el = canvas.value
     if (!el) return null
-    const dpr = window.devicePixelRatio || 1
+    const dpr = canvasWin().devicePixelRatio || 1   // 1.13.1: its own screen's
     const w = Math.max(1, Math.round(el.clientWidth * dpr)), h = Math.max(1, Math.round(el.clientHeight * dpr))
     if (el.width !== w || el.height !== h) { el.width = w; el.height = h }
     const c = el.getContext('2d')
     return c ? { w, h, c } : null
 }
 
-function frame(now: number) {
+function frame() {
     raf = 0
+    const now = performance.now()   // 1.13.1: one clock (each window's frame time starts at its own opening)
     const s = size()
     if (!s || !visual) return
     const r = visual.read()
@@ -117,7 +123,7 @@ function frame(now: number) {
     const settled = !r.playing && levels.every(x => x < 0.01) && caps.every(x => x < 0.01)
     if (r.playing) quietSince = 0
     else if (!quietSince) quietSince = now
-    if (!settled || now - quietSince < 1000) raf = requestAnimationFrame(frame)
+    if (!settled || now - quietSince < 1000) nextFrame()
     else sleepUntilMusic()   // 1.12.1
 }
 
@@ -126,7 +132,7 @@ function start() {
     if (!sdk?.mediaVisual) return
     visual ??= sdk.mediaVisual()
     readColours()
-    if (!raf) raf = requestAnimationFrame(frame)
+    if (!raf) nextFrame()
 }
 
 /** One of GEM Layer's: GEM Shell draws it on our canvas (its own loop, its own pause when nothing plays). */
@@ -143,7 +149,7 @@ function startGem() {
 }
 
 function stopAll() {
-    if (raf) cancelAnimationFrame(raf)
+    if (raf) rafWin.cancelAnimationFrame(raf)
     raf = 0
     if (idle) clearTimeout(idle)   // 1.12.1
     idle = null
