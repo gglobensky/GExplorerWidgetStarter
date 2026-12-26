@@ -45,6 +45,7 @@ otherwise, and GEM Shell refuses a bundle whose id differs from its folder.
 npm run build -- media-library                 # build and install in GEM Shell
 npm run build -- media-library --no-install    # build only: dist/runtime-widgets/media-library/
 npm run build -- --all                         # every widget (but widgets.skip.json's)
+npm run build -- media-library --ignore-type-errors   # built even with type errors (shown first)
 npm run watch -- media-library                 # rebuild and install on every save
 npm run preview -- media-library               # sample-data preview (prints its address)
 npm run test -- media-library
@@ -54,6 +55,10 @@ npm run check:px                               # text sizes / corners set from c
 npm run remove -- crash-test                   # what removing its builds would delete (every installTo folder, dist/)
 npm run remove -- crash-test --yes             # remove them (its source and GEM Shell's signed list: said, not touched)
 ```
+
+**Every build type-checks first** (since 2026-12-26), as `npm run typecheck` does: type errors are shown and stop
+the build, unless `--ignore-type-errors` (they're shown, then it builds). `--all` and `--lib` check every widget before
+building any; `watch` checks once, when it starts. A widget without a `tsconfig.json` is built unchecked (said).
 
 `widgets.skip.json` lists widgets `--all` and `check:px` leave out (`deprecated`: not supported any more;
 `fixtures`: test copies). Each can still be built by name.

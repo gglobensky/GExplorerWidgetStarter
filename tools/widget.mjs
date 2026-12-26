@@ -3,8 +3,8 @@
 // THE WIDGET COMMANDS (2026-10-15). One script for every widget: a widget is a folder
 // widgets/<type>/ whose name is its type, the id its entry.ts declares (checked on every build).
 //
-//   npm run build     -- <type> [--no-install] [--sourcemap] [--allow <rule>]   (or --all instead of <type>)
-//   npm run watch     -- <type> [--no-install]                 rebuilds (and installs) on save
+//   npm run build     -- <type> [--no-install] [--sourcemap] [--allow <rule>] [--ignore-type-errors]   (or --all)
+//   npm run watch     -- <type> [--no-install] [--ignore-type-errors]   rebuilds (and installs) on save
 //   npm run preview   -- <type> [--port <n>] [--text <percent>] widgets/<type>/preview/ with sample data; --text 200:
 //                                                              as at 200 % Text size (2026-11-14)
 //   npm run test      -- <type>                                widgets/<type>/tests/*.test.ts
@@ -13,6 +13,11 @@
 //   npm run build     -- --lib <name> [--no-install]           every widget using shared/<name> (2026-10-31)
 //   npm run test      -- --lib <name>                          shared/<name>/tests/*.test.ts
 // (pnpm: pnpm build <type> ...)
+//
+// THE TYPE CHECK (NEW 2026-12-26, Guillaume: a change not built, or built wrong, should show here, not in GEM): every
+// build type-checks the widget first (vue-tsc, widgets/<type>/tsconfig.json, as npm run typecheck). Errors are shown and
+// stop the build, unless --ignore-type-errors (shown, then built). --all and --lib check every widget before building
+// any. watch checks once, at its start. A widget without a tsconfig.json is said and built.
 //
 // THE PACKAGING CHECK (2026-10-31, GEM Shell E5e, tools/review.mjs, README "Drawing outside your box"): every build and
 // watch first reads the widget's sources for what GEM Shell refuses or changes at run time; an error stops the build
@@ -98,8 +103,8 @@ const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/')
 const log = (message) => console.log(`[widget] ${message}`)
 
 const USAGE = `Usage:
-  npm run build     -- <type> [--no-install] [--sourcemap] [--allow <rule>]    (or --all)
-  npm run watch     -- <type> [--no-install] [--allow <rule>]
+  npm run build     -- <type> [--no-install] [--sourcemap] [--allow <rule>] [--ignore-type-errors]    (or --all)
+  npm run watch     -- <type> [--no-install] [--allow <rule>] [--ignore-type-errors]
   npm run preview   -- <type> [--port <n>] [--text <percent>]
   npm run test      -- <type>
   npm run typecheck -- <type>                          (or --all: the errors in dist/typecheck/report.txt)
@@ -108,19 +113,21 @@ const USAGE = `Usage:
   npm run remove    -- <type> [--yes]                  (its builds out of every installTo folder and dist/)
 <type>: a folder of widgets/ (its entry.ts declares the same id). <name>: a folder of shared/ (a library).
 <rule>: a packaging check rule allowed for this build only (${RULES.map(r => r.id).join(', ')}); to allow one for good,
-with its reason: widgets/<type>/review.allow.json.`
+with its reason: widgets/<type>/review.allow.json.
+Every build type-checks first: type errors stop it unless --ignore-type-errors.`
 
 // ── Arguments ──────────────────────────────────────────────────────────────
 
 function parseArgs(argv) {
     const [command, ...rest] = argv
-    const opts = { command, type: null, all: false, install: true, sourcemap: false, port: null, text: null, lib: null, allow: [] }
+    const opts = { command, type: null, all: false, install: true, sourcemap: false, port: null, text: null, lib: null, allow: [], ignoreTypes: false }
     for (let i = 0; i < rest.length; i++) {
         const a = rest[i]
         if (a === '--no-install') opts.install = false
         else if (a === '--sourcemap') opts.sourcemap = true
         else if (a === '--all') opts.all = true
         else if (a === '--yes') opts.yes = true   // NEW (2026-12-25): remove
+        else if (a === '--ignore-type-errors') opts.ignoreTypes = true   // NEW (2026-12-26): build, watch
         else if (a === '--lib') {
             const name = rest[++i]
             if (!name || name.startsWith('-')) fail('--lib: a library name (a folder of shared/).')
@@ -145,7 +152,7 @@ function parseArgs(argv) {
         else if (opts.type) fail(`one widget at a time (got ${opts.type} and ${a})\n${USAGE}`)
         else opts.type = a
     }
-    const known = { build: ['install', 'sourcemap', 'all', 'lib', 'allow'], watch: ['install', 'allow'], preview: ['port', 'text'], test: ['lib'], typecheck: ['all'], remove: ['yes'] }
+    const known = { build: ['install', 'sourcemap', 'all', 'lib', 'allow', 'ignoreTypes'], watch: ['install', 'allow', 'ignoreTypes'], preview: ['port', 'text'], test: ['lib'], typecheck: ['all'], remove: ['yes'] }
     if (!command || !(command in known)) fail(`unknown command "${command ?? ''}"\n${USAGE}`)
     const allowed = new Set(known[command])
     if (!opts.install && !allowed.has('install')) fail(`--no-install: not an option of ${command}`)
@@ -158,6 +165,7 @@ function parseArgs(argv) {
     if (opts.allow.length && !allowed.has('allow')) fail(`--allow: not an option of ${command}`)
     if (opts.lib && (opts.type || opts.all)) fail('--lib, a widget or --all: one of them')
     if (opts.yes && !allowed.has('yes')) fail(`--yes: not an option of ${command}`)
+    if (opts.ignoreTypes && !allowed.has('ignoreTypes')) fail(`--ignore-type-errors: not an option of ${command}`)
     if (!opts.all && !opts.type && !opts.lib) fail(`which widget? ${listWidgets().join(', ') || '(none in widgets/)'}\n${USAGE}`)
     return opts
 }
@@ -506,9 +514,10 @@ function gemWorkers({ who, warn }) {
     }
 }
 
-async function build(type, { watch = false, install: doInstall = true, sourcemap = false, allow = [] } = {}) {
+async function build(type, { watch = false, install: doInstall = true, sourcemap = false, allow = [], ignoreTypes = false, typed = false } = {}) {
     const dir = widgetDir(type)
     checkId(type, dir)
+    if (!typed) typecheckBeforeBuild(type, ignoreTypes)   // NEW (2026-12-26); typed: --all / --lib checked them all first
     checkKeys(type, dir)
     checkSizes(type, dir)
     const checked = review(type, dir, allow)
@@ -699,6 +708,25 @@ function typecheck(type) {
 }
 
 /**
+ * NEW (2026-12-26, Guillaume): the type check before a build (THE TYPE CHECK, at the top). Its errors are printed;
+ * they stop the build (a Failure) unless ignore. No tsconfig.json: said, not checked.
+ */
+function typecheckBeforeBuild(type, ignore) {
+    const tsconfig = path.join(widgetDir(type), 'tsconfig.json')
+    if (!fs.existsSync(tsconfig)) { log(`${type}: no tsconfig.json: not type-checked`); return }
+    const t0 = Date.now()
+    const r = spawnSync(process.execPath, [vueTscPath(), '--noEmit', '-p', rel(tsconfig)], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    const secs = ((Date.now() - t0) / 1000).toFixed(1)
+    if (r.status === 0) { log(`${type}: no type errors (${secs} s)`); return }
+    const text = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim()
+    if (text) console.log(text)
+    const errors = (text.match(/error TS\d+/g) ?? []).length
+    const what = `${errors || 'some'} type error${errors === 1 ? '' : 's'}`
+    if (ignore) { log(`${type}: ${what} (above), built anyway: --ignore-type-errors`); return }
+    fail(`${type}: ${what} (above). Fix them, or build with --ignore-type-errors.`)
+}
+
+/**
  * NEW (2026-11-14): every widget (but widgets.skip.json's), one after the other. The console gets one line each; the
  * whole output goes to dist/typecheck/report.txt, each widget's errors under its name (to read, or hand to someone).
  */
@@ -750,7 +778,8 @@ async function main() {
                 if (!types.length) fail('no widgets in widgets/.')
                 if (opts.install) installDirs()                          // a wrong setting fails before any build
                 for (const t of types) checkId(t, widgetDir(t))              // every id before any build
-                for (const t of types) await build(t, { install: opts.install, sourcemap: opts.sourcemap, allow: opts.allow })
+                for (const t of types) typecheckBeforeBuild(t, opts.ignoreTypes)   // NEW (2026-12-26): every type check too
+                for (const t of types) await build(t, { install: opts.install, sourcemap: opts.sourcemap, allow: opts.allow, typed: true })
                 log(`built ${types.length} widgets: ${types.join(', ')}`)
             } else if (opts.lib) {
                 // Every widget using the library (directly or through another library): changed once, rebuilt in each
@@ -761,13 +790,14 @@ async function main() {
                 if (!types.length) fail(`no widget imports shared/${opts.lib} ('@shared/${opts.lib}').`)
                 if (opts.install) installDirs()
                 for (const t of types) checkId(t, widgetDir(t))
-                for (const t of types) await build(t, { install: opts.install, sourcemap: opts.sourcemap, allow: opts.allow })
+                for (const t of types) typecheckBeforeBuild(t, opts.ignoreTypes)   // NEW (2026-12-26)
+                for (const t of types) await build(t, { install: opts.install, sourcemap: opts.sourcemap, allow: opts.allow, typed: true })
                 log(`${lib.name} ${lib.version}: rebuilt ${types.length} widget${types.length === 1 ? '' : 's'}: ${types.join(', ')}`)
             } else {
-                await build(opts.type, { install: opts.install, sourcemap: opts.sourcemap, allow: opts.allow })
+                await build(opts.type, { install: opts.install, sourcemap: opts.sourcemap, allow: opts.allow, ignoreTypes: opts.ignoreTypes })
             }
             return 0
-        case 'watch': await build(opts.type, { watch: true, install: opts.install, allow: opts.allow }); return null
+        case 'watch': await build(opts.type, { watch: true, install: opts.install, allow: opts.allow, ignoreTypes: opts.ignoreTypes }); return null   // CHANGED (2026-12-26): type-checked once, at the start
         case 'preview': await preview(opts.type, opts.port, opts.text); return null
         case 'test': return test(opts.type, opts.lib)
         case 'typecheck': return opts.all ? typecheckAll() : typecheck(opts.type)
